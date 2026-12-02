@@ -1,4 +1,4 @@
-import { projectIdentity, stateForRole } from '../access-control.js';
+import { projectIdentity, readProjectDirectory, stateForRole } from '../access-control.js';
 import { json } from '../lib/http.js';
 import { clean, validProjectId } from '../lib/validation.js';
 
@@ -47,13 +47,8 @@ export const createProjectReadHandlers = ({ ensureSchema, readSnapshot }) => {
     if (!env.DB) return json({ ok: false, error: 'storage_unavailable' }, 503);
     try {
       await ensureSchema(env.DB);
-      const result = await env.DB.prepare(`
-        SELECT project_id, state_json, revision, updated_at
-        FROM project_state
-        ORDER BY updated_at DESC
-        LIMIT 100
-      `).all();
-      const visible = (result?.results ?? []).flatMap((row) => {
+      const rows = await readProjectDirectory(request, env);
+      const visible = rows.flatMap((row) => {
         try {
           const state = JSON.parse(row.state_json);
           if (!projectIdentity(request, env, state)) return [];

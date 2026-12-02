@@ -1,7 +1,7 @@
 import { synchronizeDerivedProgress } from '../domain/index.ts';
 import type { AppState, UserRole } from '../entities/index.ts';
 import { ProjectRevisionConflict } from './ports.ts';
-import type { CachedProject, ProjectCacheSession, ProjectRepository, RemoteProjectSnapshot } from './ports.ts';
+import type { CachedProject, ProjectCacheSession, ProjectListItem, ProjectRepository, RemoteProjectSnapshot } from './ports.ts';
 import {
   applyRemoteSnapshot,
   createSyncModel,
@@ -114,19 +114,38 @@ export const flushProjectChanges = async (workflow: ProjectSyncWorkflow) => {
   }
 };
 
-export const hydrateProject = async (workflow: ProjectSyncWorkflow, refreshProjects: () => Promise<void>) => {
+export const hydrateProject = async (
+  workflow: ProjectSyncWorkflow, refreshProjects: () => Promise<ProjectListItem[]>, emptyOwnerWorkspace?: AppState,
+) => {
   const before = workflow.readModel();
   workflow.emit({ phase: 'loading', revision: before.revision, updatedAt: before.updatedAt });
   try {
-    const remote = await workflow.repository.load(before.state.project.id);
-    workflow.writeModel({ ...workflow.readModel(), ready: true }, false);
+    const projects = await refreshProjects();
+    const previousId = before.state.project.id;
+    const projectId = projects.find(project => project.id === previousId)?.id ?? projects[0]?.id ?? emptyOwnerWorkspace?.project.id;
+    if (!projectId) throw new Error('no_assigned_projects');
+    const remote = await workflow.repository.load(projectId);
     if (!remote) {
-      workflow.writeModel({ ...workflow.readModel(), dirty: true }, false);
+      // Only a new installation may create its owner's first workspace.
+      if (projects.length || projectId !== emptyOwnerWorkspace?.project.id) throw new Error('project_not_found');
+      const initial = previousId === projectId ? before : createSyncModel({ state: emptyOwnerWorkspace, revision: 0 }, false, false);
+      workflow.writeModel({ ...initial, ready: true, dirty: true });
       await flushProjectChanges(workflow);
       await refreshProjects();
       return;
     }
-    const current = workflow.readModel();
+    let current = workflow.readModel();
+    if (projectId !== current.state.project.id) {
+      // An old active-project pointer must never merge edits into a different order.
+      const local = await workflow.cache()?.load(projectId).catch(() => undefined);
+      if (!local?.dirty || local.state.project.id !== projectId) {
+        applyProjectRemote(workflow, remote);
+        return;
+      }
+      current = createSyncModel(local, true, true);
+    }
+    current = { ...current, ready: true };
+    workflow.writeModel(current, current.dirty);
     if (current.dirty) {
       const resolution = reconcileRemoteSnapshot(current, remote);
       if (resolution.kind === 'remote') {
@@ -136,7 +155,6 @@ export const hydrateProject = async (workflow: ProjectSyncWorkflow, refreshProje
       if (resolution.kind === 'save') {
         workflow.writeModel(resolution.model);
         await flushProjectChanges(workflow);
-        await refreshProjects();
         return;
       }
       workflow.setConflict(remote);
@@ -144,17 +162,11 @@ export const hydrateProject = async (workflow: ProjectSyncWorkflow, refreshProje
       return;
     }
     applyProjectRemote(workflow, remote);
-    await refreshProjects();
   } catch (error) {
     const model = { ...workflow.readModel(), ready: false };
     workflow.writeModel(model, false);
     workflow.emit({ phase: 'offline', revision: model.revision, updatedAt: model.updatedAt, error });
   }
-};
-
-export const retryProjectSync = async (workflow: ProjectSyncWorkflow, refreshProjects: () => Promise<void>) => {
-  if (workflow.readModel().ready) await flushProjectChanges(workflow);
-  else await hydrateProject(workflow, refreshProjects);
 };
 
 export const useProjectServerVersion = (workflow: ProjectSyncWorkflow) => {
@@ -186,7 +198,11 @@ export const switchProjectWorkflow = async (workflow: ProjectSyncWorkflow, proje
     const remote = await workflow.repository.load(projectId);
     if (!remote) throw new Error('not_found');
     applyProjectRemote(workflow, remote);
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && ['project_access_denied', 'authentication_required', 'not_found'].includes(error.message)) {
+      workflow.emit({ phase: 'offline', revision: before.revision, updatedAt: before.updatedAt, error, context: 'switch_missing' });
+      return;
+    }
     try {
       const local = workflow.cache();
       if (!local) throw new Error('cache_unavailable');
@@ -204,7 +220,7 @@ export const switchProjectWorkflow = async (workflow: ProjectSyncWorkflow, proje
   }
 };
 
-export const createProjectWorkflow = async (workflow: ProjectSyncWorkflow, state: AppState, refreshProjects: () => Promise<void>) => {
+export const createProjectWorkflow = async (workflow: ProjectSyncWorkflow, state: AppState, refreshProjects: () => Promise<unknown>) => {
   if (workflow.saving() || workflow.conflict()) throw new Error('Сначала завершите сохранение текущего проекта или разрешите конфликт.');
   const before = workflow.readModel();
   if (before.dirty && before.ready) await flushProjectChanges(workflow);

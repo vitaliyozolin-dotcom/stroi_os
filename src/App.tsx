@@ -80,7 +80,7 @@ function App() {
   const location = useLocation();
   const changeLocation = useNavigate();
   const { session, role, sessionError } = useSession();
-  const { state, updateState, sync, localCache, conflict, retry, useServerVersion, keepLocalVersion, applyServerSnapshot, reconcileServerSnapshot, projects, createProject, route, page } = useWorkspaceProject(session, role);
+  const { state, updateState, sync, localCache, conflict, retry, useServerVersion, keepLocalVersion, applyServerSnapshot, reconcileServerSnapshot, projects, refreshAccess, createProject, route, page } = useWorkspaceProject(session, role);
   const focusEntityId = route.entityId;
   const [mobileMenu, setMobileMenu] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -126,6 +126,15 @@ function App() {
     return <div className="session-gate"><span><ShieldCheck size={28} /></span><h1>{sessionError ? 'Доступ не назначен' : 'Проверяем рабочий доступ'}</h1><p>{sessionError || 'ИКИОМА ОС определяет ваш аккаунт и роль в проектах.'}</p>{sessionError && <button type="button" className="button button--primary" onClick={() => window.location.reload()}>Повторить</button>}</div>;
   }
 
+  if (!projects.some(project => project.id === state.project.id)) {
+    const loading = sync.phase === 'loading' || sync.phase === 'saving';
+    return <div className="session-gate" role="status"><span><House size={28} /></span>
+      <h1>{loading ? 'Открываем проекты' : 'Не удалось открыть рабочий проект'}</h1>
+      <p>{loading ? 'Загружаем доступные объекты.' : sync.message}</p>
+      {!loading && <button type="button" className="button button--primary" onClick={retry}>Повторить</button>}
+    </div>;
+  }
+
   return (
     <div className={`app-shell ${page === 'overview' ? 'app-shell--overview' : ''} ${sidebarCollapsed ? 'app-shell--collapsed' : ''}`}>
       {mobileMenu && <button className="mobile-scrim" type="button" aria-label="Закрыть меню" onClick={() => setMobileMenu(false)} />}
@@ -136,7 +145,7 @@ function App() {
           <button type="button" className="sidebar__mobile-close" onClick={() => setMobileMenu(false)} aria-label="Закрыть меню"><X size={19} /></button>
         </div>
 
-        <button className="project-switcher" data-tour="project-switcher" type="button" onClick={() => setProjectOpen(true)}>
+        <button className="project-switcher" data-tour="project-switcher" type="button" onClick={() => { setProjectOpen(true); void refreshAccess(); }}>
           <span className="project-switcher__icon"><House size={19} /></span>
           <span><small>{state.project.code}</small><strong>{projectDisplayName(state.project, projects)}</strong>
             {state.project.status !== 'workspace' && <small className="project-switcher__progress" title="Выполнение внесённых этапов и задач ППР, не готовность всего дома">ППР · {state.stages.length ? `${projectProgressTotals(state).physical}%` : '—'}</small>}

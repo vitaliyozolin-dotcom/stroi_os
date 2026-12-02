@@ -143,6 +143,8 @@ const accessSchema = [
     id TEXT PRIMARY KEY, created_at TEXT NOT NULL, actor_email TEXT NOT NULL,
     target_user_id TEXT, project_id TEXT, action TEXT NOT NULL, metadata_json TEXT NOT NULL
   )`,
+  'CREATE INDEX IF NOT EXISTS auth_sessions_user_login_idx ON auth_sessions(auth_user_id, created_at DESC)',
+  'CREATE INDEX IF NOT EXISTS auth_sessions_owner_login_idx ON auth_sessions(principal_email, created_at DESC) WHERE is_owner',
   'CREATE INDEX IF NOT EXISTS auth_sessions_active_idx ON auth_sessions(token_hash, expires_at) WHERE revoked_at IS NULL',
   'CREATE INDEX IF NOT EXISTS auth_tokens_membership_idx ON auth_tokens(membership_id, created_at DESC)',
   'CREATE INDEX IF NOT EXISTS auth_memberships_user_idx ON auth_memberships(auth_user_id, status)',
@@ -288,6 +290,9 @@ export class UserAccessService {
       userAgent ? hashAccessToken(`ua:${userAgent}`) : null,
       rememberDevice,
     ]);
+    if (identity.accountId) {
+      await client.query('UPDATE auth_users SET last_login_at=$1,updated_at=$1 WHERE id=$2', [now.toISOString(), identity.accountId]);
+    }
     return { token, identity, cookie: this.cookie(token, rememberDevice ? ttlMs : undefined) };
   }
 
@@ -538,7 +543,6 @@ export class UserAccessService {
             );
             if (!membership.rowCount) return null;
             const identity = { accountId: locked.id, email: locked.email_normalized, name: locked.name, isOwner: false };
-            await client.query('UPDATE auth_users SET last_login_at=$1,updated_at=$1 WHERE id=$2', [new Date().toISOString(), locked.id]);
             await this.releaseSuccessfulLogin(keys, client);
             await this.clearLoginLimits(accountRateKey ? [accountRateKey] : [], client);
             return this.createSession(identity, context, client);
@@ -1246,10 +1250,11 @@ export class UserAccessService {
 
   async listProjectAccess(projectId) {
     const project = await this.loadProject(this.pool, clean(projectId, 100));
-    const [result, telegramResult] = await Promise.all([
+    const [result, telegramResult, ownerLogins] = await Promise.all([
       this.pool.query(`
         SELECT m.system_user_id,m.status AS membership_status,u.status AS account_status,u.email_normalized,
-          u.password_hash,u.activated_at,u.last_login_at,
+          u.password_hash,u.activated_at,
+          GREATEST(u.last_login_at, (SELECT MAX(s.created_at) FROM auth_sessions s WHERE s.auth_user_id=u.id)) AS last_login_at,
           t.created_at AS invited_at,t.expires_at,t.used_at,t.revoked_at,t.purpose
         FROM auth_memberships m JOIN auth_users u ON u.id=m.auth_user_id
         LEFT JOIN LATERAL (
@@ -1263,6 +1268,7 @@ export class UserAccessService {
         FROM telegram_bindings WHERE project_id=$1
         ORDER BY system_user_id,updated_at DESC
       `, [projectId]),
+      this.pool.query('SELECT MAX(created_at) AS last_login_at FROM auth_sessions WHERE is_owner AND principal_email=$1', [this.ownerEmail]),
     ]);
     const byId = new Map(result.rows.map((row) => [row.system_user_id, row]));
     const telegramById = new Map(telegramResult.rows.map((row) => [row.system_user_id, row]));
@@ -1281,7 +1287,9 @@ export class UserAccessService {
         web: {
           status, invitedAt: row?.invited_at || undefined, expiresAt: row?.expires_at || undefined,
           activatedAt: row?.activated_at || user.webActivatedAt || undefined,
-          lastLoginAt: row?.last_login_at || undefined,
+          lastLoginAt: user.id === 'user-owner' && normalizeAccessEmail(user.email) === this.ownerEmail
+            ? ownerLogins.rows[0]?.last_login_at || undefined
+            : profileMatchesAccount ? row?.last_login_at || undefined : undefined,
         },
         telegram: {
           status: telegram ? 'connected' : 'not_connected',
