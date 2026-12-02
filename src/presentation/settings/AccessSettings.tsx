@@ -28,7 +28,7 @@ export function AccessSettings({ state, canManageAccess, access, integrations }:
                       <span className="user-row__role"><StatusBadge label={roleLabels[user.role]} tone={user.role === 'management' ? 'blue' : 'neutral'} /></span>
                       <span className="user-row__web"><StatusBadge label={webView.label} tone={webView.tone} /></span>
                       <span className="user-row__telegram"><StatusBadge label={telegram.status === 'connected' ? 'Подключён' : 'Не подключён'} tone={telegram.status === 'connected' ? 'positive' : 'neutral'} /></span>
-                      <small className="user-row__last">{web.lastLoginAt ? formatDateTime(web.lastLoginAt) : 'Ещё не входил'}</small>
+                      <small className="user-row__last">{web.lastLoginAt ? formatDateTime(web.lastLoginAt) : accessSnapshot?.authMode === 'local_password' ? 'Ещё не входил' : 'Нет данных'}</small>
                       <span className="user-row__actions access-actions">
                         {localAccess && ['not_issued', 'expired'].includes(web.status) && <button type="button" disabled={busy} onClick={() => void openProjectAccess(user, 'issue')}>{web.status === 'expired' ? 'Новая ссылка' : 'Выдать доступ'}</button>}
                         {localAccess && web.status === 'pending' && <button type="button" disabled={busy} onClick={() => void issueWebLink(user)}>Перевыпустить</button>}

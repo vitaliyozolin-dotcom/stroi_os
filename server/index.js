@@ -108,7 +108,8 @@ const htmlResponse = (html, status = 200, extraHeaders = {}) => new Response(htm
     'Cache-Control': 'no-store',
     'Content-Security-Policy': "default-src 'none'; img-src 'self'; manifest-src 'self'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
     'X-Content-Type-Options': 'nosniff',
-    'Referrer-Policy': 'no-referrer',
+    // Native form POSTs need their origin. Invitation paths must never be referrers.
+    'Referrer-Policy': 'strict-origin',
     ...extraHeaders,
   },
 });

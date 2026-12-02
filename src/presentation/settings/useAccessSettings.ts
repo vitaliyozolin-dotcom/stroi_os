@@ -55,7 +55,12 @@ export function useAccessSettings({ state, canManageAccess, onServerSnapshot }: 
   useEffect(() => {
     if (tab !== 'access') return;
     void refreshAccess();
-  }, [tab, state.project.id, state.settings.users.length]);
+    if (!canManageAccess) return;
+    const refreshVisible = () => { if (document.visibilityState === 'visible') void refreshAccess(); };
+    const timer = window.setInterval(refreshVisible, 30_000);
+    window.addEventListener('focus', refreshVisible);
+    return () => { window.clearInterval(timer); window.removeEventListener('focus', refreshVisible); };
+  }, [tab, canManageAccess, state.project.id, state.settings.users.length]);
 
   const inviteUser = async (event: FormEvent) => {
     event.preventDefault();
@@ -141,7 +146,7 @@ export function useAccessSettings({ state, canManageAccess, onServerSnapshot }: 
   };
 
   const webAccessFor = (user: SystemUser): AccessUser['web'] => {
-    if (user.id === 'user-owner') return { status: 'active', lastLoginAt: user.lastActiveAt };
+    if (user.id === 'user-owner') return { status: 'active', lastLoginAt: accessSnapshot?.users.find(item => item.userId === user.id)?.web.lastLoginAt ?? user.lastActiveAt };
     return accessSnapshot?.users.find((item) => item.userId === user.id)?.web
       ?? { status: user.status === 'disabled' ? 'blocked' : 'not_issued' };
   };

@@ -169,6 +169,14 @@ test('PostgreSQL auth lifecycle is atomic, revocable and project-scoped', { skip
       (await service.fromRequest(sessionRequest(matrixSession.token)))?.projectIds,
       ['project-matrix-a', 'project-matrix-b'],
     );
+    const sessionCreated = (await pool.query('SELECT created_at FROM auth_sessions WHERE token_hash=$1', [hashAccessToken(matrixSession.token)])).rows[0].created_at;
+    for (const id of ['project-matrix-a', 'project-matrix-b']) {
+      const row = (await service.listProjectAccess(id)).find(item => item.web.status === 'active');
+      assert.equal(row?.web.lastLoginAt, sessionCreated);
+    }
+    // Existing invitations issued before login timestamps were recorded still have a session.
+    await pool.query("UPDATE auth_users SET last_login_at=NULL WHERE email_normalized='matrix@example.test'");
+    assert.equal((await service.listProjectAccess('project-matrix-a')).find(item => item.userId === 'user-matrix')?.web.lastLoginAt, sessionCreated);
     const activatedMatrixB = JSON.parse((await pool.query(
       "SELECT state_json FROM project_state WHERE project_id='project-matrix-b'",
     )).rows[0].state_json);
@@ -886,7 +894,7 @@ test('PostgreSQL auth lifecycle is atomic, revocable and project-scoped', { skip
       const httpToken = new URL(invitationBody.url).pathname.split('/').pop()!;
       const inviteGet = await fetch(`${origin}/invite/${httpToken}`);
       assert.equal(inviteGet.status, 200);
-      assert.equal(inviteGet.headers.get('referrer-policy'), 'no-referrer');
+      assert.equal(inviteGet.headers.get('referrer-policy'), 'strict-origin');
       const inviteHead = await fetch(`${origin}/invite/${httpToken}`, { method: 'HEAD' });
       assert.equal(inviteHead.status, 200);
       assert.equal((await pool.query('SELECT used_at FROM auth_tokens WHERE token_hash=$1', [hashAccessToken(httpToken)])).rows[0].used_at, null);

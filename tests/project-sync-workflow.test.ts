@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { applyLocalChange, createSyncModel } from '../src/application/project-sync.ts';
-import { flushProjectChanges, switchProjectWorkflow, createProjectWorkflow, type ProjectSyncEvent, type ProjectSyncWorkflow } from '../src/application/project-sync-workflow.ts';
+import { hydrateProject, flushProjectChanges, switchProjectWorkflow, createProjectWorkflow, type ProjectSyncEvent, type ProjectSyncWorkflow } from '../src/application/project-sync-workflow.ts';
 import { ProjectRevisionConflict } from '../src/application/ports.ts';
 import type { CachedProject, ProjectCacheSession, ProjectRepository, RemoteProjectSnapshot } from '../src/application/ports.ts';
 import type { AppState } from '../src/entities/index.ts';
@@ -117,6 +117,22 @@ test('project switching falls back to the selected cached project when remote lo
   assert.equal(setup.events.at(-1)?.phase === 'offline' ? setup.events.at(-1)?.context : undefined, 'switch_cached');
 });
 
+test('a project that the server no longer grants cannot be opened from cache', async () => {
+  const repository: ProjectRepository = {
+    list: async () => [],
+    load: async () => { throw new Error('project_access_denied'); },
+    save: async () => { throw new Error('unexpected write'); },
+  };
+  let cacheReads = 0;
+  const setup = harness(repository, undefined, {
+    load: async () => { cacheReads++; throw new Error('unexpected cache read'); },
+    schedule: () => undefined, flush: async () => undefined,
+  });
+  await switchProjectWorkflow(setup.workflow, 'revoked-project');
+  assert.equal(cacheReads, 0);
+  assert.equal(setup.model().state.project.id, seedState.project.id);
+});
+
 test('project switching preserves an unresolved revision conflict and local changes', async () => {
   const base = structuredClone(seedState);
   const local = structuredClone(base);
@@ -202,4 +218,46 @@ test('a newer source edit made during order creation is not discarded', async ()
   await assert.rejects(saving, /Заказ создан на сервере/);
   assert.equal(setup.model().state.project.name, 'Правка во время отправки');
   assert.equal(setup.model().dirty, true);
+});
+
+test('first login and a stale workspace pointer open an assigned order without writing a template', async () => {
+  const assigned = ['order-a', 'order-b'].map((id) => {
+    const state = structuredClone(seedState);
+    state.project.id = id;
+    state.project.status = 'draft';
+    return state;
+  });
+  const directory = assigned.map(state => ({ ...state.project, revision: 3 }));
+  for (const previous of [seedState.project.id, 'revoked-order', 'order-b']) {
+    const calls: string[] = [];
+    const repository: ProjectRepository = {
+      list: async () => { calls.push('list'); return directory; },
+      load: async id => { calls.push(id); return remote(assigned.find(state => state.project.id === id)!, 3); },
+      save: async () => { throw new Error('unexpected write'); },
+    };
+    const previousState = structuredClone(seedState);
+    previousState.project.id = previous;
+    const setup = harness(repository, createSyncModel({ state: previousState, revision: 0 }, false, false));
+    await hydrateProject(setup.workflow, repository.list);
+    const expected = previous === 'order-b' ? 'order-b' : 'order-a';
+    assert.deepEqual(calls, ['list', expected]);
+    assert.equal(setup.model().state.project.id, expected);
+    assert.equal(setup.model().ready, true);
+  }
+});
+
+test('an empty or temporarily unavailable employee directory never creates a project', async () => {
+  for (const unavailable of [false, true]) {
+    const requests: string[] = [];
+    const repository: ProjectRepository = {
+      list: async () => { if (unavailable) throw new Error('network_error'); return []; },
+      load: async id => { requests.push(id); return null; },
+      save: async input => { requests.push(input.state.project.id); throw new Error('unexpected write'); },
+    };
+    const setup = harness(repository);
+    await hydrateProject(setup.workflow, repository.list);
+    assert.deepEqual(requests, []);
+    assert.equal(setup.model().ready, false);
+    assert.equal(setup.events.at(-1)?.phase, 'offline');
+  }
 });

@@ -1,4 +1,4 @@
-import { authenticatedIdentity, projectIdentity } from '../access-control.js';
+import { authenticatedIdentity, projectIdentity, readProjectDirectory } from '../access-control.js';
 import { json } from '../lib/http.js';
 
 export const createSessionHandler = ({ ensureSchema }) => {
@@ -8,13 +8,8 @@ export const createSessionHandler = ({ ensureSchema }) => {
     if (authenticated.isOwner) return { ...authenticated, id: 'owner', role: 'management', status: 'active' };
     if (!env.DB) return null;
     await ensureSchema(env.DB);
-    const result = await env.DB.prepare(`
-      SELECT state_json
-      FROM project_state
-      ORDER BY updated_at DESC
-      LIMIT 100
-    `).all();
-    for (const row of result?.results ?? []) {
+    const rows = await readProjectDirectory(request, env);
+    for (const row of rows) {
       try {
         const identity = projectIdentity(request, env, JSON.parse(row.state_json));
         if (identity) return identity;

@@ -29,13 +29,23 @@ export const authenticatedIdentity = (request, env) => {
   };
 };
 
+// Local sessions already carry an authenticated account ID. Select its grants
+// before reading snapshots so an older assigned project cannot fall outside a global page.
+export const readProjectDirectory = async (request, env) => {
+  const local = request.headers.get('oai-authenticated-user-access-mode') === 'local-membership';
+  const filter = local ? "WHERE project_id IN (SELECT project_id FROM auth_memberships WHERE auth_user_id=? AND status='active')" : '';
+  const query = env.DB.prepare(`SELECT project_id, state_json, revision, updated_at FROM project_state ${filter} ORDER BY updated_at DESC, project_id`);
+  const result = await (local ? query.bind(request.headers.get('oai-authenticated-user-id')) : query).all();
+  return result?.results ?? [];
+};
+
 export const projectIdentity = (request, env, state) => {
   const authenticated = authenticatedIdentity(request, env);
   if (!authenticated) return null;
   if (authenticated.isOwner) return { ...authenticated, id: 'owner', role: 'management', status: 'active' };
 
   if (request.headers.get('oai-authenticated-user-access-mode') === 'local-membership') {
-    const allowedProjects = clean(request.headers.get('oai-authenticated-user-projects'), 8000)
+    const allowedProjects = (request.headers.get('oai-authenticated-user-projects') || '')
       .split(',')
       .filter(Boolean)
       .map((item) => {

@@ -16,7 +16,6 @@ import {
   hydrateProject,
   keepProjectLocalVersion,
   ProjectCacheError,
-  retryProjectSync,
   switchProjectWorkflow,
   useProjectServerVersion,
   type CachedProject,
@@ -38,7 +37,7 @@ export interface ProjectStateDependencies {
 
 const cloneSeedProject = (): CachedProject => ({ state: structuredClone(seedState), revision: 0, dirty: false });
 
-export function useProjectState(role: UserRole, actor: string, storageIdentity: string, dependencies: ProjectStateDependencies) {
+export function useProjectState(role: UserRole, actor: string, storageIdentity: string, dependencies: ProjectStateDependencies, isOwner: boolean) {
   const { repository, cacheFactory, normalizeState } = dependencies;
   const initial = useRef(cloneSeedProject());
   initial.current.state = synchronizeDerivedProgress(initial.current.state);
@@ -50,17 +49,7 @@ export function useProjectState(role: UserRole, actor: string, storageIdentity: 
   });
   const [localCache, setLocalCache] = useState<LocalCacheView>({ phase: 'idle' });
   const [conflict, setConflict] = useState<RemoteProjectSnapshot | null>(null);
-  const [projects, setProjects] = useState<ProjectListItem[]>([{
-    id: initial.current.state.project.id,
-    code: initial.current.state.project.code,
-    name: initial.current.state.project.name,
-    model: initial.current.state.project.model,
-    area: initial.current.state.project.area,
-    address: initial.current.state.project.address,
-    targetDate: initial.current.state.project.targetDate,
-    revision: initial.current.revision,
-    updatedAt: initial.current.updatedAt,
-  }]);
+  const [projects, setProjects] = useState<ProjectListItem[]>([]);
 
   const stateRef = useRef(state);
   const baseRef = useRef(initial.current.state);
@@ -111,12 +100,9 @@ export function useProjectState(role: UserRole, actor: string, storageIdentity: 
   }, []);
 
   const refreshProjects = useCallback(async () => {
-    try {
-      const items = await repository.list();
-      if (items.length) setProjects(items);
-    } catch {
-      // Текущий проект продолжает работать из своего снимка.
-    }
+    const items = await repository.list();
+    setProjects(items);
+    return items;
   }, [repository]);
 
   useEffect(() => {
@@ -168,7 +154,7 @@ export function useProjectState(role: UserRole, actor: string, storageIdentity: 
   };
   workflowRef.current = workflow;
   flushRef.current = () => flushProjectChanges(workflow);
-  hydrateRef.current = () => hydrateProject(workflow, refreshProjects);
+  hydrateRef.current = () => hydrateProject(workflow, refreshProjects, isOwner ? seedState : undefined);
 
   const reconcileServerSnapshot = useCallback((remote: RemoteProjectSnapshot) => {
     const current = workflowRef.current;
@@ -211,7 +197,7 @@ export function useProjectState(role: UserRole, actor: string, storageIdentity: 
       const cachedModel = createSyncModel(cached, cached.dirty, false);
       writeModel(cachedModel);
       const normalizedCached = cachedModel.state;
-      setProjects([{
+      setProjects(cached.revision > 0 && normalizedCached.project.status !== 'workspace' ? [{
         id: normalizedCached.project.id,
         code: normalizedCached.project.code,
         name: normalizedCached.project.name,
@@ -221,7 +207,7 @@ export function useProjectState(role: UserRole, actor: string, storageIdentity: 
         targetDate: normalizedCached.project.targetDate,
         revision: cached.revision,
         updatedAt: cached.updatedAt,
-      }]);
+      }] : []);
       setSync({ phase: 'loading', revision: cached.revision, updatedAt: cached.updatedAt });
       await hydrateRef.current();
     };
@@ -255,8 +241,32 @@ export function useProjectState(role: UserRole, actor: string, storageIdentity: 
 
   const retry = useCallback(() => {
     const current = workflowRef.current;
-    if (current) void retryProjectSync(current, refreshProjects);
-  }, [refreshProjects]);
+    if (!current) return;
+    if (current.readModel().ready) void flushProjectChanges(current);
+    else void hydrateRef.current();
+  }, []);
+
+  const refreshAccess = useCallback(async () => {
+    const current = workflowRef.current;
+    if (!current || !storageIdentity || !current.readModel().ready || current.saving()) return;
+    try {
+      const items = await refreshProjects();
+      if (!items.some(item => item.id === current.readModel().state.project.id)) {
+        await current.cache()?.flush();
+        await hydrateRef.current();
+      }
+    } catch { /* Keep the last known directory during a network interruption. */ }
+  }, [refreshProjects, storageIdentity]);
+
+  useEffect(() => {
+    const visible = () => { if (document.visibilityState === 'visible') void refreshAccess(); };
+    window.addEventListener('focus', visible);
+    document.addEventListener('visibilitychange', visible);
+    return () => {
+      window.removeEventListener('focus', visible);
+      document.removeEventListener('visibilitychange', visible);
+    };
+  }, [refreshAccess]);
 
   const useServerVersion = useCallback(() => {
     const current = workflowRef.current;
@@ -291,6 +301,7 @@ export function useProjectState(role: UserRole, actor: string, storageIdentity: 
     applyServerSnapshot: applyRemote,
     reconcileServerSnapshot,
     projects,
+    refreshAccess,
     switchProject,
     createProject,
   };
