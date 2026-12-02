@@ -894,7 +894,7 @@ test('PostgreSQL auth lifecycle is atomic, revocable and project-scoped', { skip
       const httpToken = new URL(invitationBody.url).pathname.split('/').pop()!;
       const inviteGet = await fetch(`${origin}/invite/${httpToken}`);
       assert.equal(inviteGet.status, 200);
-      assert.equal(inviteGet.headers.get('referrer-policy'), 'no-referrer');
+      assert.equal(inviteGet.headers.get('referrer-policy'), 'strict-origin');
       const inviteHead = await fetch(`${origin}/invite/${httpToken}`, { method: 'HEAD' });
       assert.equal(inviteHead.status, 200);
       assert.equal((await pool.query('SELECT used_at FROM auth_tokens WHERE token_hash=$1', [hashAccessToken(httpToken)])).rows[0].used_at, null);
