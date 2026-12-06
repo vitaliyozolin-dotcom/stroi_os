@@ -49,7 +49,7 @@ function SettingsWorkspace(props: SettingsProps) {
       </section>
 
       <div className="settings-layout">
-        <aside className="settings-tabs">{tabs.map((item) => { const Icon = item.icon; return <button type="button" key={item.id} className={tab === item.id ? 'active' : ''} onClick={() => setTab(item.id)}><Icon size={18} /><span>{item.label}</span></button>; })}</aside>
+        <aside className="settings-tabs">{tabs.map((item) => { const Icon = item.icon; return <button type="button" key={item.id} aria-pressed={tab === item.id} className={tab === item.id ? 'active' : ''} onClick={() => setTab(item.id)}><Icon size={18} /><span>{item.label}</span></button>; })}</aside>
         <div className="settings-content">
           {tab === 'history' && <section className="panel"><h2>История проекта</h2><p>{state.project.name}</p>
             {state.activity.length ? <ul className="project-history-list">{state.activity.map(event => <li key={event.id}>

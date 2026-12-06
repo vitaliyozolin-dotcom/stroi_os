@@ -6954,8 +6954,13 @@ p {
     grid-column: 2;
   }
 
-  .settings-tabs button span {
-    display: none;
+  .settings-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .settings-tabs button {
+    justify-content: flex-start;
+    padding: 8px;
   }
 
   .project-picker__item {
