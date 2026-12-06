@@ -1,6 +1,6 @@
 import type { AppState, UserRole } from '../../entities/index';
 import type { RemoteProjectSnapshot } from '../../application';
-export type SettingsTab = 'access' | 'dashboard' | 'notifications' | 'integrations';
+export type SettingsTab = 'access' | 'dashboard' | 'history' | 'notifications' | 'integrations';
 export type WebAccessStatus = 'not_issued' | 'pending' | 'active' | 'expired' | 'blocked';
 export type AccessUser = {
   userId: string;

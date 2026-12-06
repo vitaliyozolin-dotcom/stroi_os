@@ -1,5 +1,6 @@
+import { formatDate } from '../presentation/formatting';
 import { useState } from 'react';
-import { BellRing, Bot, Settings2, UserCog } from 'lucide-react';
+import { BellRing, Bot, History, Settings2, UserCog } from 'lucide-react';
 import type { NotificationSettings } from '../entities/index';
 import { useModuleRepository } from '../useModuleRepository';
 import { createSettingsRepository } from '../infrastructure/module-project';
@@ -36,6 +37,7 @@ function SettingsWorkspace(props: SettingsProps) {
   const tabs: Array<{ id: SettingsTab; label: string; icon: typeof Settings2 }> = [
     { id: 'access', label: 'Доступы', icon: UserCog },
     { id: 'notifications', label: 'Уведомления', icon: BellRing },
+    { id: 'history', label: 'История проекта', icon: History },
     { id: 'integrations', label: 'Интеграции', icon: Bot },
   ];
 
@@ -47,8 +49,13 @@ function SettingsWorkspace(props: SettingsProps) {
       </section>
 
       <div className="settings-layout">
-        <aside className="settings-tabs">{tabs.map((item) => { const Icon = item.icon; return <button type="button" key={item.id} className={tab === item.id ? 'active' : ''} onClick={() => setTab(item.id)}><Icon size={18} /><span>{item.label}</span></button>; })}</aside>
+        <aside className="settings-tabs">{tabs.map((item) => { const Icon = item.icon; return <button type="button" key={item.id} aria-pressed={tab === item.id} className={tab === item.id ? 'active' : ''} onClick={() => setTab(item.id)}><Icon size={18} /><span>{item.label}</span></button>; })}</aside>
         <div className="settings-content">
+          {tab === 'history' && <section className="panel"><h2>История проекта</h2><p>{state.project.name}</p>
+            {state.activity.length ? <ul className="project-history-list">{state.activity.map(event => <li key={event.id}>
+              <strong>{event.text}</strong><small>{event.actor} · {formatDate(event.timestamp, true)}</small>
+            </li>)}</ul> : <p>Записей пока нет.</p>}
+          </section>}
           {tab === 'access' && <AccessSettings state={state} canManageAccess={canManageAccess} access={access} integrations={integrations} />}
           {tab === 'notifications' && <NotificationSettingsPanel state={state} integrationStatus={integrations.integrationStatus} toggleChannel={toggleChannel} toggleEvent={toggleEvent} />}
           {tab === 'integrations' && <IntegrationSettings integrations={integrations} />}

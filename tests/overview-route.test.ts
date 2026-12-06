@@ -18,7 +18,7 @@ test('7 of 8 complete opens escrow at its saved workflow code, independently of 
   life.items.find(i => i.key==='escrow')!.planEnd=today;
   const route=overviewRoute(state,today);
   assert.equal(route.current?.code,'1.0');
-  assert.equal(route.current?.image,'escrow');
+  assert.equal(route.current?.image,'escrow-house');
   assert.equal(route.current?.timing.tone,'on-time');
   assert.ok(route.steps.every(s=>s.kind==='milestone' && s.code!=='00'));
   life.usesEscrow='no';

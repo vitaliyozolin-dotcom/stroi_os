@@ -1,3 +1,4 @@
+import { projectCash } from '../src/domain/project-cash.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { seedState } from '../src/seed.ts';
@@ -133,4 +134,22 @@ test('active budget version controls plan across summary, stages and categories 
   assert.equal(costGroupTotals(state).unallocated.plan, 50);
   assert.equal(effectiveBudgetLines(state)[0].forecast, 220, 'a budget revision does not invent a revised cost estimate');
   assert.deepEqual(state, before);
+});
+
+test('project cash retains payment purpose and excludes escrow, internal transfers and unconfirmed entries', () => {
+  const state = fixture();
+  state.project.funding = { route: 'escrow', escrowAccountId: 'escrow' };
+  state.financeEntries[0] = entry('a', {status:'paid', paidAmount:12.34, description:'Сваи', counterparty:'Завод'});
+  state.financeLedger!.operations = [
+    operation('actual', 2000, [], {kind:'receipt'}),
+    operation('own', 2500, [], {kind:'transfer',toAccountId:'cash'}),
+    operation('deposit', 10000, [], {kind:'receipt',accountId:'escrow'}),
+    operation('escrow-release', 5000, [], {kind:'transfer',accountId:'escrow',toAccountId:'bank'}),
+    operation('claim', 9000, [], {confirmation:'claimed'}),
+  ];
+  const cash = projectCash(state);
+  assert.equal(cash.received, 7000);
+  assert.equal(cash.spent, 1234);
+  assert.equal(cash.rows.length, 3);
+  assert.equal(cash.rows.find(r=>r.purpose==='Сваи')?.party,'Завод');
 });

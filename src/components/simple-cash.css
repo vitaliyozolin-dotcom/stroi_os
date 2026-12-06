@@ -1,0 +1,21 @@
+.simple-cash {max-width:900px;margin-inline:auto;width:100%;display:grid;gap:16px}
+.simple-cash header small,.cash-list li small,.cash-escrow small {color:#626b62}
+.simple-cash h1,.simple-cash h2,.cash-list p {margin:0}
+.simple-cash h2 {font-size:18px}
+.cash-totals,.cash-home__totals {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.cash-totals>div {padding:clamp(12px,2vw,22px);border:1px solid #dfe3d8;border-radius:12px;background:white;min-width:0}
+.cash-totals>div:first-child {background:#f1f5ed}
+.cash-totals span {display:flex;align-items:center;gap:6px;color:#535d50;font-size:13px}
+.cash-totals strong {display:block;margin-top:8px;font-size:clamp(16px,3vw,30px);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.cash-actions {display:flex;gap:8px;flex-wrap:wrap}
+.cash-list,.cash-escrow {border:1px solid #dfe3d8;border-radius:12px;background:white;padding:16px}
+.cash-list ul {list-style:none;padding:0;margin:0}
+.cash-list li,.cash-escrow {display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.cash-list li {padding:12px 0;border-bottom:1px solid #e8ebe4}
+.cash-list li:last-child {border-bottom:0}
+.cash-list li div {min-width:0;overflow-wrap:anywhere}
+.cash-list li span,.cash-list li small,.cash-escrow small {display:block;font-size:13px;margin-top:3px}
+.cash-list li b {text-align:right;font-size:14px;font-variant-numeric:tabular-nums;max-width:42%}
+.cash-list li b[data-in=true] {color:#3d643c}
+.cash-list p {margin-top:12px;color:#60695e}
+.cash-more {justify-self:start}

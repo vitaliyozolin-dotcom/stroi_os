@@ -280,3 +280,13 @@
   .home-stage__rail li {flex:0 0 80px}
   .app-shell .page-container .home-overview {gap:10px}
 }
+.home-overview .home-stage {border-color:#dbe0d4;box-shadow:0 3px 14px #25301809}
+.home-stage__body>small {font-weight:550;letter-spacing:.015em}
+.home-stage__art {object-position:center 55%}
+.home-stage__body .text-button {padding:8px 13px;border-radius:8px;background:#edf2e8;color:#354b30}
+button.cash-home {display:grid;gap:12px;width:100%;border:1px solid #dbe0d4;border-radius:12px;background:white;text-align:left;padding:14px 16px;color:inherit;font:inherit;cursor:pointer}
+.cash-home__heading {display:flex;align-items:center;justify-content:space-between;font-weight:650}
+.cash-home small,.cash-home__totals>span {color:#5d685a;font-size:13px}
+.cash-home__totals {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.cash-home__totals strong {display:block;color:#20291f;margin-top:3px;font-size:clamp(15px,2vw,20px);overflow-wrap:anywhere}
+@media(max-width:600px){.home-stage__body {padding:15px 16px 12px}.home-stage__art {height:clamp(130px,38vw,180px)}}

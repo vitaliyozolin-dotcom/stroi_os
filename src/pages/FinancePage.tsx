@@ -1,3 +1,4 @@
+import { SimpleCash } from '../components/SimpleCash';
 import { FinanceInitialEstimate } from '../components/FinanceInitialEstimate';
 import { budgetLineSnapshot } from '../domain/finance/index.js';
 import { CashflowPanel } from '../components/CashflowPanel';
@@ -44,7 +45,21 @@ import { financeWorkspaceSummary } from '../domain/finance-workspace.js';
 import { financialRiskInbox } from '../domain/finance-automation.js';
 import './finance-page.css';
 
-export function FinancePage({ state, actor, role, userId, focusId, onChange, onNavigate, onOpenQuestions, onServerSnapshot }: { state: AppState; actor: string; role: UserRole; userId?: string; focusId?: string | null; onChange: StateChangeSink; onNavigate: (page: PageId, entityId?: string) => void; onOpenQuestions: () => void; onServerSnapshot?: (snapshot: RemoteProjectSnapshot) => void }) {
+type FinancePageProps = { state: AppState; actor: string; role: UserRole; userId?: string; focusId?: string | null; onChange: StateChangeSink; onNavigate: (page: PageId, entityId?: string) => void; onOpenQuestions: () => void; onServerSnapshot?: (snapshot: RemoteProjectSnapshot) => void };
+
+export function FinancePage(props: FinancePageProps) {
+  const [advanced, setAdvanced] = useState(false);
+  const [dismissedFocus, setDismissedFocus] = useState<string | null>(null);
+  useEffect(() => { setAdvanced(false); setDismissedFocus(null); }, [props.focusId, props.state.project.id]);
+  const focus = props.focusId !== dismissedFocus ? props.focusId : null;
+  if (advanced || (focus && focus !== 'escrow-funding')) return <>
+    <button className="text-button" type="button" onClick={() => { setAdvanced(false); setDismissedFocus(props.focusId ?? null); if (props.focusId) props.onNavigate('finance'); }}>← Деньги проекта</button>
+    <DetailedFinance {...props} />
+  </>;
+  return <SimpleCash key={props.state.project.id} {...props} escrowOpen={focus === 'escrow-funding'} onCloseEscrow={() => { setDismissedFocus(props.focusId ?? null); if (props.focusId) props.onNavigate('finance'); }} onAdvanced={() => setAdvanced(true)}/>;
+}
+
+function DetailedFinance({ state, actor, role, userId, focusId, onChange, onNavigate, onOpenQuestions, onServerSnapshot }: FinancePageProps) {
   const finance = useFinance(state, { name: actor, role }, onChange);
   const treasury = useTreasury(state, { name: actor, role, id: userId }, onChange);
   const ledger = useFinanceLedger(state, { name: actor, role, id: userId }, onChange);
