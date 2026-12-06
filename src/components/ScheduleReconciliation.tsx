@@ -21,7 +21,7 @@ export function ScheduleReconciliation(props: Props) {
   const stage = props.state.stages.find((s) => s.id === id);
   const view = forecastSchedule(props.state);
   if (action && stage) return <StageControlModal {...props} stageId={id} action={action} onClose={() => setAction(null)} />;
-  return <Modal title="Сверка ППР и состояния работ" subtitle="Исходные сроки и записи сохраняются. Сверяем структуру, затем факты и оставшуюся работу." onClose={props.onClose}>
+  return <Modal title="Сверка ППР и состояния работ" onClose={props.onClose}>
     <div className="schedule-review">
       <Field label="Строка исходного ППР"><select value={id} onChange={(e) => setId(e.target.value)}>{props.state.stages.map((s) => <option key={s.id} value={s.id}>{s.name}{view.issues.some((i) => i.stageId === s.id) ? ' · нужна сверка' : ''}</option>)}</select></Field>
       {stage ? <RowReview key={stage.id} {...props} stage={stage} onAction={setAction} /> : <p>Сначала добавьте строки ППР.</p>}
@@ -88,7 +88,7 @@ function RowReview({ state, stage, role, actor, userId, onChange, onAction }: Pr
   return <>
     {changedElsewhere && <div className="blocker-note"><p>Запись обновилась, пока форма была открыта. Незавершённый ввод сохранён на экране, но не перезапишет свежие сведения.</p><button type="button" className="button button--secondary" onClick={reload}>Загрузить свежую запись и заменить ввод</button></div>}
     <div className="schedule-review__status"><strong>{stageStatusLabel[stage.status]}</strong><span>План 0: {stage.baseline?.end ? formatDate(stage.baseline.end) : 'дата неизвестна'} · текущий план: {formatDate(stage.planEnd)}</span>{stage.completedOn && <span>Выполнено: {formatDate(stage.completedOn)}{stage.status === 'awaiting_inspection' ? ' · приёмка впереди' : ''}</span>}{stage.blocker && <p className="blocker-note">Мешает: {stage.blocker}</p>}</div>
-    <details open={!stage.schedule} className="schedule-review__section"><summary>1. Структура ППР · {stage.schedule?.updatedAt ? 'сверена управлением' : 'требует подтверждения'}</summary>
+    <details className="schedule-review__section"><summary>1. Структура ППР · {stage.schedule?.updatedAt ? 'сверена управлением' : 'требует подтверждения'}</summary>
       {manager ? <form className="modal-form" onSubmit={saveStructure}>
         <p className="muted">Названия и даты исходного ППР не меняются. Крупный этап объединяет работы и поставки, например «Фундамент». Сводная строка — уже имеющийся в ППР итог по вложенным строкам, без собственной длительности.</p>
         <div className="schedule-review__grid">

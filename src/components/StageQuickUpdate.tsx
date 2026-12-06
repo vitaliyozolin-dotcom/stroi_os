@@ -46,7 +46,7 @@ export function StageQuickUpdate({ state, stageId, role, actor, userId, onChange
           </li>)}
         </ul>
       </section>}
-      <dl className="stage-facts">
+      <details className="compact-group"><summary>Сроки и снабжение</summary><dl className="stage-facts">
         {!isSitePreparation && <>
           <div><dt>КП</dt><dd>{quotes.length ? <button type="button" className="text-button" onClick={() => onNavigate('procurement')}>{quotes.length} получено · {quotes.filter(quote => quote.status === 'selected').length} выбрано</button> : 'Нет связанных КП'}</dd></div>
           <div><dt>Поставка</dt><dd>{supplies.length ? <button type="button" className="text-button" onClick={() => onNavigate('procurement')}>{supplies.length} позиций</button> : 'Нет связанных поставок'}</dd></div>
@@ -54,7 +54,7 @@ export function StageQuickUpdate({ state, stageId, role, actor, userId, onChange
         <div><dt>Дата начала работ</dt><dd>{formatDate(stage.actualStart || stage.planStart)}{stage.actualStart ? ' · факт' : stage.planStart ? ' · план' : ''}</dd></div>
         <div><dt>Плановое завершение</dt><dd>{formatDate(stage.planEnd)}</dd></div>
         <div><dt>Фактическое завершение</dt><dd>{formatDate(stage.completedOn || stage.actualEnd || '')}</dd></div>
-      </dl>
+      </dl></details>
       {confirmedSiteUpdate(stage) && <p className="muted">Состояние проверено {formatDate(stage.siteUpdate!.asOf)}</p>}
       {launchLocked && <p className="blocker-note">Факт работ доступен после закрытия этапа 00.</p>}
       {stage.blocker && <p className="blocker-note">{stage.blocker}</p>}

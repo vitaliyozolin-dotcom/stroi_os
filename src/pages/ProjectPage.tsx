@@ -1,3 +1,4 @@
+import { useLocation } from 'react-router';
 import { ProjectAssignments } from '../components/ProjectAssignments';
 import { projectDisplayName } from '../domain/project-naming.js';
 import { useModuleRepository } from '../useModuleRepository';
@@ -77,6 +78,16 @@ export function ProjectPage({
   onChange: (next: AppState) => void;
   onNavigate: (page: PageId, entityId?: string) => void;
 }) {
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (!hash.startsWith('#project-')) return;
+    const section = document.getElementById(hash.slice(1));
+    const group = section?.closest('details');
+    if (group) {
+      group.open = true;
+      section?.scrollIntoView();
+    }
+  }, [hash, state.project.id]);
   const documentsRepository = useModuleRepository(createDocumentsRepository, state, onChange);
   const uploadAbort = useRef<AbortController | null>(null);
   useEffect(() => () => { uploadAbort.current?.abort(); }, [state.project.id]);
@@ -149,7 +160,6 @@ export function ProjectPage({
     <div className="page-stack project-passport-page">
       <section className="page-title-row">
         <div>
-          <span className="eyebrow">Единая карточка объекта</span>
           <h1>{projectDisplayName(state.project)}</h1>
           <p>{[state.project.code, state.project.model, state.project.unknownFields?.includes('area') ? 'Площадь уточняется' : `${state.project.area} м²`].filter(Boolean).join(' · ')}</p>
         </div>
@@ -157,9 +167,9 @@ export function ProjectPage({
       </section>
 
       <ProjectAssignments key={state.project.id} state={state} role={session.role} onChange={onChange} />
-      <nav className="project-passport-nav" aria-label="Карточка проекта"><a href="#project-identity">Паспорт</a><a href="#project-preparation">Этап 0 и завершение</a><a href="#project-documents">Документы</a><a href="#project-photos">Фото объекта</a></nav>
       {session.role === 'management' && <button type="button" className="button button--secondary" onClick={() => onNavigate('customers')}><UsersRound size={18} /> Заказчик, объекты и условия заказа</button>}
 
+      <details className="compact-group"><summary>Паспорт объекта</summary>
       <section className="project-hero-grid" id="project-identity">
         <article className="panel project-identity-card">
           <span className="project-identity-card__icon"><House size={27} /></span>
@@ -184,13 +194,15 @@ export function ProjectPage({
         <article className="project-quick-card">
           <span><UsersRound size={21} /></span><div><small>Команда проекта</small><strong>{team.length}</strong><p>{team.filter((item) => item.status === 'active').length} с активным доступом</p></div>
         </article>
-        <button type="button" className="project-quick-card" onClick={() => document.getElementById('project-documents')?.scrollIntoView({ behavior: 'smooth' })}>
+        <button type="button" className="project-quick-card" onClick={() => { const section = document.getElementById('project-documents'); const group = section?.closest('details'); if (group) group.open = true; section?.scrollIntoView({ behavior: 'smooth' }); }}>
           <span><FileCheck2 size={21} /></span><div><small>Документы</small><strong>{state.documents.length}</strong><p>{signedCount} подписано · {awaitingCount} черновика</p></div>
         </button>
       </section>
+      </details>
 
-      <div id="project-preparation"><PreparationWizard state={state} actor={session.name} role={session.role} onChange={onChange} /></div>
+      <details className="compact-group"><summary>Этапы и готовность</summary><div id="project-preparation"><PreparationWizard state={state} actor={session.name} role={session.role} onChange={onChange} /></div></details>
       {showPhotoUpload && <FieldReportUpload state={state} actor={session.name} role={session.role} onChange={onChange} onClose={() => setShowPhotoUpload(false)} />}
+      <details className="compact-group"><summary>Документы</summary>
       <section className="panel project-documents-panel" id="project-documents">
         <SectionHeader
           eyebrow="Документооборот"
@@ -226,7 +238,9 @@ export function ProjectPage({
           {!documents.length && <div className="task-empty"><FolderOpen size={28} /><strong>Документов пока нет</strong><p>Загрузите договор, акт, счёт, УПД, накладную или рабочую спецификацию.</p></div>}
         </div>
       </section>
+      </details>
 
+      <details className="compact-group"><summary>Фото объекта</summary>
       <section className="panel field-reports-panel" id="project-photos">
         <SectionHeader
           eyebrow="С объекта"
@@ -261,6 +275,7 @@ export function ProjectPage({
           </div>
         ) : <div className="task-empty"><Image size={28} /><strong>Полевой дневник пока пуст</strong><p>Добавьте фотографии с объекта или ответьте на запрос Ская в рабочем чате.</p></div>}
       </section>
+      </details>
 
       {showUpload && (
         <Modal wide title="Загрузить документ" subtitle="Файл сохранится в защищённом хранилище проекта. Метаданные помогут потом найти его по этапу, контрагенту и статусу." onClose={() => { uploadAbort.current?.abort(); setShowUpload(false); }}>

@@ -1,0 +1,31 @@
+/* Project sections share the same frame at every screen size. */
+.app-shell .page-container .home-overview :is(.home-stage,.cash-home,.home-tasks),
+.compact-group {
+  border: 1px solid #dbe0d6;
+  border-radius: 12px !important;
+  background: #fff;
+}
+.home-tasks {overflow: hidden}
+.home-tasks button {display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:11px 15px;background:transparent;color:inherit;text-align:left;border:0;cursor:pointer}
+.home-tasks button + button {border-top:1px solid #edf0ea}
+.home-tasks__head span {display:flex;align-items:center;gap:6px;color:#54634e;font-size:13px}
+.home-tasks__row span {min-width:0;overflow-wrap:anywhere}
+.home-tasks__row small {flex-shrink:0}
+.home-tasks__empty {display:block;padding:0 15px 12px;color:#626d62}
+.compact-group {min-width:0}
+.compact-group > summary {cursor:pointer;padding:13px 15px;font-weight:600;line-height:1.35}
+.compact-group[open] > summary {border-bottom:1px solid #e8ebe4}
+.compact-group > :is(section,dl,.metric-grid) {margin:8px;min-width:0}
+@media (max-width:700px) {
+  .app-shell .page-container :is(.tasks-page,.project-passport-page,.marketing-page,.customer-orders) {gap:10px}
+  .app-shell .page-container :is(.tasks-page,.project-passport-page,.marketing-page,.customer-orders) .page-title-row {
+    display:flex;flex-flow:row wrap;align-items:center;justify-content:space-between;text-align:left;gap:8px;padding:4px 0;
+  }
+  .app-shell .page-container .page-title-row h1 {font-size:21px;line-height:1.2}
+  .app-shell .page-container .page-title-row .button {width:auto;padding:7px 10px}
+  .app-shell .page-container :is(.tasks-page,.project-passport-page,.marketing-page,.customer-orders) .panel {border-radius:12px !important}
+  .modal-backdrop .modal:has(.schedule-review) {min-width:0;max-width:100%;overflow-x:hidden}
+  .schedule-review, .schedule-review :is(form,fieldset,label,details,section,select,input,textarea) {min-width:0;max-width:100%;box-sizing:border-box}
+  .modal .schedule-review .schedule-review__grid {grid-template-columns:minmax(0,1fr)}
+  .schedule-review {overflow-wrap:anywhere}
+}
