@@ -2,7 +2,7 @@ import { Link } from 'react-router';
 import { workspacePath } from '../presentation/navigation';
 import { PersonField } from './ProjectAssignments';
 import { escrowFundingBlockers } from '../domain/sales-workflow.js';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, ChevronDown, Plus } from 'lucide-react';
 import type { AppState, LifecycleItem, ProjectLifecycle, UserRole } from '../entities/index';
 import { constructionLaunchBlockers, createLifecycle, lifecycleDefinitions, lifecycleItemBlockers, stepOwner, lifecycleGroupProgress, lifecyclePhaseLabels, validateLifecycleChanges } from '../domain/project-lifecycle.js';
@@ -14,11 +14,16 @@ const phaseButton = { preparation: 'Допустить к строительст
 export function PreparationWizard({ state, actor, role, onChange, defaultExpanded = false, initialStep, embedded = false }: { state: AppState; actor: string; role: UserRole; onChange: (next: AppState) => void; defaultExpanded?: boolean; initialStep?: string; embedded?: boolean }) {
   const lifecycle = state.project.lifecycle;
   const [expanded, setExpanded] = useState(defaultExpanded);
-  const [openStep, setOpenStep] = useState<string | null>(null);
-  const [assignee, setAssignee] = useState('');
-  const [primary, setPrimary] = useState('');
-  const [reserve, setReserve] = useState('');
-  const [comment, setComment] = useState('');
+  const initialItem = lifecycle?.items.find(row => row.key === initialStep);
+  const [openStep, setOpenStep] = useState<string | null>(initialItem?.key ?? null);
+  const [assignee, setAssignee] = useState(initialItem?.owner || '');
+  const [primary, setPrimary] = useState(lifecycle?.primaryFunding || '');
+  const [reserve, setReserve] = useState(lifecycle?.reserveFunding || '');
+  const [comment, setComment] = useState(initialItem?.basis || '');
+  const selectedRow = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (embedded && initialStep) selectedRow.current?.scrollIntoView({ block: 'nearest' });
+  }, [embedded, initialStep]);
   const [error, setError] = useState('');
   if (role !== 'management') return null;
 
@@ -78,7 +83,7 @@ export function PreparationWizard({ state, actor, role, onChange, defaultExpande
         const done = item.status === 'done';
         const editing = openStep === item.key;
         const notApplicable = item.status === 'not_applicable';
-        return <li key={item.key} className="preparation-step" data-current={initialStep === item.key && !done}>
+        return <li ref={initialStep === item.key ? selectedRow : undefined} key={item.key} className="preparation-step" data-current={initialStep === item.key && !done}>
           <div className="preparation-step__row">
             <button type="button" className="preparation-step__title" aria-expanded={editing} onClick={() => editing ? setOpenStep(null) : open(item)}>
               <span>{def.number}</span><span className="preparation-step__caption"><strong>{done && def.key !== 'ppr' ? def.result : def.title}</strong><small>{stepOwner(state, item.key) || 'Ответственный не назначен'}</small></span><ChevronDown size={14} aria-hidden="true" />
