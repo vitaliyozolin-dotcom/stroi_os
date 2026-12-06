@@ -3,7 +3,19 @@ import react from '@vitejs/plugin-react';
 import { recognitionAssetsPlugin } from './scripts/recognition-assets.mjs';
 
 export default defineConfig({
-  plugins: [react(), recognitionAssetsPlugin()],
+  plugins: [
+    {
+      name: 'workspace-layout-layer',
+      enforce: 'pre',
+      transform(source, id) {
+        if (id.includes('/src/') && id.endsWith('.css') && !id.endsWith('/workspace-theme.css')) {
+          return { code: '@layer workspace-layout {' + source + '}', map: null };
+        }
+      },
+    },
+    react(),
+    recognitionAssetsPlugin(),
+  ],
   build: {
     outDir: 'dist/client',
   },

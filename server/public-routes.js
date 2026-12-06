@@ -12,6 +12,7 @@ export const isPublicRoute = (url) => PUBLIC_ROUTES.has(url.pathname);
 const PUBLIC_BRAND_ASSETS = new Set([
   "/brand/icon-maskable-512-20261019.png",
   "/favicon.ico",
+  "/brand/ikioma-theme-20261207.css",
   "/manifest.webmanifest",
   "/brand/icon-192-20261019.png",
   "/brand/ikioma-mark-20261019.png",

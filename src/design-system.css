@@ -108,63 +108,13 @@
 .app-shell .page-container .operations-summary>article>span{font-size:14px;line-height:1.5}
 
 /* Company OS workspace primitives */
-:root {
-  --workspace-radius: 0px;
-  --workspace-gap: 12px;
-  --workspace-padding: 12px;
-  --workspace-body: 13px;
-  --workspace-value: 20px;
-  --company-graphite: #25282c;
-  --company-accent: #f97316;
-}
-.app-shell {
-  --ink: #202328;
-  --muted: #586069;
-  --surface: #fff;
-  --surface-soft: #f5f6f7;
-  --canvas: #f7f8f9;
-  --border: #dce0e4;
-  --border-strong: #c9ced4;
-  --forest: var(--company-graphite);
-  --shadow: none;
-  background: var(--canvas);
-}
-.app-shell button,
-.app-shell input:not([type="range"]),
-.app-shell select,
-.app-shell textarea,
-.app-shell .status-badge,
-.app-shell .count-badge,
-.app-shell .panel,
-.app-shell .metric-card,
-.app-shell .task-kanban__card,
-.app-shell .task-kanban__column,
-.app-shell .marketing-funnel__step,
-.app-shell .supply-pipeline__step,
-.app-shell .project-quick-card,
-.app-shell .project-identity-card__facts > span,
-.app-shell .project-passport-nav a {
-  border-radius: 0;
-}
-.app-shell .page-container :is(button, input, select, textarea, .panel, .metric-card, .status-badge, .count-badge, .task-kanban__card, .task-kanban__column, .marketing-funnel__step, .supply-pipeline__step, .project-identity-card__facts > span, .project-passport-nav a) {
-  border-radius: 0;
-}
-.app-shell .sidebar { background: var(--company-graphite); }
-.app-shell .sidebar :is(.sidebar__nav, .sidebar__footer) :is(button, a).active {
-  color: #fff;
-  background: #393d42;
-}
-.app-shell .sidebar :is(.sidebar__nav, .sidebar__footer) :is(button, a).active::before { background: var(--company-accent); }
-.app-shell .sidebar :is(.sidebar__nav, .sidebar__footer) :is(button, a).active svg { stroke: var(--company-accent); }
-.app-shell .page-container :is(h1, .page-title-row h1, .project-heading h1) { font-size: 22px; font-weight: 550; letter-spacing: -.02em; }
-.app-shell .page-container :is(h2, .section-header h2) { font-size: 16px; font-weight: 550; }
 .app-shell .page-container :is(.metric-card, .project-quick-card, .finance-money.finance-money--lifecycle > button, .operations-summary > article) { min-height: 84px; gap: 6px; }
 .app-shell .page-container :is(.metric-card > strong, .finance-money.finance-money--lifecycle strong, .operations-summary strong) { font-weight: 550; font-variant-numeric: tabular-nums; }
 .app-shell .page-container :is(.task-workspace__head, .task-filters, .task-kanban-view, .task-kanban__column, .task-kanban__card) { padding: 12px; gap: 8px; }
 .app-shell .page-container :is(.operations-row, .supply-table__row, .lead-row, .project-document-row) { padding-block: 10px; }
 .app-shell .page-container .section-header { margin-bottom: 12px; }
 .app-shell .page-container .button { min-height: 34px; padding: 7px 12px; font-size: 13px; }
-.app-shell :is(.modal, .finance-drawer) { border-radius: 0; box-shadow: none; background: var(--surface); color: var(--ink); }
+.app-shell :is(.modal, .finance-drawer) { border-radius: var(--radius-surface); box-shadow: var(--shadow-overlay); background: var(--surface); color: var(--ink); }
 .app-shell :is(.modal-backdrop, .finance-drawer)::backdrop { background: #20232855; backdrop-filter: none; }
 .app-shell .finance-drawer__header { padding: 16px 20px; background: var(--surface); border-color: var(--border); }
 .app-shell .finance-drawer__header h2 { font-size: 17px; font-weight: 550; letter-spacing: 0; }
@@ -240,21 +190,7 @@
   border-bottom-color: var(--company-accent);
 }
 
-/* Modal is portalled to body and shares the workspace's visual primitives. */
-.modal-backdrop {
-  --ink: #202328;
-  --muted: #586069;
-  --surface: #fff;
-  --surface-soft: #f5f6f7;
-  --border: #dce0e4;
-  --forest: var(--company-graphite);
-}
-.modal-backdrop { background: #20232855; backdrop-filter: none; }
-.modal-backdrop::backdrop { background: transparent; }
-.modal-backdrop .modal { border-radius: 0; box-shadow: none; color: var(--ink); background: var(--surface); }
-.modal-backdrop .modal :is(button, input, textarea, select, .panel, .status-badge, .entity-detail-card) { border-radius: 0; }
-.modal-backdrop .modal__header h2 { font-size: 18px; font-weight: 550; }
-.modal-backdrop .modal .button { min-height: 36px; padding: 7px 12px; font-size: 13px; box-shadow: none; }
+/* Side-panel geometry. */
 .modal-backdrop--side {
   justify-content: flex-end;
   align-items: stretch;

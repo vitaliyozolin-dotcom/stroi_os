@@ -27,7 +27,7 @@ export function ConstructionNow({ state, role, actor, userId, onChange, onNaviga
   const photo = !art && work ? state.fieldReports?.filter(r => r.stageId === work.id && (role !== 'client' || r.clientVisible))
     .slice().sort((a,b) => b.createdAt.localeCompare(a.createdAt))
     .flatMap(r => r.attachments).find(f => /^image\//.test(f.mimeType)) : undefined;
-  const src = art ? '/stage-art/' + art + '.webp' : photo ?
+  const src = art === 'escrow' ? '/brand/escrow-sketch.webp' : art ? '/stage-art/' + art + '.webp' : photo ?
     '/api/field-reports/file?projectId=' + encodeURIComponent(state.project.id) + '&key=' + encodeURIComponent(photo.key) + '&preview=1' : undefined;
   const owner = work?.responsible || (focus?.kind === 'milestone' ? stepOwner(state,focus.id) : '');
   useEffect(() => {
@@ -36,16 +36,18 @@ export function ConstructionNow({ state, role, actor, userId, onChange, onNaviga
     if (list && point) list.scrollLeft += point.getBoundingClientRect().left - list.getBoundingClientRect().left - (list.clientWidth - point.offsetWidth)/2;
   }, [state.project.id, route.current?.id]);
   return <section className="home-stage" aria-label="Текущий этап">
+    <header className="stage-cover"><div><h2>{state.project.name}</h2><p>{state.project.code}{!state.project.unknownFields?.includes('area') && state.project.area > 0 && ` · ${state.project.area} м²`}</p>{state.project.model && <p>{state.project.model}</p>}</div>
     {src && <img className="home-stage__art" src={src} alt={focus?.label || ''} fetchPriority="high" />}
+    </header>
     <div className="home-stage__body">
-      <small>{state.project.name} {focus ? ' · ' + (route.current ? 'Сейчас' : 'Следующая работа') : ''}</small>
+      <small>{route.current ? 'Текущий этап' : 'Следующая работа'}</small>
       <h1>{focus?.code && <span>{focus.code} · </span>}{focus?.title || route.message}</h1>
       {focus && <div className="home-stage__meta"><span>{statusLabel(focus)}</span>
         {focus.date && <span data-tone={focus.timing.tone}>{focus.timing.text} · {formatDate(focus.date,true)}</span>}
         {owner && owner !== 'Не назначен' && <span>{owner}</span>}
       </div>}
       {route.current && work?.siteUpdate?.nextAction && <p>{work.siteUpdate.nextAction}</p>}
-      <button type="button" className="text-button" onClick={() => focus ? setDetail(focus) : onNavigate(state.project.lifecycle ? 'project' : 'schedule')}>
+      <button type="button" className="button button--primary" onClick={() => focus ? setDetail(focus) : onNavigate(state.project.lifecycle ? 'project' : 'schedule')}>
         {focus?.kind === 'milestone' ? 'Открыть чек-лист' : focus ? 'Карточка работы' : state.project.lifecycle ? 'Открыть маршрут' : 'График строительства'} <ArrowUpRight size={15}/>
       </button>
     </div>

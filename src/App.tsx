@@ -2,7 +2,7 @@ import { projectDisplayName } from './domain/project-naming.js';
 import { useSession } from './presentation/useSession';
 import { useWorkspaceProject } from './presentation/useWorkspaceProject';
 import { CreateProjectDialog } from './presentation/CreateProjectDialog';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { WorkspacePages } from './presentation/WorkspacePages';
 import {
@@ -88,6 +88,7 @@ function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const profileRef = useRef<HTMLDivElement>(null);
   const [questionsOpen, setQuestionsOpen] = useState(false);
   const [projectOpen, setProjectOpen] = useState(false);
   const [createProjectOpen, setCreateProjectOpen] = useState(false);
@@ -99,6 +100,36 @@ function App() {
     document.title = `${pageLabels[page]} · ИКИОМА ОС`;
     document.getElementById('workspace-page')?.focus();
   }, [location.key, page]);
+
+  useEffect(() => {
+    const menu = profileRef.current;
+    if (!profileOpen || !menu) return;
+    const items = Array.from(menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
+    items[0]?.focus();
+    const dismissOutside = (event: Event) => {
+      if (event.target instanceof Node && !menu.contains(event.target)) setProfileOpen(false);
+    };
+    const handleKey = (event: KeyboardEvent) => {
+      const current = items.indexOf(document.activeElement as HTMLButtonElement);
+      if (event.key === 'Escape') {
+        setProfileOpen(false);
+        menu.querySelector<HTMLButtonElement>('[aria-haspopup]')?.focus();
+      } else if (items.length && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
+        const index = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
+          : (current + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+        items[index].focus();
+      } else return;
+      event.preventDefault();
+    };
+    menu.addEventListener('keydown', handleKey);
+    document.addEventListener('pointerdown', dismissOutside);
+    document.addEventListener('focusin', dismissOutside);
+    return () => {
+      menu.removeEventListener('keydown', handleKey);
+      document.removeEventListener('pointerdown', dismissOutside);
+      document.removeEventListener('focusin', dismissOutside);
+    };
+  }, [profileOpen]);
 
   const navigation = useMemo(() => {
     if (role === 'client') return fullNavigation.filter((item) => item.id === 'client');
@@ -207,7 +238,7 @@ function App() {
             )}
             <span className="session-role"><ShieldCheck size={15} /> {roleLabels[role]}</span>
             <button type="button" className="notification-button" aria-label={`Уведомления: ${notificationCount}`} onClick={() => setNotificationsOpen(true)}><Bell size={19} />{notificationCount > 0 && <i />}</button>
-            <div className="profile-menu">
+            <div className="profile-menu" ref={profileRef}>
               <button type="button" className="user-chip" data-tour="profile-menu" aria-haspopup="menu" aria-expanded={profileOpen} onClick={() => setProfileOpen((value) => !value)}>
                 <span>{initials(session.name)}</span><div><strong>{session.name}</strong><small>{session.email}</small></div><ChevronDown size={15} />
               </button>

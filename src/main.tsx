@@ -7,6 +7,7 @@ import './dashboard-refinement.css';
 import './mobile-app.css';
 import './design-system.css';
 import './project-sections.css';
+import './workspace-theme.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

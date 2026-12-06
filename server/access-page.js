@@ -36,8 +36,9 @@ const shell = (content, title = 'Доступ — ИКИОМА ОС') => `<!doct
     <link rel="icon" href="/favicon.ico?v=20261019" sizes="16x16 32x32 48x48" />
     <link rel="icon" type="image/png" sizes="32x32" href="/brand/icon-32-20261019.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/brand/icon-180-20261019.png" />
-    <link rel="manifest" href="/manifest.webmanifest?v=20261019" /><title>${escapeHtml(title)}</title><style>${styles}</style></head>
-<body><main class="shell"><div class="brand"><span class="mark" aria-hidden="true"><img src="/brand/ikioma-mark-20261019.png" alt="" width="28" height="34"></span><span>ИКИОМА ОС</span></div>${content}<div class="foot">Защищённый доступ · ИКИОМА</div></main></body></html>`;
+    <link rel="manifest" href="/manifest.webmanifest?v=20261019" /><title>${escapeHtml(title)}</title><style>${styles}</style><link rel="stylesheet" href="/brand/ikioma-theme-20261207.css" />
+</head>
+<body class="access-screen"><main class="shell"><div class="brand"><span class="mark" aria-hidden="true"><img src="/brand/ikioma-mark-20261019.png" alt="" width="28" height="34"></span><span>ИКИОМА ОС</span></div>${content}<div class="foot">Защищённый доступ · ИКИОМА</div></main></body></html>`;
 
 export const activationPage = ({ token, invite, error = '', rememberDevice = true }) => shell(`
   <section class="card">
