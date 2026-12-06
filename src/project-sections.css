@@ -2,7 +2,7 @@
 .app-shell .page-container .home-overview :is(.home-stage,.cash-home,.home-tasks),
 .compact-group {
   border: 1px solid #dbe0d6;
-  border-radius: 12px !important;
+  border-radius: var(--radius-surface);
   background: #fff;
 }
 .home-tasks {overflow: hidden}
@@ -23,7 +23,7 @@
   }
   .app-shell .page-container .page-title-row h1 {font-size:21px;line-height:1.2}
   .app-shell .page-container .page-title-row .button {width:auto;padding:7px 10px}
-  .app-shell .page-container :is(.tasks-page,.project-passport-page,.marketing-page,.customer-orders) .panel {border-radius:12px !important}
+  .app-shell .page-container :is(.tasks-page,.project-passport-page,.marketing-page,.customer-orders) .panel {border-radius:var(--radius-surface)}
   .modal-backdrop .modal:has(.schedule-review) {min-width:0;max-width:100%;overflow-x:hidden}
   .schedule-review, .schedule-review :is(form,fieldset,label,details,section,select,input,textarea) {min-width:0;max-width:100%;box-sizing:border-box}
   .modal .schedule-review .schedule-review__grid {grid-template-columns:minmax(0,1fr)}

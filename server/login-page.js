@@ -13,7 +13,7 @@ export const loginPage = ({ username = '', error = '', blocked = false, notice =
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="color-scheme" content="light">
-  <meta name="theme-color" content="#202724">
+  <meta name="theme-color" content="#F9F5F1">
   <meta name="application-name" content="ИКИОМА ОС" />
     <meta name="apple-mobile-web-app-title" content="ИКИОМА" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -53,8 +53,9 @@ export const loginPage = ({ username = '', error = '', blocked = false, notice =
     @media(max-width:760px){.brand .mark img{width:28px;height:34px}}
     ${rememberDeviceStyles}
   </style>
+<link rel="stylesheet" href="/brand/ikioma-theme-20261207.css" />
 </head>
-<body>
+<body class="access-screen">
   <main class="shell">
     <aside class="identity" aria-label="ИКИОМА ОС">
       <div class="brand"><span class="mark" aria-hidden="true"><img src="/brand/ikioma-mark-20261019.png" alt="" width="32" height="38"></span><span>ИКИОМА <em>ОС</em></span></div>

@@ -1,5 +1,5 @@
 import type { StateChangeSink } from '../application';
-import { ArrowUpRight } from 'lucide-react';
+import { ChevronRight, ListTodo, Wallet } from 'lucide-react';
 import { projectCash } from '../domain/project-cash';
 import { isTaskClosed, isTaskOverdue } from '../domain/index';
 import { useScheduleToday } from '../components/ProjectScheduleDates';
@@ -21,9 +21,10 @@ export function OverviewPage({ state, role, actor, userId, onChange, onNavigate,
   const nearest = activeTasks.sort((a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999')).slice(0, 3);
   return <div className="page-stack overview-page home-overview">
     <ConstructionNow {...{state, role, actor, userId, onChange, onNavigate}} />
+    <div className="home-directory">
     {role !== 'client' && <section className="home-tasks" aria-label="Задачи проекта">
       <button type="button" className="home-tasks__head" onClick={() => onNavigate('tasks')}>
-        <strong>Задачи проекта</strong><span>Открыто · {activeTasks.length} <ArrowUpRight size={16}/></span>
+        <ListTodo size={20}/><strong>Задачи проекта</strong><span>Открыто · {activeTasks.length} <ChevronRight size={16}/></span>
       </button>
       {nearest.map(task => <button key={task.id} type="button" className="home-tasks__row" onClick={() => onNavigate('tasks', task.id)}>
         <span>{task.title}</span><small className={isTaskOverdue(task, today) ? 'danger-text' : ''}>
@@ -33,9 +34,10 @@ export function OverviewPage({ state, role, actor, userId, onChange, onNavigate,
       {!nearest.length && <small className="home-tasks__empty">Открытых задач пока нет</small>}
     </section>}
     {cash && <button className="cash-home" type="button" onClick={() => onNavigate('finance')}>
-      <span className="cash-home__heading">Деньги проекта <ArrowUpRight size={17}/></span>
+      <span className="cash-home__heading"><Wallet size={20}/>Деньги проекта <ChevronRight size={17}/></span>
       {cash.rows.length ? <span className="cash-home__totals"><span>Пришло<strong>{money(cash.received / 100)}</strong></span>
         <span>Ушло<strong>{money(cash.spent / 100)}</strong></span></span> : <small>Платежей пока нет</small>}
     </button>}
+    </div>
   </div>;
 }

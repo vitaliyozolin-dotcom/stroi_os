@@ -23,6 +23,7 @@ export function ProjectAssignments({ state, role, onChange }: { state: AppState;
     setDraft(null);
   };
   return <section className="project-assignments" aria-label="Ответственные по проекту">
+    <h2>Ответственные</h2>
     {draft && role === 'management' ? <form className="modal-form" onSubmit={event => { event.preventDefault(); save(); }}>
       <div className="form-grid"><PersonField label="Чей лид" value={draft.owner} people={people} onChange={owner => setDraft({ ...draft, owner })} />
         <PersonField label="Менеджер проекта" value={draft.manager} people={people} onChange={manager => setDraft({ ...draft, manager })} /></div>

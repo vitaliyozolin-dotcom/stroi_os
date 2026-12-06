@@ -2,7 +2,7 @@ import { requestApi } from '../infrastructure/api-http';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   BookOpen, CalendarRange, Check, ChevronLeft, ChevronRight, CircleDollarSign, FolderPlus,
-  HelpCircle, ListTodo, Megaphone, MessageSquareWarning, PackageSearch, Send, Settings2,
+  HelpCircle, ListTodo, Megaphone, Pencil, PackageSearch, Send, Settings2,
   ShieldCheck, X,
 } from 'lucide-react';
 import { pageLabel, pageLabels, type PageId } from '../presentation/navigation';
@@ -161,7 +161,7 @@ export function HelpCenter({ projectId, currentPage, pages, onNavigate, onOpenPr
     {welcome && !open && !tour && !feedbackOpen && !dismissed && !trainingFinished && <div className="help-welcome"><button type="button" onClick={dismissTraining} aria-label="Закрыть обучение"><X size={15} /></button><strong>Я помогу освоиться</strong><p>Покажу ключевые процессы: от заявки и сметы до поставки, качества и уведомлений.</p><button type="button" className="text-button" onClick={() => { closeWelcome(); setOpen(true); }}>Открыть обучение</button></div>}
     <div className="help-fab-wrap">
       <button type="button" className="help-fab help-fab--feedback" aria-label="Правки разработчику" aria-haspopup="dialog" onClick={openFeedback}>
-        <MessageSquareWarning size={20} aria-hidden="true" /><span>Правки</span>
+        <Pencil size={20} aria-hidden="true" /><span>Правки</span>
       </button>
     </div>
     {open && <Modal title="Обучение ИКИОМА ОС" subtitle={`${completed.length} из ${topics.length} разделов пройдено.`} onClose={() => setOpen(false)}><div className="help-topics"><button type="button" onClick={() => { setOpen(false); onOpenQuestions(); }}><span><HelpCircle size={21} /></span><div><strong>Вопросы и подсказки</strong><p>Ответы по расходам и реестр вопросов для будущих подсказок.</p></div><ChevronRight size={18} /></button>{topics.map((topic) => { const Icon = topic.icon; const done = completed.includes(topic.id); return <button type="button" key={topic.id} onClick={() => activate(topic)}><span>{done ? <Check size={21} /> : <Icon size={21} />}</span><div><strong>{topic.title}</strong><p>{topic.text}</p></div><ChevronRight size={18} /></button>; })}<article><span><BookOpen size={21} /></span><div><strong>Главное правило ИКИОМА ОС</strong><p>Каждая сумма и дата должны иметь основание: этап, заказ, приёмку и документ.</p></div></article><button type="button" className="help-dismiss-row" onClick={dismissTraining}><span><X size={20} /></span><div><strong>Закрыть обучение</strong></div><ChevronRight size={18} /></button></div></Modal>}

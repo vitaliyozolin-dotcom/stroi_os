@@ -16,14 +16,14 @@ import { projectDocumentCategories as categoryLabels } from '../domain/project-d
 import { runtimeIdGenerator, systemClock } from '../infrastructure/runtime';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
-  Building2,
+  Layers,
   CalendarRange,
   ExternalLink,
   FileCheck2,
   FileClock,
   FileText,
   FolderOpen,
-  HardHat,
+  ChevronRight,
   House,
   Image,
   Link2,
@@ -158,18 +158,17 @@ export function ProjectPage({
 
   return (
     <div className="page-stack project-passport-page">
-      <section className="page-title-row">
-        <div>
-          <h1>{projectDisplayName(state.project)}</h1>
-          <p>{[state.project.code, state.project.model, state.project.unknownFields?.includes('area') ? 'Площадь уточняется' : `${state.project.area} м²`].filter(Boolean).join(' · ')}</p>
+      <header className="project-cover">
+        <div><small>Карточка проекта</small><h1>{projectDisplayName(state.project)}</h1>
+          <p>{state.project.code} · {state.project.unknownFields?.includes('area') ? 'Площадь уточняется' : `${state.project.area} м²`}</p>
+          {state.project.model && <p>{state.project.model}</p>}
         </div>
-        {session.role !== 'client' && <button type="button" className="button button--primary" onClick={() => setShowUpload(true)}><UploadCloud size={17} /> Загрузить документ</button>}
-      </section>
-
+        <img src="/brand/project-sketch.webp" alt="" />
+      </header>
+      {session.role !== 'client' && <button type="button" className="button button--primary project-upload" onClick={() => setShowUpload(true)}><UploadCloud size={17} /> Загрузить документ</button>}
       <ProjectAssignments key={state.project.id} state={state} role={session.role} onChange={onChange} />
-      {session.role === 'management' && <button type="button" className="button button--secondary" onClick={() => onNavigate('customers')}><UsersRound size={18} /> Заказчик, объекты и условия заказа</button>}
-
-      <details className="compact-group"><summary>Паспорт объекта</summary>
+      <div className="section-directory">
+      <details className="compact-group"><summary><House size={20} />Паспорт объекта<ChevronRight size={16} /></summary>
       <section className="project-hero-grid" id="project-identity">
         <article className="panel project-identity-card">
           <span className="project-identity-card__icon"><House size={27} /></span>
@@ -200,9 +199,10 @@ export function ProjectPage({
       </section>
       </details>
 
-      <details className="compact-group"><summary>Этапы и готовность</summary><div id="project-preparation"><PreparationWizard state={state} actor={session.name} role={session.role} onChange={onChange} /></div></details>
+      {session.role === 'management' && <button className="directory-link" type="button" onClick={() => onNavigate('customers')}><UsersRound size={20} />Заказчик и условия заказа<ChevronRight size={16} /></button>}
+      <details className="compact-group"><summary><Layers size={20} />Этапы и готовность<ChevronRight size={16} /></summary><div id="project-preparation"><PreparationWizard state={state} actor={session.name} role={session.role} onChange={onChange} /></div></details>
       {showPhotoUpload && <FieldReportUpload state={state} actor={session.name} role={session.role} onChange={onChange} onClose={() => setShowPhotoUpload(false)} />}
-      <details className="compact-group"><summary>Документы</summary>
+      <details className="compact-group"><summary><FolderOpen size={20} />Документы<ChevronRight size={16} /></summary>
       <section className="panel project-documents-panel" id="project-documents">
         <SectionHeader
           eyebrow="Документооборот"
@@ -240,7 +240,7 @@ export function ProjectPage({
       </section>
       </details>
 
-      <details className="compact-group"><summary>Фото объекта</summary>
+      <details className="compact-group"><summary><Image size={20} />Фото объекта<ChevronRight size={16} /></summary>
       <section className="panel field-reports-panel" id="project-photos">
         <SectionHeader
           eyebrow="С объекта"
@@ -276,6 +276,8 @@ export function ProjectPage({
         ) : <div className="task-empty"><Image size={28} /><strong>Полевой дневник пока пуст</strong><p>Добавьте фотографии с объекта или ответьте на запрос Ская в рабочем чате.</p></div>}
       </section>
       </details>
+
+      </div>
 
       {showUpload && (
         <Modal wide title="Загрузить документ" subtitle="Файл сохранится в защищённом хранилище проекта. Метаданные помогут потом найти его по этапу, контрагенту и статусу." onClose={() => { uploadAbort.current?.abort(); setShowUpload(false); }}>
@@ -334,11 +336,6 @@ export function ProjectPage({
       )}
 
       {selectedPhoto && <Modal wide title={selectedPhoto.name} subtitle={`${state.project.code} · Фото объекта`} onClose={() => setSelectedPhoto(null)}><ProjectFilePreview url={`/api/field-reports/file?projectId=${encodeURIComponent(state.project.id)}&key=${encodeURIComponent(selectedPhoto.key)}`} name={selectedPhoto.name} /></Modal>}
-      <section className="project-card-note">
-        <Building2 size={19} />
-        <div><strong>Одна карточка — один объект</strong><p>График, задачи, снабжение, финансы и документы связаны через код проекта {state.project.code}; дублировать файлы по разделам не нужно.</p></div>
-        <HardHat size={20} />
-      </section>
     </div>
   );
 }

@@ -1,0 +1,46 @@
+/* Shared by authenticated pages and standalone access forms. Version the URL when changing these public assets. */
+:root {
+  --surface-page: #F9F5F1;
+  --surface-card: #FFFDFA;
+  --surface-hero: #E5E8DC;
+  --surface-selected: #E8ECDF;
+  --surface-hover: #F2F1EA;
+  --surface-pressed: #DDE4D6;
+  --text-primary: #172219;
+  --text-secondary: #515C53;
+  --text-muted: #626B62;
+  --action-primary: #1C3821;
+  --action-hover: color-mix(in srgb, var(--action-primary), white 9%);
+  --action-pressed: color-mix(in srgb, var(--action-primary), black 25%);
+  --on-action: white;
+  --brand-orange: #E97129;
+  --border-subtle: #D8D9CF;
+  --border-control: #828C80;
+  --focus-ring: #396744;
+  --scrim: rgb(18 30 22 / 38%);
+  --positive-text: #315C39; --positive-bg: #E7EFE4;
+  --warning-text: #80591C; --warning-bg: #FAEFD8;
+  --danger-text: #963C32; --danger-bg: #F8E8E4;
+  --neutral-text: #535F55; --neutral-bg: #EEF0EA;
+  --radius-surface: 14px; --radius-control: 10px; --radius-pill: 999px;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --space-5: 20px; --space-6: 24px; --space-8: 32px;
+  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  --type-project: clamp(1.75rem, 3vw, 2.25rem);
+  --type-title: clamp(1.3125rem, 2vw, 1.625rem);
+  --type-section: clamp(1.125rem, 1.5vw, 1.25rem);
+  --type-body: 1rem; --type-meta: .875rem; --type-label: .75rem;
+  --touch-size: 44px;
+  --shadow-menu: 0 4px 16px rgb(20 35 22 / 10%);
+  --shadow-overlay: 0 12px 40px rgb(20 35 22 / 16%);
+}
+.access-screen {
+  --ink: var(--text-primary); --paper: var(--surface-page); --accent: var(--surface-hero); --muted: var(--text-muted);
+  font-family: var(--font-ui); color: var(--text-primary); background: var(--surface-page);
+}
+.access-screen .identity {background:var(--action-primary)}
+.access-screen .card {padding:var(--space-6);background:var(--surface-card);border:1px solid var(--border-subtle);border-radius:var(--radius-surface);box-shadow:none}
+.access-screen :is(input:not([type=checkbox]),button,.button) {border-radius:var(--radius-control);font-family:inherit;font-size:var(--type-body)}
+.access-screen :is(.submit,button[type=submit],a.button) {background:var(--action-primary);color:var(--on-action)}
+.access-screen :focus-visible {outline:2px solid var(--focus-ring);outline-offset:2px}
+.access-screen .error {color:var(--danger-text);background:var(--danger-bg)}
