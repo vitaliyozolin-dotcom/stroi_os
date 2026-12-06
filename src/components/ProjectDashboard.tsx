@@ -1,5 +1,5 @@
 import { ArrowUpRight, FileText, ListTodo, PackageSearch, ShieldCheck, Image } from 'lucide-react';
-import type { AppState, DashboardWidget, UserRole } from '../entities/index';
+import type { AppState, UserRole } from '../entities/index';
 import type { PageId } from '../presentation/navigation';
 import { automaticSchedule } from '../domain/construction/index.js';
 import { constructionOverview } from '../domain/construction-overview';
@@ -53,7 +53,7 @@ export function ProjectDashboardTimeline({ state, onNavigate }: Props) {
   </section>;
 }
 
-export function OverviewWorkCards({ state, role, show, onNavigate, onPreparationStep, afterTasks, compact = false }: Props & { show: (widget: DashboardWidget) => boolean; onPreparationStep: (key: string) => void; afterTasks?: ReactNode; compact?: boolean }) {
+export function OverviewWorkCards({ state, role, onNavigate, onPreparationStep, afterTasks, compact = false }: Props & { onPreparationStep: (key: string) => void; afterTasks?: ReactNode; compact?: boolean }) {
   const today = useScheduleToday();
   const lifecycle = state.project.lifecycle;
   const preparing = lifecycle?.phase === 'preparation' && !lifecycle.legacyReview;
@@ -76,7 +76,7 @@ export function OverviewWorkCards({ state, role, show, onNavigate, onPreparation
   const qualityLabels = { pending: 'Ожидает отчёта', in_review: 'На проверке', rework: 'Нужна доработка', accepted: 'Принято' };
   const docLabels = { draft: 'Черновик', current: 'Актуальный', signed: 'Подписан' };
   return <section className="overview-work-grid" aria-label="Ближайшая работа по проекту">
-    {role !== 'client' && show('tasks') && <article className="panel overview-work-card overview-work-card--tasks"><header className="overview-block-heading"><ListTodo size={18} aria-hidden="true" /><h2>Ближайшие действия</h2> {compact ? <button type="button" className="text-button" onClick={() => onNavigate('tasks')} aria-label="Все задачи">Все <ArrowUpRight size={14} /></button> : <span>{pendingSteps.length + currentTasks.length + (role === 'management' && awaiting ? 1 : 0)}</span>}</header>
+    {role !== 'client' && <article className="panel overview-work-card overview-work-card--tasks"><header className="overview-block-heading"><ListTodo size={18} aria-hidden="true" /><h2>Ближайшие действия</h2> {compact ? <button type="button" className="text-button" onClick={() => onNavigate('tasks')} aria-label="Все задачи">Все <ArrowUpRight size={14} /></button> : <span>{pendingSteps.length + currentTasks.length + (role === 'management' && awaiting ? 1 : 0)}</span>}</header>
       {role === 'management' && awaiting && <button type="button" className="overview-work-row" onClick={() => onNavigate('schedule', awaiting.id)}><strong>Принять: {awaiting.shortName || awaiting.name}</strong><small>Работа передана на проверку</small></button>}
       {pendingSteps.slice(0, 3).map(key => {
         const definition = lifecycleDefinitions.find(item => item.key === key);
@@ -94,15 +94,15 @@ export function OverviewWorkCards({ state, role, show, onNavigate, onPreparation
       </details>}
       {!compact && <button type="button" className="text-button overview-work-link" onClick={() => onNavigate('tasks')}>Канбан задач <ArrowUpRight size={16} /></button>}</article>}
     {afterTasks}
-    {role !== 'client' && show('supply') && <article className="panel overview-work-card overview-work-card--supply"><header className="overview-block-heading"><PackageSearch size={18} aria-hidden="true" /><h2>Поставки</h2><span>{supplies.length}</span></header>
+    {role !== 'client' && <article className="panel overview-work-card overview-work-card--supply"><header className="overview-block-heading"><PackageSearch size={18} aria-hidden="true" /><h2>Поставки</h2><span>{supplies.length}</span></header>
       {preparing && supplies.length > 0 && <p className="overview-work-empty">Закупки и поставки можно планировать до допуска</p>}
       {supplies.slice(0, 2).map(item => <button type="button" className="overview-work-row" key={item.id} onClick={() => onNavigate('procurement', item.id)}><strong>{item.item}</strong><small>{supplyLabels[item.status]} · {item.expectedDeliveryDate || item.neededBy ? formatDate(item.expectedDeliveryDate || item.neededBy) : 'Срок не указан'}</small>{item.risk && <small className="danger-text">{item.risk}</small>}</button>)}
       {!supplies.length && <p className="overview-work-empty">Нет открытых потребностей и поставок.</p>}
       <button type="button" className="text-button overview-work-link" onClick={() => onNavigate('procurement')}>Открыть снабжение <ArrowUpRight size={16} /></button></article>}
-    {show('quality') && <article className="panel overview-work-card overview-work-card--quality"><header className="overview-block-heading"><ShieldCheck size={18} aria-hidden="true" /><h2>Качество</h2><span>{quality.length}</span></header>
+    <article className="panel overview-work-card overview-work-card--quality"><header className="overview-block-heading"><ShieldCheck size={18} aria-hidden="true" /><h2>Качество</h2><span>{quality.length}</span></header>
       {quality.slice(0, 2).map(item => <button type="button" className="overview-work-row" key={item.id} onClick={() => onNavigate('quality', item.id)}><strong>{item.title}</strong><small className={item.status === 'rework' ? 'danger-text' : ''}>{qualityLabels[item.status]} · {item.assignee || 'Ответственный не назначен'}</small></button>)}
       {!quality.length && <p className="overview-work-empty">{checkpoints.length ? `Все ${checkpoints.length} внесённых контрольных точек приняты.` : 'Контрольные точки ещё не настроены.'}</p>}
-      <button type="button" className="text-button overview-work-link" onClick={() => onNavigate('quality')}>Контроль качества <ArrowUpRight size={16} /></button></article>}
+      <button type="button" className="text-button overview-work-link" onClick={() => onNavigate('quality')}>Контроль качества <ArrowUpRight size={16} /></button></article>
     <article className="panel overview-work-card overview-work-card--documents"><header className="overview-block-heading"><FileText size={18} aria-hidden="true" /><h2>Документы</h2><span>{documents.length}</span></header>
       {documents.slice(0, 2).map(item => <button type="button" className="overview-work-row" key={item.id} onClick={() => onNavigate('project', item.id)}><strong>{item.name}</strong><small>{docLabels[item.status]} · {item.fileKey ? 'Открыть оригинал' : 'Оригинал не приложен'}</small></button>)}
       {!documents.length && <p className="overview-work-empty">Документы ещё не добавлены.</p>}

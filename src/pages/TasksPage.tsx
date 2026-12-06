@@ -1,3 +1,5 @@
+import { useLocation } from 'react-router';
+import { useRef } from 'react';
 import { planDays, planToday, taskBaselineDelay, taskBaselineEnd } from '../domain/construction/index.js';
 import { planShiftLabel } from '../components/BaselinePanel';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
@@ -199,6 +201,15 @@ export function TasksPage({
     setShowForm(true);
   };
 
+  const location = useLocation();
+  const intentSeen = useRef('');
+  const [move, setMove] = useState<{ id: string; status: TaskStatus; observed?: string } | null>(null);
+  useEffect(() => {
+    if (intentSeen.current === location.key || !location.state) return;
+    intentSeen.current = location.key;
+    if (location.state.createTask) openCreate();
+    if (focusId && Object.hasOwn(taskStatusLabel, location.state.moveTask)) setMove({id:focusId,status:location.state.moveTask,observed:location.state.observed});
+  }, [location.key, focusId]);
   const openEdit = (task: ProjectTask) => {
     if (role !== 'management') return;
     setSelectedId(null);
@@ -240,6 +251,13 @@ export function TasksPage({
     setCompletionNote('');
   };
 
+  const moving = move && visibleTasks.find(t => t.id === move.id);
+  const allowedMove = moving && move && moving.updatedAt === move.observed && (
+    move.status === 'in_progress' && (['todo','waiting','review'].includes(moving.status) || moving.status === 'done' && role === 'management') ||
+    move.status === 'waiting' && moving.status === 'in_progress' ||
+    move.status === 'review' && Boolean(moving.reviewerId) && ['todo','waiting','in_progress'].includes(moving.status) ||
+    move.status === 'done' && (moving.status === 'review' && role === 'management' || !moving.reviewerId && ['todo','waiting','in_progress'].includes(moving.status))
+  );
   const addComment = (event: FormEvent) => {
     event.preventDefault();
     if (!selected || !comment.trim()) return;
@@ -269,7 +287,7 @@ export function TasksPage({
       <section className="page-title-row">
         <div>
           <span className="eyebrow">Внутренняя работа команды</span>
-          <h1>Задачи</h1>
+          <h1>Задачи проекта</h1>
           <p>Кто делает следующий шаг и к какому сроку.</p>
         </div>
         {role === 'management' && <button type="button" data-tour="task-add" className="button button--primary" onClick={openCreate}><Plus size={17} /> Новая задача</button>}
@@ -302,7 +320,7 @@ export function TasksPage({
               </select>}
             </div>
 
-            {view === 'kanban' ? <TaskKanban projectCode={state.project.code} tasks={filteredTasks} stages={state.stages} today={todayKey} onOpen={id => { const task = filteredTasks.find(item => item.id === id); setSelectedId(id); setComment(''); setCompletionNote(task?.completionNote ?? ''); }} /> : <div className="task-list">
+            {view === 'kanban' ? <TaskKanban onMove={(id,status) => {const t = visibleTasks.find(row => row.id === id); if(t){setComment('');setMove({id,status,observed:t.updatedAt});}}} projectCode={state.project.code} tasks={filteredTasks} stages={state.stages} today={todayKey} onOpen={id => { const task = filteredTasks.find(item => item.id === id); setSelectedId(id); setComment(''); setCompletionNote(task?.completionNote ?? ''); }} /> : <div className="task-list">
               {filteredTasks.map((task) => {
                 const stage = state.stages.find((item) => item.id === task.stageId);
                 const overdue = isTaskOverdue(task, todayKey);
@@ -312,7 +330,7 @@ export function TasksPage({
                     <span className="task-row__main"><strong>{task.title}</strong><small>{stage ? stage.name : 'Общая задача'}{task.rescheduleCount ? ` · переносов: ${task.rescheduleCount}` : ''}</small></span>
                     <StatusBadge label={taskPriorityLabel[task.priority]} tone={priorityTone(task.priority)} />
                     <span className="task-row__person"><i>{initials(task.assigneeName)}</i><span><small>Ответственный</small><strong>{task.assigneeName}</strong></span></span>
-                    <span className={overdue ? 'task-row__date task-row__date--danger' : 'task-row__date'}><small>{overdue ? `Просрочено на ${lateDays(task.dueDate)} дн.` : task.dueDate === todayKey ? 'Срок сегодня' : 'Срок'}</small><strong>{formatDate(task.dueDate, true)}</strong></span>
+                    <span className={overdue ? 'task-row__date task-row__date--danger' : 'task-row__date'}><small>{overdue ? `Просрочено на ${lateDays(task.dueDate)} дн.` : task.dueDate === todayKey ? 'Срок сегодня' : 'Срок'}</small><strong>{(task.dueDate ? formatDate(task.dueDate, true) : 'Указать срок')}</strong></span>
                     <StatusBadge label={taskStatusLabel[task.status]} tone={statusTone(task.status)} />
                     <ChevronRight size={17} />
                   </button>
@@ -371,7 +389,16 @@ export function TasksPage({
         </Modal>
       )}
 
-      {selected && (
+      {move && <Modal title={'Переместить в «' + taskStatusLabel[move.status] + '»'} onClose={() => setMove(null)}>
+        <strong>{moving?.title}</strong>
+        {!allowedMove ? <p>Переход недоступен для текущего состояния задачи. Откройте её карточку.</p> : <>
+          {move.status === 'waiting' && <Field label="Причина ожидания"><input value={comment} onChange={e => setComment(e.target.value)} /></Field>}
+          <button type="button" className="button button--primary" disabled={move.status === 'waiting' && !comment.trim()} onClick={() => {
+            changeStatus(moving!,move.status,'Перемещение в канбане · ' + taskStatusLabel[move.status], {blockerReason:move.status === 'waiting' ? comment.trim() : undefined});
+            setSelectedId(move.id); setMove(null);
+          }}>Переместить</button></>}
+      </Modal>}
+      {selected && !move && (
         <Modal wide title={selected.title} subtitle={`${state.project.code} · создана ${formatDateTime(selected.createdAt)}`} onClose={() => setSelectedId(null)}>
           <div className="task-detail">
             {taskError && <p role="alert" className="danger-text">{taskError}</p>}

@@ -37,7 +37,7 @@ test('malformed and unknown routes cannot resolve to a business section', () => 
 
 test('route visibility preserves management, foreman and client boundaries', () => {
   assert.deepEqual(allowedPages('client'), ['client']);
-  assert.deepEqual(allowedPages('foreman'), ['overview', 'project', 'tasks', 'schedule', 'procurement', 'quality']);
+  assert.deepEqual(allowedPages('foreman'), ['overview', 'project', 'tasks', 'all-tasks', 'schedule', 'procurement', 'quality']);
   assert.ok(allowedPages('management').includes('finance'));
   assert.ok(allowedPages('management').includes('settings'));
   assert.equal(allowedPages('management').includes('client'), false);

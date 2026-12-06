@@ -1,3 +1,4 @@
+import { setStageIllustration, StageIllustration } from '../components/StageIllustration';
 import { useModuleRepository } from '../useModuleRepository';
 import { createConstructionRepository } from '../infrastructure/module-project';
 import { stagePlanSnapshot } from '../domain/schedule-planning';
@@ -167,7 +168,7 @@ function ScheduleWithStages({ state, role, actor, userId, focusId, onChange, emb
       <details className="schedule-reference"><summary>Исходный план и настройки ППР</summary><div className="schedule-reference__body"><BaselinePanel state={state} role={role} actor={actor} onChange={onChange} />{role !== 'client' && <button type="button" className="button button--secondary" onClick={() => setReviewing(true)}>Сверить состав работ и зависимости</button>}<details><summary>Как рассчитан прогноз</summary><p>Прогноз учитывает внесённые этапы, их длительность и зависимости. Без свежего остатка используется полная длительность этапа из ППР; дата может сдвигаться с наступлением нового дня.</p>{forecast.notes.map(note => <p key={note}>{note}</p>)}{forecast.issues.map((issue, index) => <p key={index}>{issue.message}</p>)}</details></div></details>
       <details className="schedule-reference"><summary>Состояние объекта и история наблюдений</summary><div className="schedule-reference__body"><SiteProgress state={state} actor={actor} role={role} onChange={onChange} /></div></details>
       {detailOpen && !stageAction && !reviewing && !editingDates && !counterpartyId && <StageDrawer title={scheduleStageTitle(selected)} onClose={() => setDetailOpen(false)}>
-          <article className="panel stage-detail">
+          <article className="panel stage-detail"><StageIllustration id={selected.id} name={selected.name} sceneId={selected.illustration} onSelect={role === 'management' ? illustration => setStageIllustration(state, selected, illustration, onChange) : undefined} />
             <div className="stage-detail__head">
               <span className="stage-detail__number">Этап {selected.order}</span>
               <StatusBadge label={stageStatusLabel[selected.status]} tone={statusTone(selected.status)} />

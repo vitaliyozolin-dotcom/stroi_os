@@ -6,6 +6,8 @@ import type { RemoteProjectSnapshot } from '../application/ports';
 import type { PageId } from '../presentation/navigation';
 import { PageLoadBoundary } from './PageLoadBoundary';
 
+const PortfolioTasks = lazy(() => import('../pages/PortfolioTasks').then(module => ({ default: module.PortfolioTasks })));
+const LandBank = lazy(() => import('../pages/LandBank').then(module => ({ default: module.LandBank })));
 const ClientPage = lazy(() => import('../pages/ClientPage').then((module) => ({ default: module.ClientPage })));
 const FinancePage = lazy(() => import('../pages/FinancePage').then((module) => ({ default: module.FinancePage })));
 const MarketingPage = lazy(() => import('../pages/MarketingPage').then((module) => ({ default: module.MarketingPage })));
@@ -38,6 +40,8 @@ export function WorkspacePages({ state, session, role, focusEntityId, updateStat
     <PageLoadBoundary>
       <Suspense fallback={<div role="status" aria-live="polite" className="task-empty">Загружаем раздел…</div>}>
           <Routes>
+          <Route path="/projects/:projectId/all-tasks" element={<PortfolioTasks revision={syncPhase} />} />
+          <Route path="/projects/:projectId/land" element={<LandBank />} />
           <Route path="/projects/:projectId/project" element={<ProjectPage state={state} session={session} focusId={focusEntityId} onChange={updateState} onNavigate={navigate} />} />
           <Route path="/projects/:projectId/tasks" element={<TasksPage state={state} role={role} session={session} focusId={focusEntityId} onChange={updateState} onNavigate={navigate} />} />
           <Route path="/projects/:projectId/marketing" element={<MarketingPage state={state} role={session.role} actor={session.name} focusId={focusEntityId} onChange={updateState} onServerSnapshot={reconcileServerSnapshot} />} />

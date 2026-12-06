@@ -1,3 +1,5 @@
+import { setStageIllustration, StageIllustration } from './StageIllustration';
+import { stageTiming } from '../domain/stage-timing';
 import { SitePreparationSteps } from './SitePreparationSteps';
 import { useState } from 'react';
 import type { AppState, UserRole } from '../entities/index';
@@ -31,6 +33,8 @@ export function StageQuickUpdate({ state, stageId, role, actor, userId, onChange
   if (review) return <ScheduleReconciliation {...{ state, role, actor, userId, onChange }} initialId={stageId} onClose={() => setReview(false)} />;
   return <Modal side title={stage.shortName || stage.name} subtitle={stageStatusLabel[stage.status]} onClose={onClose}>
     <div className="stage-quick">
+      <StageIllustration id={stage.id} name={stage.name} sceneId={stage.illustration} onSelect={role === 'management' ? illustration => setStageIllustration(state, stage, illustration, onChange) : undefined} />
+      <p>{stageTiming(stage.planEnd, stage.status === 'accepted', stage.completedOn || stage.actualEnd, ['in_progress','blocked','rework','awaiting_inspection'].includes(stage.status), planToday()).text}</p>
       {isSitePreparation && <SitePreparationSteps stage={stage} state={state} canEdit={allowed && !launchLocked && stage.status !== 'accepted'} canAssign={role === 'management'} onChange={onChange} />}
       {stageTasks.length > 0 && <section aria-label="Подэтапы">
         <h3>Подэтапы</h3>
