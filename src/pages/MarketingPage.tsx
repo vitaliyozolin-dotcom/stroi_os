@@ -151,20 +151,21 @@ export function MarketingPage({ state, actor, role, focusId, onChange, onServerS
       {commandError && !showForm && !selected && <p role="alert">{commandError}</p>}
       <section className="page-title-row">
         <div>
-          <span className="eyebrow">Продажи и спрос</span>
           <h1>Клиенты и воронка</h1>
-          <p>Сведения о клиенте, следующий шаг и передача в подготовку проекта.</p>
         </div>
         <button type="button" className="button button--primary" onClick={() => { setDraftProjectId(state.project.id); setCommandError(''); setShowForm(true); }}><Plus size={18} /> Добавить заявку</button>
       </section>
 
+      <details className="compact-group"><summary>Показатели продаж</summary>
       <section className="metric-grid">
         <MetricCard label="Новые заявки" value={`${state.leads.filter((lead) => lead.stage === 'new').length}`} detail={<span>требуют первичного контакта</span>} icon={UsersRound} onClick={() => setStageFilter('new')} />
         <MetricCard label="Активная воронка" value={shortMoney(pipeline)} detail={<span>{active.length} потенциальных проектов</span>} icon={BadgeRussianRuble} onClick={() => setStageFilter('all')} />
         <MetricCard label="Договоры" value={`${won.length}`} detail={<span>Суммы договоров — в связанных проектах</span>} icon={CheckCircle2} tone="positive" onClick={() => setStageFilter('contracted')} />
         <MetricCard label="Конверсия в договор" value={`${conversion}%`} detail={<span>по всем заведённым обращениям</span>} icon={Target} tone="dark" onClick={() => setStageFilter('contracted')} />
       </section>
+      </details>
 
+      <details className="compact-group"><summary>Воронка заявок</summary>
       <section className="panel marketing-funnel-panel">
         <SectionHeader eyebrow="Сквозной путь" title="Воронка заявок" action={<button type="button" className="text-button" onClick={() => setStageFilter('all')}><Filter size={15} /> Сбросить фильтр</button>} />
         <div className="marketing-funnel">
@@ -178,6 +179,7 @@ export function MarketingPage({ state, actor, role, focusId, onChange, onServerS
           })}
         </div>
       </section>
+      </details>
 
       <section className="panel leads-panel">
         <SectionHeader eyebrow="CRM" title={stageFilter === 'all' ? 'Все обращения' : stageFilter === 'contracted' ? 'Заключённые договоры' : stageLabels[stageFilter]} action={<span className="count-badge">{visible.length}</span>} />

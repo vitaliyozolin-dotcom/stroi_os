@@ -491,7 +491,7 @@ export function CustomerOrdersPage({ state, session, onChange, onNavigate, onOpe
   }).filter((value): value is string => Boolean(value))]);
 
   return <div className="page-stack customer-orders">
-    <div className="page-title-row"><div><span className="eyebrow">Заказчик · объекты · исполнение</span><h1>Заказчики и заказы</h1><p>Один контакт для повторных заказов. Участники, условия, документы и изменения связаны с конкретным заказом.</p></div>
+    <div className="page-title-row"><div><h1>Заказчики и заказы</h1></div>
       <div className="customer-orders__actions"><button type="button" className="button button--ghost" onClick={() => setReload(value => value + 1)} disabled={loading}><RefreshCw size={16} />Обновить</button>{session.isOwner ? <button type="button" className="button button--primary" onClick={() => onCreateOrder(selected?.id)} disabled={editsBlocked}><Plus size={17} />Новый заказ</button> : null}</div>
     </div>
     {notice ? <div className="customer-orders__notice" role="status"><span>{notice}</span><button type="button" aria-label="Закрыть уведомление" onClick={() => setNotice('')}><X size={17} /></button></div> : null}

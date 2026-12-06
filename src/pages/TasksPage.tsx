@@ -286,19 +286,19 @@ export function TasksPage({
     <div className="page-stack tasks-page">
       <section className="page-title-row">
         <div>
-          <span className="eyebrow">Внутренняя работа команды</span>
           <h1>Задачи проекта</h1>
-          <p>Кто делает следующий шаг и к какому сроку.</p>
         </div>
         {role === 'management' && <button type="button" data-tour="task-add" className="button button--primary" onClick={openCreate}><Plus size={17} /> Новая задача</button>}
       </section>
 
+      <details className="compact-group"><summary>Сводка по задачам</summary>
       <section className="metric-grid">
         <MetricCard label="Активные" value={String(openTasks.length)} detail={`${openTasks.filter(task => task.status === 'in_progress').length} сейчас в работе`} icon={ClipboardList} onClick={() => setScope('all')} />
         <MetricCard label="Просрочены" value={String(overdueTasks.length)} detail={overdueTasks.length ? 'Нужна новая дата или действие' : 'Сроки под контролем'} icon={AlertTriangle} tone={overdueTasks.length ? 'warning' : 'default'} onClick={() => setScope('overdue')} />
         <MetricCard label="Срок сегодня" value={String(todayTasks.length)} detail={`${todayTasks.filter(task => task.status === 'review').length} ожидают проверки`} icon={CalendarClock} onClick={() => setScope('today')} />
         <MetricCard label="На проверке" value={String(reviewTasks.length)} detail="Ожидают приёмки результата" icon={ShieldCheck} onClick={() => setScope('review')} />
       </section>
+      </details>
 
       <section className="panel task-workspace" data-tour="task-workspace">
         <div className="task-workspace__head">
