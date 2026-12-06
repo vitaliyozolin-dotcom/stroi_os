@@ -4,6 +4,7 @@ import type { AppState, StageStatus, UserRole } from '../entities/index';
 import type { PageId } from '../presentation/navigation';
 import { overviewRoute, type OverviewStep } from '../domain/overview-route';
 import { stepOwner } from '../domain/project-lifecycle.js';
+import { projectDisplayName } from '../domain/project-naming.js';
 import { stageStatusLabel } from '../presentation/status-labels';
 import { formatDate } from '../presentation/formatting';
 import { useScheduleToday } from './ProjectScheduleDates';
@@ -27,7 +28,7 @@ export function ConstructionNow({ state, role, actor, userId, onChange, onNaviga
   const photo = !art && work ? state.fieldReports?.filter(r => r.stageId === work.id && (role !== 'client' || r.clientVisible))
     .slice().sort((a,b) => b.createdAt.localeCompare(a.createdAt))
     .flatMap(r => r.attachments).find(f => /^image\//.test(f.mimeType)) : undefined;
-  const src = art === 'escrow' ? '/brand/escrow-sketch.webp' : art ? '/stage-art/' + art + '.webp' : photo ?
+  const src = art === 'escrow-house' ? '/brand/escrow-sketch.webp' : art ? '/stage-art/' + art + '.webp' : photo ?
     '/api/field-reports/file?projectId=' + encodeURIComponent(state.project.id) + '&key=' + encodeURIComponent(photo.key) + '&preview=1' : undefined;
   const owner = work?.responsible || (focus?.kind === 'milestone' ? stepOwner(state,focus.id) : '');
   useEffect(() => {
@@ -36,7 +37,7 @@ export function ConstructionNow({ state, role, actor, userId, onChange, onNaviga
     if (list && point) list.scrollLeft += point.getBoundingClientRect().left - list.getBoundingClientRect().left - (list.clientWidth - point.offsetWidth)/2;
   }, [state.project.id, route.current?.id]);
   return <section className="home-stage" aria-label="Текущий этап">
-    <header className="stage-cover"><div><h2>{state.project.name}</h2><p>{state.project.code}{!state.project.unknownFields?.includes('area') && state.project.area > 0 && ` · ${state.project.area} м²`}</p>{state.project.model && <p>{state.project.model}</p>}</div>
+    <header className="stage-cover"><div><h2>{projectDisplayName(state.project)}</h2><p>{state.project.code}{!state.project.unknownFields?.includes('area') && state.project.area > 0 && ` · ${state.project.area} м²`}</p>{state.project.model && <p>{state.project.model}</p>}</div>
     {src && <img className="home-stage__art" src={src} alt={focus?.label || ''} fetchPriority="high" />}
     </header>
     <div className="home-stage__body">
