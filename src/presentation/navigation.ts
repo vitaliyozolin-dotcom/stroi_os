@@ -1,5 +1,7 @@
 export type PageId =
   | 'overview'
+  | 'land'
+  | 'all-tasks'
   | 'project'
   | 'tasks'
   | 'marketing'
@@ -13,7 +15,7 @@ export type PageId =
   | 'settings';
 
 export const pageLabels: Record<PageId, string> = {
-  overview: 'Главная', project: 'Карточка проекта', tasks: 'Задачи',
+  overview: 'Главная', land: 'Банк земли', 'all-tasks': 'Все задачи', project: 'Карточка проекта', tasks: 'Задачи',
   marketing: 'Клиенты и воронка', counterparties: 'Подрядчики и поставщики',
   customers: 'Заказчики и заказы',
   finance: 'Финансы', schedule: 'График строительства', procurement: 'Снабжение',
@@ -27,7 +29,7 @@ export const pageLabel = (page: string) => isPageId(page) ? pageLabels[page] : p
 
 export const allowedPages = (role: 'management' | 'foreman' | 'client'): PageId[] => {
   if (role === 'client') return ['client'];
-  if (role === 'foreman') return ['overview', 'project', 'tasks', 'schedule', 'procurement', 'quality'];
+  if (role === 'foreman') return ['overview', 'project', 'tasks', 'all-tasks', 'schedule', 'procurement', 'quality'];
   return (Object.keys(pageLabels) as PageId[]).filter((page) => page !== 'client');
 };
 

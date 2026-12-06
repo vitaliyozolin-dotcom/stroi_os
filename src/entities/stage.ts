@@ -43,6 +43,7 @@ export type StageStatus =
   | 'rework';
 
 export interface Stage {
+  illustration?: string;
   schedule?: StageSchedule;
   siteUpdate?: StageSiteUpdate;
   scheduleHistory?: { at: string; actor: string; kind: 'structure' | 'site'; note: string }[];

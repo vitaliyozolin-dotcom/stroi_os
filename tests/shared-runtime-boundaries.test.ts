@@ -27,8 +27,9 @@ test('App and settings compose dedicated session, project, access and integratio
   assert.match(app, /useWorkspaceProject\(session, role\)/);
   assert.match(app, /<CreateProjectDialog/);
   assert.doesNotMatch(app, /requestApi\(|\/api\/session|setProjectForm|createProjectState\(/);
-  for (const name of ['AccessSettings', 'IntegrationSettings', 'NotificationSettingsPanel', 'DashboardSettings']) assert.ok(settings.includes(`<${name}`));
+  for (const name of ['AccessSettings', 'IntegrationSettings', 'NotificationSettingsPanel']) assert.ok(settings.includes(`<${name}`));
   assert.doesNotMatch(settings, /requestApi\(|\/api\/access|\/api\/integrations/);
+  assert.doesNotMatch(source('src/pages/OverviewPage.tsx'), /state\.settings\.dashboardWidgets/);
   assert.match(settings, /key=\{props\.state\.project\.id\}/);
   assert.match(source('src/presentation/settings/useSettingsRequest.ts'), /snapshot\.projectId === projectId/);
 });

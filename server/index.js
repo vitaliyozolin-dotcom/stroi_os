@@ -1,3 +1,4 @@
+import { initializeLandBank, workspaceCatalog } from './workspace-catalog.js';
 import { maintainLeadFunnel } from '../sites/leads/funnel.js';
 import { createServer } from 'node:http';
 import { createReadStream } from 'node:fs';
@@ -410,6 +411,15 @@ const server = createServer(async (incoming, outgoing) => {
     }
 
     const authenticatedRequest = new Request(request, { headers });
+    if (url.pathname.startsWith('/api/workspace/')) {
+      if (!hasValidOrigin(request)) return writeResponse(outgoing, jsonNoStore({}, 403));
+      try {
+        return writeResponse(outgoing, await workspaceCatalog(authenticatedRequest, env, readJsonLimited));
+      } catch (error) {
+        if (error instanceof AccessError) return writeResponse(outgoing, accessErrorResponse(error));
+        throw error;
+      }
+    }
     if (request.method === 'GET' && ['/api/health', '/api/readiness'].includes(url.pathname)) {
       const battleResponse = await worker.fetch(authenticatedRequest, env, { waitUntil: trackBackground });
       if (!battleResponse.ok) return writeResponse(outgoing, battleResponse);
@@ -451,6 +461,7 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
 
 await initializeBattleRuntime(env);
 await userAccess.initialize();
+await initializeLandBank(database);
 await access(clientRoot);
 server.listen(port, '0.0.0.0', () => {
   console.log(`stroios listening on ${port}`);

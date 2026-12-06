@@ -12,7 +12,7 @@ import { financeWorkspaceSummary } from '../domain/finance-workspace.js';
 import { useScheduleToday } from '../components/ProjectScheduleDates';
 import { OverviewWorkCards } from '../components/ProjectDashboard';
 import { formatDateTime, shortMoney } from '../presentation/formatting';
-import type { AppState, DashboardWidget, UserRole } from '../entities/index';
+import type { AppState, UserRole } from '../entities/index';
 import type { PageId } from '../presentation/navigation';
 import { MetricCard, SectionHeader, StatusBadge } from '../components/Ui';
 import { ConstructionNow } from '../components/ConstructionNow';
@@ -32,7 +32,6 @@ export function OverviewPage({ state, role, actor, userId, onChange, onNavigate,
   const today = useScheduleToday();
   const finance = financeWorkspaceSummary(state, today);
   const amount = (cents: number | null) => cents === null ? 'Не указано' : shortMoney(cents / 100);
-  const show = (widget: DashboardWidget) => role === 'foreman' || state.settings.dashboardWidgets.includes(widget);
 
   if (state.project.status === 'workspace') {
     return (
@@ -74,7 +73,7 @@ export function OverviewPage({ state, role, actor, userId, onChange, onNavigate,
     );
   }
 
-  const financePanel = role === 'management' && show('finance') && (
+  const financePanel = role === 'management' && (
     <section className="panel overview-finance" aria-labelledby="overview-finance-title">
       <header className="overview-block-heading">
         <Banknote size={18} aria-hidden="true" />
@@ -103,13 +102,13 @@ export function OverviewPage({ state, role, actor, userId, onChange, onNavigate,
 
   return (
     <div className="page-stack overview-page">
-      <ConstructionNow state={state} role={role} actor={actor} userId={userId} onChange={onChange} onNavigate={onNavigate} preparationStep={preparationStep} onPreparationStep={setPreparationStep} compact={compact} showNextStep={!compact || role === 'client' || !show('tasks')} />
+      <ConstructionNow state={state} role={role} actor={actor} userId={userId} onChange={onChange} onNavigate={onNavigate} preparationStep={preparationStep} onPreparationStep={setPreparationStep} compact={compact} showNextStep={!compact || role === 'client'} />
       {!compact && financePanel}
       {role === 'management' && state.project.status === 'draft' && <section className="panel"><p>Объём, сроки и стоимость этого заказа ещё уточняются. Заполните участников, объекты и условия, затем добавьте план работ.</p><button type="button" className="button button--primary" onClick={() => onNavigate('customers')}>Заполнить заказ</button></section>}
 
-      <OverviewWorkCards state={state} role={role} show={show} onNavigate={onNavigate} onPreparationStep={setPreparationStep} compact={compact} afterTasks={compact ? financePanel : null} />
+      <OverviewWorkCards state={state} role={role} onNavigate={onNavigate} onPreparationStep={setPreparationStep} compact={compact} afterTasks={compact ? financePanel : null} />
 
-      {show('activity') && <details className="overview-history"><summary>История проекта</summary>
+      <details className="overview-history"><summary>История проекта</summary>
         <SectionHeader eyebrow="Журнал проекта" title="История изменений" />
         <div className="activity-row">
           {state.activity.slice(0, 8).map((event) => (
@@ -120,7 +119,7 @@ export function OverviewPage({ state, role, actor, userId, onChange, onNavigate,
           ))}
           {!state.activity.length && <div className="overview-task-empty"><Clock3 size={20} /> Журнал начнётся с первого рабочего действия</div>}
         </div>
-      </details>}
+      </details>
     </div>
   );
 }

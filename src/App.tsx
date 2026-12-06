@@ -50,13 +50,15 @@ const fullNavigation: Array<{ id: PageId; label: string; icon: typeof LayoutDash
   { id: 'overview', label: 'Главная', icon: LayoutDashboard },
   { id: 'project', label: 'Карточка проекта', icon: FolderKanban },
   { id: 'customers', label: 'Заказчики и заказы', icon: UsersRound },
-  { id: 'tasks', label: 'Задачи', icon: ListTodo },
+  { id: 'tasks', label: 'Задачи проекта', icon: ListTodo },
   { id: 'marketing', label: 'Клиенты и воронка', icon: Megaphone },
   { id: 'finance', label: 'Финансы', icon: WalletCards },
   { id: 'schedule', label: 'График строительства', icon: CalendarRange },
   { id: 'procurement', label: 'Снабжение', icon: PackageSearch },
   { id: 'counterparties', label: 'Подрядчики и поставщики', icon: UsersRound },
   { id: 'quality', label: 'Качество', icon: ShieldCheck },
+  { id: 'all-tasks', label: 'Все задачи', icon: ListTodo },
+  { id: 'land', label: 'Банк земли', icon: House },
   { id: 'client', label: 'Кабинет клиента', icon: UserRound },
 ];
 
@@ -100,7 +102,7 @@ function App() {
 
   const navigation = useMemo(() => {
     if (role === 'client') return fullNavigation.filter((item) => item.id === 'client');
-    if (role === 'foreman') return fullNavigation.filter((item) => ['overview', 'project', 'tasks', 'schedule', 'procurement', 'quality'].includes(item.id));
+    if (role === 'foreman') return fullNavigation.filter((item) => ['overview', 'project', 'tasks', 'all-tasks', 'schedule', 'procurement', 'quality'].includes(item.id));
     return fullNavigation.filter((item) => item.id !== 'settings' && item.id !== 'client');
   }, [role]);
 

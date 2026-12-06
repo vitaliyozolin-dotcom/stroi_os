@@ -1,12 +1,11 @@
 import { Globe2, Mail, Send } from 'lucide-react';
-import type { DashboardWidget, NotificationSettings } from '../../entities/index';
+import type { NotificationSettings } from '../../entities/index';
 
 import { SectionHeader } from '../../components/Ui';
-import { Toggle, widgetLabels, eventLabels } from './views';
+import { Toggle, eventLabels } from './views';
 import type { SettingsProps } from './contracts';
 import type { useIntegrationSettings } from './useIntegrationSettings';
 
-export function DashboardSettings({ state, toggleWidget }: Pick<SettingsProps, 'state'> & { toggleWidget: (widget: DashboardWidget) => void }) { return <section className="panel settings-panel"><SectionHeader eyebrow="Персонализация" title="Блоки главного экрана" /><div className="settings-list">{(Object.keys(widgetLabels) as DashboardWidget[]).map((widget) => <div className="settings-list__row" key={widget}><span><strong>{widgetLabels[widget].title}</strong><small>{widgetLabels[widget].text}</small></span><Toggle label={widgetLabels[widget].title} checked={state.settings.dashboardWidgets.includes(widget)} onChange={() => toggleWidget(widget)} /></div>)}</div></section>; }
 
 export function NotificationSettingsPanel({ state, integrationStatus, toggleChannel, toggleEvent }: Pick<SettingsProps, 'state'> & { integrationStatus: ReturnType<typeof useIntegrationSettings>['integrationStatus']; toggleChannel: (key: keyof NotificationSettings['channels']) => void; toggleEvent: (key: keyof NotificationSettings['events']) => void }) { return (
             <>
