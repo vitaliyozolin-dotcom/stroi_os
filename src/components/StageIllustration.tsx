@@ -21,9 +21,12 @@ const labels: Record<string, string> = {
   sip:'СИП-контур', roof:'Кровля', openings:'Окна и наружные двери', facade:'Фасад', engineering:'Инженерия',
   finish:'Отделка', commissioning:'Испытания и готовность к сдаче',
 };
+const defaultImageKey = (id: string, name: string) => Object.hasOwn(scenes,id) ? scenes[id] : Object.keys(labels).find(key => labels[key].toLowerCase() === name.trim().toLowerCase());
+export const stageImageKey = (id: string, name: string, selected?: string) =>
+  selected && Object.hasOwn(labels,selected) ? selected : defaultImageKey(id,name);
 export function StageIllustration({ id, name, sceneId, onSelect }: { id: string; name: string; sceneId?: string; onSelect?: (value: string) => void }) {
-  const defaultScene = Object.hasOwn(scenes,id) ? scenes[id] : Object.keys(labels).find(key => labels[key].toLowerCase() === name.trim().toLowerCase());
-  const scene = sceneId && Object.hasOwn(labels,sceneId) ? sceneId : defaultScene;
+  const defaultScene = defaultImageKey(id,name);
+  const scene = stageImageKey(id,name,sceneId);
   return <>
     {scene && <img className="stage-illustration" loading="lazy" src={`/stage-art/${scene}.webp`} alt={`Иллюстрация · ${name}`} />}
     {!defaultScene && onSelect && <label>Иллюстрация этапа <select value={scene || ''} onChange={event => onSelect(event.target.value)}>
