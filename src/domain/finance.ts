@@ -44,7 +44,7 @@ export const paymentMovements = (entry: FinanceEntry, state?: FinanceSettlementC
 /** Account cash, counted once per operation regardless of allocation count. */
 export const financeCashMovementRows = (state: { financeEntries: FinanceEntry[] } & FinanceSettlementContext & FinanceBudgetContext) => {
   const ledger = ledgerEffect(state);
-  const rows: { id: string; date: string | null; inflowCents: number; outflowCents: number; accountId: string | null }[] = [...ledger.cashMovements];
+  const rows: { id: string; date: string | null; inflowCents: number; outflowCents: number; accountId: string | null; sourceOperationId?: string; entryId?: string }[] = [...ledger.cashMovements];
   for (const entry of state.financeEntries) {
     const plan = state.treasury?.entryPlans.find(row => row.entryId === entry.id);
     let paymentIndex = 0;
@@ -54,7 +54,7 @@ export const financeCashMovementRows = (state: { financeEntries: FinanceEntry[] 
       const fact = linked ?? plan?.paymentFacts?.find(row => row.paymentId === id);
       if (fact?.confirmation === 'claimed' || (fact?.cashTreatment ?? plan?.cashTreatment) === 'participant_direct' || !movement.amount) continue;
       const amountCents = Math.round(movement.amount * 100);
-      rows.push({ id: `legacy-cash:${entry.id}:${id}`, date: movement.date,
+      rows.push({ id: `legacy-cash:${entry.id}:${id}`, entryId: entry.id, date: movement.date,
         accountId: fact?.accountId ?? plan?.sourceAccountId ?? null,
         inflowCents: entry.kind === 'income' ? amountCents : 0, outflowCents: entry.kind === 'expense' ? amountCents : 0 });
     }

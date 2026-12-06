@@ -5,9 +5,9 @@ import { stageTiming } from './stage-timing.ts';
 const milestoneArt: Record<string, [string, string]> = {
   brief: ['Заявка', 'consultation'], site: ['Участок', 'prebuild'], handoff: ['В расчёт', 'planning'],
   estimate: ['Смета', 'estimate'], commercial: ['КП', 'agreement'], contract: ['Договор', 'agreement'],
-  escrow: ['Эскроу', 'escrow'], ppr: ['ППР', 'planning'], customer_acceptance: ['Приёмка', 'commissioning'],
+  escrow: ['Эскроу', 'escrow-house'], ppr: ['ППР', 'planning'], customer_acceptance: ['Приёмка', 'commissioning'],
   handover_docs: ['Документы', 'agreement'], registration: ['Регистрация', 'agreement'],
-  bank_release: ['Раскрытие эскроу', 'escrow'], settlement: ['Расчёты', 'estimate'],
+  bank_release: ['Раскрытие эскроу', 'escrow-house'], settlement: ['Расчёты', 'estimate'],
 };
 
 export interface OverviewStep {

@@ -47,7 +47,7 @@ export function PreparationWizard({ state, actor, role, onChange, defaultExpande
   const { phase } = lifecycle;
   const group = ['handover', 'closed', 'warranty'].includes(phase) ? 'handover' : 'preparation';
   const progress = lifecycleGroupProgress(state, group);
-  const definitions = lifecycleDefinitions.filter(def => def.group === group && !(def.escrow && lifecycle.usesEscrow === 'no'));
+  const definitions = lifecycleDefinitions.filter(def => def.group === group && (!embedded || !initialStep || def.key === initialStep) && !(def.escrow && lifecycle.usesEscrow === 'no'));
   const nextPhase = phase === 'warranty' ? undefined : phaseNext[phase];
   const canAdvance = phase === 'preparation' ? constructionLaunchBlockers(state).length === 0
     : phase === 'construction' ? state.stages.length > 0 && state.stages.every(stage => stage.status === 'accepted')
@@ -70,11 +70,11 @@ export function PreparationWizard({ state, actor, role, onChange, defaultExpande
   };
 
   return <section className={embedded ? 'preparation-wizard preparation-wizard--embedded' : 'panel preparation-wizard'}>
-    <header className="preparation-header">
-      {!embedded && <h2>{lifecyclePhaseLabels[phase]}</h2>}
+    {!embedded && <header className="preparation-header">
+      <h2>{lifecyclePhaseLabels[phase]}</h2>
       <span>{progress.completed} из {progress.total} выполнено</span>
-      {!embedded && <button type="button" className="text-button" onClick={() => setExpanded(value => !value)} aria-expanded={expanded}>Подэтапы <ChevronDown size={16} /></button>}
-    </header>
+      <button type="button" className="text-button" onClick={() => setExpanded(value => !value)} aria-expanded={expanded}>Подэтапы <ChevronDown size={16} /></button>
+    </header>}
     {error && <p className="form-warning" role="alert">{error}</p>}
     {expanded && <ul className="preparation-steps" aria-label="Подэтапы проекта">
       {definitions.map(def => {
@@ -101,7 +101,7 @@ export function PreparationWizard({ state, actor, role, onChange, defaultExpande
             </div>}
             {item.key === 'contract' && lifecycle.sourceLeadId && <Link className="text-button" to={workspacePath(state.project.id, 'project') + '#project-documents'}>Документы и подписанный договор</Link>}
             {item.key === 'ppr' && <div className="stage-quick__actions"><Link className="text-button" to={workspacePath(state.project.id, 'schedule')}>Открыть ППР</Link><Link className="text-button" to={workspacePath(state.project.id, 'finance', 'funding-calendar')}>Открыть график финансирования</Link></div>}
-            {item.key === 'escrow' && <div>{escrowFundingBlockers(state).map(text => <p key={text}>{text}</p>)}<Link className="text-button" to={workspacePath(state.project.id, 'finance', 'escrow-funding')}>Открыть подтверждения финансирования</Link></div>}
+            {item.key === 'escrow' && <div>{escrowFundingBlockers(state).map(text => <p key={text}>{text}</p>)}<Link className="text-button" to={workspacePath(state.project.id, 'finance', 'escrow-funding')}>Указать поступление на эскроу</Link></div>}
             <label className="field">Комментарий (необязательно)<input maxLength={3000} value={comment} onChange={event => setComment(event.target.value)} /></label>
             <button type="button" className="text-button" onClick={() => mark(item)}>Сохранить изменения</button>
             {(done || notApplicable) && canReopen && <button className="text-button" type="button" onClick={() => mark(item, 'pending')}>Вернуть в работу</button>}
@@ -109,10 +109,10 @@ export function PreparationWizard({ state, actor, role, onChange, defaultExpande
         </li>;
       })}
     </ul>}
-    {expanded && state.project.funding?.route !== 'escrow' && phase === 'preparation' && <details className="preparation-settings">
+    {!embedded && expanded && state.project.funding?.route !== 'escrow' && phase === 'preparation' && <details className="preparation-settings">
       <summary>Настройки этапа</summary>
       <label>Используем эскроу? <select value={lifecycle.usesEscrow} onChange={event => commit({ ...lifecycle, usesEscrow: event.target.value as ProjectLifecycle['usesEscrow'] })}><option value="unknown">Нужно уточнить</option><option value="yes">Да</option><option value="no">Нет</option></select></label>
     </details>}
-    {nextPhase && canAdvance && <button type="button" className="button button--primary" onClick={() => commit({ ...lifecycle, phase: nextPhase })}>{phaseButton[phase as keyof typeof phaseButton]} <ArrowRight size={16} /></button>}
+    {!embedded && nextPhase && canAdvance && <button type="button" className="button button--primary" onClick={() => commit({ ...lifecycle, phase: nextPhase })}>{phaseButton[phase as keyof typeof phaseButton]} <ArrowRight size={16} /></button>}
   </section>;
 }

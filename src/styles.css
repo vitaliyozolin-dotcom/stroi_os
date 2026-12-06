@@ -9325,3 +9325,7 @@ body { background: var(--canvas); }
 .portfolio-list {display:grid;gap:4px}
 .portfolio-list .task-kanban__card {display:grid;grid-template-columns:2fr 1fr 1fr 1fr;align-items:center;text-decoration:none}
 @media(max-width:680px){.portfolio-list .task-kanban__card{grid-template-columns:1fr 1fr}}
+
+.project-history-list {list-style:none;padding:0}
+.project-history-list li {padding:10px 0;border-top:1px solid var(--border)}
+.project-history-list small {display:block;margin-top:3px;color:var(--muted)}

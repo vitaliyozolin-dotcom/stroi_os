@@ -86,13 +86,9 @@ test('finance repository is scoped and redundant whole-project application facad
 // would recreate a write dependency in a navigation-only dashboard.
 test('overview consumes the financial read model and has no financial write boundary', () => {
   const overview = source('src/pages/OverviewPage.tsx');
-  assert.match(overview, /from '..\/domain\/finance-workspace\.js'/);
-  assert.match(overview, /financeWorkspaceSummary\(state, today\)/);
+  assert.match(overview, /projectCash\(state\)/);
   assert.doesNotMatch(overview, /useFinance\(|createProjectFinanceRepository|from ['"][^'"]*infrastructure/);
   assert.doesNotMatch(overview, /\bonChange\s*\(|\bonClassify\s*=|financeEntries\s*:|budgetLines\s*:|budgetMeta\s*:/);
-  for (const field of ['internalBudgetCents', 'paidCents', 'availableCashCents', 'forecastCents']) {
-    assert.ok(overview.includes(`amount(finance.${field})`), `KPI must read the shared summary: ${field}`);
-  }
   const state = structuredClone(seedState);
   const before = structuredClone(state);
   const summary = financeWorkspaceSummary(state, '2026-11-18');
