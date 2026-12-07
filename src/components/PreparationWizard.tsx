@@ -3,7 +3,7 @@ import { workspacePath } from '../presentation/navigation';
 import { PersonField } from './ProjectAssignments';
 import { escrowFundingBlockers } from '../domain/sales-workflow.js';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, ChevronDown, Plus } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, Plus, UserRound, MessageSquare } from 'lucide-react';
 import type { AppState, LifecycleItem, ProjectLifecycle, UserRole } from '../entities/index';
 import { constructionLaunchBlockers, createLifecycle, lifecycleDefinitions, lifecycleItemBlockers, stepOwner, lifecycleGroupProgress, lifecyclePhaseLabels, validateLifecycleChanges } from '../domain/project-lifecycle.js';
 import './preparation-wizard.css';
@@ -13,6 +13,7 @@ const phaseButton = { preparation: 'Допустить к строительст
 
 export function PreparationWizard({ state, actor, role, onChange, defaultExpanded = false, initialStep, embedded = false }: { state: AppState; actor: string; role: UserRole; onChange: (next: AppState) => void; defaultExpanded?: boolean; initialStep?: string; embedded?: boolean }) {
   const lifecycle = state.project.lifecycle;
+  const focused = embedded && Boolean(initialStep);
   const [expanded, setExpanded] = useState(defaultExpanded);
   const initialItem = lifecycle?.items.find(row => row.key === initialStep);
   const [openStep, setOpenStep] = useState<string | null>(initialItem?.key ?? null);
@@ -66,7 +67,7 @@ export function PreparationWizard({ state, actor, role, onChange, defaultExpande
     if (!editing && status === 'done' && (item.key === 'estimate' && (!lifecycle.primaryFunding || !lifecycle.reserveFunding) || item.key === 'escrow' && escrowFundingBlockers(state).length || item.key === 'contract' && lifecycle.sourceLeadId && lifecycleItemBlockers(state, 'contract').length)) {
       open(item); return;
     }
-    if (commit({ ...lifecycle, usesEscrow, ...(editing && item.key === 'estimate' ? { primaryFunding: primary.trim(), reserveFunding: reserve.trim() } : {}), items: lifecycle.items.map(row => row.key === item.key ? nextItem : row) })) setOpenStep(null);
+    if (commit({ ...lifecycle, usesEscrow, ...(editing && item.key === 'estimate' ? { primaryFunding: primary.trim(), reserveFunding: reserve.trim() } : {}), items: lifecycle.items.map(row => row.key === item.key ? nextItem : row) })) setOpenStep(focused ? item.key : null);
   };
 
   return <section className={embedded ? 'preparation-wizard preparation-wizard--embedded' : 'panel preparation-wizard'}>
@@ -83,27 +84,44 @@ export function PreparationWizard({ state, actor, role, onChange, defaultExpande
         const done = item.status === 'done';
         const editing = openStep === item.key;
         const notApplicable = item.status === 'not_applicable';
-        return <li ref={initialStep === item.key ? selectedRow : undefined} key={item.key} className="preparation-step" data-current={initialStep === item.key && !done}>
-          <div className="preparation-step__row">
+        const owner = stepOwner(state, item.key);
+        const blockers = item.key === 'escrow' && !done && !notApplicable ? escrowFundingBlockers(state) : [];
+        const changed = assignee.trim() !== (item.owner || '') || comment.trim() !== (item.basis || '') ||
+          (item.key === 'estimate' && (primary.trim() !== (lifecycle.primaryFunding || '') || reserve.trim() !== (lifecycle.reserveFunding || '')));
+        const complete = <button type="button" className="button button--primary" aria-label={`Готово: ${def.title}`} onClick={() => mark(item, 'done')}>Отметить выполненным</button>;
+        return <li ref={initialStep === item.key ? selectedRow : undefined} key={item.key} className={focused ? 'preparation-step step-card' : 'preparation-step'} data-current={initialStep === item.key && !done}>
+          {focused ? <header className="step-card__heading">
+            <span className={'status-badge status-badge--' + (done ? 'positive' : 'neutral')}>{done ? 'Выполнено' : notApplicable ? 'Не применяется' : 'Ожидает подтверждения'}</span>
+            <h3>{def.title}</h3>
+          </header> : <div className="preparation-step__row">
             <button type="button" className="preparation-step__title" aria-expanded={editing} onClick={() => editing ? setOpenStep(null) : open(item)}>
-              <span>{def.number}</span><span className="preparation-step__caption"><strong>{done && def.key !== 'ppr' ? def.result : def.title}</strong><small>{stepOwner(state, item.key) || 'Ответственный не назначен'}</small></span><ChevronDown size={14} aria-hidden="true" />
+              <span>{def.number}</span><span className="preparation-step__caption"><strong>{done && def.key !== 'ppr' ? def.result : def.title}</strong>{owner && <small>{owner}</small>}</span><ChevronDown size={14} aria-hidden="true" />
             </button>
-            {done ? <span className="preparation-step__done"><Check size={16} /> Выполнено</span>
-              : notApplicable ? <span className="preparation-step__done">Не применяется</span>
+            {done || notApplicable ? <span className="preparation-step__done">{done && <Check size={16} />}{done ? 'Выполнено' : 'Не применяется'}</span>
               : <button type="button" className="button button--secondary" aria-label={`Готово: ${def.title}`} onClick={() => mark(item, 'done')}>Готово</button>}
-          </div>
+          </div>}
           {editing && <div className="preparation-step__details modal-form">
-            <p>{done && def.key !== 'ppr' ? def.title : def.result}</p>
-            <PersonField label="Ответственный за подэтап" value={assignee} people={people} onChange={setAssignee} />
+            {(!blockers.length || !focused) && <p className="step-card__result">{focused || !done || def.key === 'ppr' ? def.result : def.title}</p>}
             {item.key === 'estimate' && <div className="form-grid">
               <label className="field">Основные источники финансирования<input maxLength={1000} value={primary} onChange={event => setPrimary(event.target.value)} /></label>
               <label className="field">Резервные источники финансирования<input maxLength={1000} value={reserve} onChange={event => setReserve(event.target.value)} /></label>
             </div>}
             {item.key === 'contract' && lifecycle.sourceLeadId && <Link className="text-button" to={workspacePath(state.project.id, 'project') + '#project-documents'}>Документы и подписанный договор</Link>}
             {item.key === 'ppr' && <div className="stage-quick__actions"><Link className="text-button" to={workspacePath(state.project.id, 'schedule')}>Открыть ППР</Link><Link className="text-button" to={workspacePath(state.project.id, 'finance', 'funding-calendar')}>Открыть график финансирования</Link></div>}
-            {item.key === 'escrow' && <div>{escrowFundingBlockers(state).map(text => <p key={text}>{text}</p>)}<Link className="text-button" to={workspacePath(state.project.id, 'finance', 'escrow-funding')}>Указать поступление на эскроу</Link></div>}
-            <label className="field">Комментарий (необязательно)<input maxLength={3000} value={comment} onChange={event => setComment(event.target.value)} /></label>
-            <button type="button" className="text-button" onClick={() => mark(item)}>Сохранить изменения</button>
+            {item.key === 'escrow' && <div className="step-card__funding">
+              {blockers.length > 0 && <ul>{blockers.map(text => <li key={text}>{text}</li>)}</ul>}
+              <Link className={blockers.length ? 'button button--primary' : 'text-button'} to={workspacePath(state.project.id, 'finance', 'escrow-funding')}>{blockers.length ? 'Указать поступление на эскроу' : 'Открыть данные эскроу'} <ArrowRight size={16} aria-hidden="true" /></Link>
+            </div>}
+            {focused && !done && !notApplicable && !blockers.length && complete}
+            <div className="step-card__fields">
+              <details><summary><UserRound size={17} /><span>Ответственный</span><small>{owner || 'Назначить'}</small><ChevronDown size={15} /></summary>
+                <PersonField label="Ответственный за подэтап" value={assignee} people={people} onChange={setAssignee} />
+              </details>
+              <details><summary><MessageSquare size={17} /><span>Комментарий</span><small>{item.basis ? 'Посмотреть' : 'Добавить'}</small><ChevronDown size={15} /></summary>
+                <label className="field">Комментарий (необязательно)<textarea rows={2} maxLength={3000} value={comment} onChange={event => setComment(event.target.value)} /></label>
+              </details>
+            </div>
+            {changed && <button type="button" className="button button--secondary" onClick={() => mark(item)}>Сохранить изменения</button>}
             {(done || notApplicable) && canReopen && <button className="text-button" type="button" onClick={() => mark(item, 'pending')}>Вернуть в работу</button>}
           </div>}
         </li>;

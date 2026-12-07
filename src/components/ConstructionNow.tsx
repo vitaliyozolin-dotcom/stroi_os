@@ -62,7 +62,7 @@ export function ConstructionNow({ state, role, actor, userId, onChange, onNaviga
       </button></li>)}
     </ol>}
     {detail?.kind === 'work' && <StageQuickUpdate {...{state, role, actor, userId, onChange, onNavigate}} stageId={detail.id} onClose={() => setDetail(null)} />}
-    {detail?.kind === 'milestone' && <Modal side title={detail.code + ' · ' + detail.label} onClose={() => setDetail(null)}>
+    {detail?.kind === 'milestone' && <Modal title={detail.code + ' · ' + detail.label} onClose={() => setDetail(null)}>
       {role === 'management' ? <PreparationWizard key={detail.id} {...{state, actor, role, onChange}} initialStep={detail.id} defaultExpanded embedded /> :
         <p>{detail.title} · {detail.status}{detail.date && ' · ' + formatDate(detail.date)}</p>}
     </Modal>}
