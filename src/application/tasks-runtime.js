@@ -92,7 +92,7 @@ export const createTaskUseCases = (repository, context, channel = 'web') => {
  const currentTask = (state, taskId, expected) => {
   const task = state.tasks.find(task => task.id === taskId);
   if (!task || taskSnapshot(state, taskId) !== expected) throw new Error('Задача обновилась. Откройте карточку заново.');
-  if (context.identity.role !== 'management' && task.assigneeId !== context.identity.id && (channel === 'telegram' || task.assigneeName !== context.identity.name)) throw new Error('Изменяйте только свои задачи.');
+  if (context.identity.role !== 'management' && (!context.identity.id || task.assigneeId !== context.identity.id)) throw new Error('Изменяйте только свои задачи.');
   return task;
  };
  return {

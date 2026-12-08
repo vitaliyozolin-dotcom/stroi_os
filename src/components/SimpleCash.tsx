@@ -1,3 +1,4 @@
+import { projectDisplayName } from '../domain/project-naming.js';
 import { useState, type FormEvent } from 'react';
 import { ArrowDownLeft, ArrowUpRight, Plus } from 'lucide-react';
 import type { AppState, UserRole } from '../entities/index';
@@ -25,7 +26,7 @@ export function SimpleCash(props: Props & {escrowOpen: boolean; onCloseEscrow: (
   const deposit = state.project.funding?.escrow?.deposited;
   const isEscrow = state.project.funding?.route === 'escrow' || state.project.lifecycle?.usesEscrow === 'yes' || props.escrowOpen;
   return <section className="simple-cash">
-    <header><small>{state.project.name}</small><h1>Деньги проекта</h1></header>
+    <header><small>{projectDisplayName(state.project)}</small><h1>Деньги проекта</h1></header>
     <div className="cash-totals"><div><span><ArrowDownLeft size={16}/> Пришло</span><strong>{money(cash.received / 100)}</strong></div>
       <div><span><ArrowUpRight size={16}/> Ушло</span><strong>{money(cash.spent / 100)}</strong></div></div>
     {role === 'management' && <div className="cash-actions"><button type="button" className="button button--primary" onClick={()=>setKind('receipt')}><Plus size={16}/>Поступление</button>

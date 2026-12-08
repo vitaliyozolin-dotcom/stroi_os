@@ -90,3 +90,18 @@ test('shared diary registration accepts Telegram text/audio, keeps reports priva
   assert.throws(() => registerTelegramReport(telegram, { ...foreman, role: 'unknown' }, { ...input, source: 'telegram' }, now), /action_denied/);
   assert.throws(() => registerTelegramReport(telegram, foreman, { ...input, source: 'telegram', attachments: [{ id: 'audio', key: 'other/audio.ogg', name: 'audio.ogg', mimeType: 'audio/ogg', sizeBytes: 4, uploadedAt: now, uploadedBy: foreman.name, source: 'telegram' }] }, now), /action_denied/);
 });
+
+test('web task commands use the assignee id, never a matching employee name', () => {
+  let web = state();
+  const twin = { ...foreman, id: 'foreman-twin', email: 'twin@example.test' };
+  web.settings.users.push(twin);
+  createTelegramTask(web, owner, telegramDraft, now);
+  const repo = createConstructionRepository(() => web, next => { web = next; });
+  const taskId = web.tasks[0].id;
+  const before = structuredClone(web);
+  const foreign = createTaskUseCases(repo, context(twin));
+  assert.equal(foreign.status({ taskId, expected: taskSnapshot(web, taskId), status: 'done', text: 'Чужая задача' }).ok, false);
+  assert.deepEqual(web, before);
+  const assigned = createTaskUseCases(repo, context(foreman));
+  assert.equal(assigned.status({ taskId, expected: taskSnapshot(web, taskId), status: 'done', text: 'Своя задача' }).ok, true);
+});

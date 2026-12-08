@@ -1,4 +1,4 @@
-import { useLocation } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { useRef } from 'react';
 import { planDays, planToday, taskBaselineDelay, taskBaselineEnd } from '../domain/construction/index.js';
 import { planShiftLabel } from '../components/BaselinePanel';
@@ -116,9 +116,10 @@ export function TasksPage({
     ?? internalUsers.find((user) => user.role === role && user.status === 'active')
     ?? internalUsers[0];
   const actor = session.name;
-  const visibleTasks = role === 'management'
-    ? state.tasks
-    : state.tasks.filter((task) => task.assigneeId === session.id || task.assigneeName === session.name);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const visibleTasks = useMemo(() => role === 'management' ? state.tasks : role === 'foreman'
+    ? state.tasks.filter(task => task.assigneeId === session.id) : [], [role, session.id, state.tasks]);
 
   const viewKey = `ikioma.tasks.view:${state.project.id}:${session.id}`;
   const [view, setStoredView] = useState<TaskView>(() => { try { const saved = localStorage.getItem(viewKey); return ['tasks', 'kanban', 'people'].includes(saved || '') ? saved as TaskView : 'kanban'; } catch { return 'kanban'; } });
@@ -135,14 +136,33 @@ export function TasksPage({
   const [comment, setComment] = useState('');
   const [completionNote, setCompletionNote] = useState('');
   const [formError, setFormError] = useState('');
-  useEffect(() => { setShowForm(false); setEditingId(null); setSelectedId(null); }, [state.project.id]);
+  // WorkspacePages is keyed by project and page; local dialog state resets on remount.
 
   const todayKey = today();
+  const openedFocus = useRef<string | null>(null);
+  const focusTask = visibleTasks.find(task => task.id === focusId);
   useEffect(() => {
-    if (focusId && visibleTasks.some((task) => task.id === focusId)) {
-      setSelectedId(focusId);
+    if (!focusId) { openedFocus.current = null; return; }
+    if (!focusTask) return;
+    const key = location.key + ':' + state.project.id + ':' + focusId;
+    if (openedFocus.current === key) return;
+    openedFocus.current = key;
+    setSelectedId(focusId);
+    setComment('');
+    setCompletionNote(focusTask.completionNote ?? '');
+  }, [focusId, focusTask, location.key, state.project.id]);
+
+  const closeTask = () => {
+    setSelectedId(null);
+    setComment('');
+    setCompletionNote('');
+    const params = new URLSearchParams(location.search);
+    if (params.has('entity')) {
+      params.delete('entity');
+      const search = params.toString();
+      void navigate({ pathname: location.pathname, search: search ? '?' + search : '', hash: location.hash }, { replace: true, state: null });
     }
-  }, [focusId, visibleTasks]);
+  };
 
   const openTasks = visibleTasks.filter((task) => !isTaskClosed(task.status));
   const overdueTasks = openTasks.filter((task) => isTaskOverdue(task, todayKey));
@@ -153,7 +173,7 @@ export function TasksPage({
     const query = search.trim().toLocaleLowerCase('ru');
     return [...visibleTasks]
       .filter((task) => {
-        if (scope === 'mine' && task.assigneeId !== currentUser?.id && task.assigneeName !== currentUser?.name) return false;
+        if (scope === 'mine' && task.assigneeId !== session.id) return false;
         if (scope === 'today' && task.dueDate !== todayKey) return false;
         if (scope === 'overdue' && !isTaskOverdue(task, todayKey)) return false;
         if (scope === 'review' && task.status !== 'review') return false;
@@ -175,7 +195,7 @@ export function TasksPage({
         if (priorityWeight[a.priority] !== priorityWeight[b.priority]) return priorityWeight[b.priority] - priorityWeight[a.priority];
         return a.dueDate.localeCompare(b.dueDate);
       });
-  }, [assigneeFilter, currentUser?.id, currentUser?.name, scope, search, state.stages, todayKey, visibleTasks]);
+  }, [assigneeFilter, session.id, scope, search, state.stages, todayKey, visibleTasks]);
 
   const selected = visibleTasks.find((task) => task.id === selectedId) ?? null;
   const editingTask = state.tasks.find((task) => task.id === editingId);
@@ -201,7 +221,6 @@ export function TasksPage({
     setShowForm(true);
   };
 
-  const location = useLocation();
   const intentSeen = useRef('');
   const [move, setMove] = useState<{ id: string; status: TaskStatus; observed?: string } | null>(null);
   useEffect(() => {
@@ -212,7 +231,7 @@ export function TasksPage({
   }, [location.key, focusId]);
   const openEdit = (task: ProjectTask) => {
     if (role !== 'management') return;
-    setSelectedId(null);
+    closeTask();
     setEditingId(task.id);
     setOpenedTask(taskSnapshot(state, task.id));
     setFormError('');
@@ -399,7 +418,7 @@ export function TasksPage({
           }}>Переместить</button></>}
       </Modal>}
       {selected && !move && (
-        <Modal wide title={selected.title} subtitle={`${state.project.code} · создана ${formatDateTime(selected.createdAt)}`} onClose={() => setSelectedId(null)}>
+        <Modal wide title={selected.title} subtitle={`${state.project.code} · создана ${formatDateTime(selected.createdAt)}`} onClose={closeTask}>
           <div className="task-detail">
             {taskError && <p role="alert" className="danger-text">{taskError}</p>}
             <div className="task-detail__summary">
