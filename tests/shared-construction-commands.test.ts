@@ -105,3 +105,16 @@ test('web task commands use the assignee id, never a matching employee name', ()
   const assigned = createTaskUseCases(repo, context(foreman));
   assert.equal(assigned.status({ taskId, expected: taskSnapshot(web, taskId), status: 'done', text: 'Своя задача' }).ok, true);
 });
+
+test('editing task text does not change an unspecified planned start or require a schedule reason', () => {
+  let web = state();
+  createTelegramTask(web, owner, telegramDraft, now);
+  const repo = createConstructionRepository(() => web, next => { web = next; });
+  const taskId = web.tasks[0].id;
+  const start = web.tasks[0].plannedStart;
+  const result = createTaskUseCases(repo, context()).save({ taskId, expected: taskSnapshot(web, taskId), draft: { ...taskDraft, title: 'Уточнённая задача' } });
+  assert.equal(result.ok, true, result.ok ? undefined : result.error);
+  assert.equal(web.tasks[0].title, 'Уточнённая задача');
+  assert.equal(web.tasks[0].plannedStart, start);
+  assert.deepEqual(web.tasks[0].planHistory, undefined);
+});

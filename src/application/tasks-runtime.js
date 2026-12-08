@@ -63,7 +63,7 @@ const buildTask = (state, draft, editingId, context, channel, sourceDraftId) => 
       reviewerId: reviewer?.id,
       reviewerName: reviewer?.name,
       dueDate: draft.dueDate,
-      plannedStart: draft.plannedStart,
+      plannedStart: (previous.plannedStart || '') === draft.plannedStart ? previous.plannedStart : draft.plannedStart,
       planChangeReason: draft.reason.trim(),
       stageId: draft.stageId || undefined,
       counterpartyId: draft.counterpartyId || undefined,
