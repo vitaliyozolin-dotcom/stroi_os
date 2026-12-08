@@ -149,3 +149,14 @@ button:disabled,button[aria-busy=true] {opacity:.62;cursor:default}
 .step-card__fields details[open]>summary svg:last-child {transform:rotate(180deg)}
 .step-card__fields .field {margin:0;padding:0 var(--space-3) var(--space-3)}
 .step-card__fields textarea {resize:vertical}
+
+/* Keep onboarding in the document flow, not on top of working controls. */
+#workspace-page > .help-welcome {
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  width: 100%;
+  max-width: none;
+  margin-block-start: var(--space-3);
+}
+#workspace-page > .help-welcome > strong { padding-inline-end: var(--space-6); }

@@ -1,3 +1,4 @@
+import { projectDisplayName } from '../domain/project-naming.js';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { AppState, UserRole } from '../entities/index';
 import type { RemoteProjectSnapshot } from '../application/ports';
@@ -103,7 +104,7 @@ function SharedPaymentForm({ state, onClose, onServerSnapshot }: Omit<Props, 'ro
       setUnknownOutcome(unknown); setError(cause instanceof Error ? cause.message : 'Результат записи неизвестен. Проверьте его повтором с тем же ID.');
     } finally { saving.current = false; if (!controller.current.signal.aborted) setBusy(false); }
   };
-  return <Modal wide title="Один платёж — несколько заказов" subtitle={state.project.name} onClose={() => { if (!saving.current) onClose(); }}>
+  return <Modal wide title="Один платёж — несколько заказов" subtitle={projectDisplayName(state.project)} onClose={() => { if (!saving.current) onClose(); }}>
     {saved ? <div className="shared-payment-success"><h3>Платёж {display(saved.payment.principal.amountCents)} сохранён</h3>
       <p role="status">Исходное движение записано один раз. Доли и обязательства всех затронутых заказов обновлены одновременно{saved.replayed ? '; повторная проверка подтвердила уже сохранённую запись' : ''}.</p>
       <PaymentSummary record={saved.payment} projects={workspace?.projects ?? []} />

@@ -1,3 +1,4 @@
+import { projectDisplayName } from '../domain/project-naming.js';
 import { SimpleCash } from '../components/SimpleCash';
 import { FinanceInitialEstimate } from '../components/FinanceInitialEstimate';
 import { budgetLineSnapshot } from '../domain/finance/index.js';
@@ -229,7 +230,7 @@ function DetailedFinance({ state, actor, role, userId, focusId, onChange, onNavi
   return (
     <div className="finance-page">
       <header className="finance-page__heading">
-        <div><span className="finance-eyebrow">{state.project.name} · {state.project.code}</span><h1>Финансы</h1></div>
+        <div><span className="finance-eyebrow">{projectDisplayName(state.project)} · {state.project.code}</span><h1>Финансы</h1></div>
         <div className="finance-page__actions"><button type="button" className="button button--secondary" onClick={() => openNew('income')}><Plus size={17} /> Запланировать поступление</button><button type="button" data-tour="finance-add" className="button button--primary" onClick={() => openNew('expense')}><Plus size={17} /> Запланировать расход</button></div>
       </header>
       <section className="finance-commercial-strip" aria-label="Цена и себестоимость">
