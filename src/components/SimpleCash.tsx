@@ -24,18 +24,20 @@ export function SimpleCash(props: Props & {escrowOpen: boolean; onCloseEscrow: (
   const [limit, setLimit] = useState(30);
   const cash = projectCash(state);
   const todayKey=financeToday();
-  const next=role==='management'?financeCalendarItems(state,todayKey).find(i=>i.kind==='expense' && i.remaining>0 && i.dueDate && i.dueDate>=todayKey && !i.projectionEvent?.excluded && i.projectionEvent?.sourceType==='cash_plan' && state.treasury?.cashPlans?.some(p=>p.id===i.projectionEvent?.sourceId && p.dateRule?.kind==='stage_start')):undefined;
+  const due=role==='management'?financeCalendarItems(state,todayKey).filter(i=>i.kind==='expense' && i.remaining>0 && !i.projectionEvent?.excluded):[];
+  const payment=due.find(i=>i.entry && i.dueDate);
+  const next=due.find(i=>i.dueDate && i.dueDate>=todayKey && !i.projectionEvent?.excluded && i.projectionEvent?.sourceType==='cash_plan' && state.treasury?.cashPlans?.some(p=>p.id===i.projectionEvent?.sourceId && p.dateRule?.kind==='stage_start'));
   const deposit = state.project.funding?.escrow?.deposited;
   const isEscrow = state.project.funding?.route === 'escrow' || state.project.lifecycle?.usesEscrow === 'yes' || props.escrowOpen;
   return <section className="simple-cash">
     <header><small>{state.project.name}</small><h1>Деньги проекта</h1></header>
-    {props.onCalendar && role==='management' && <button className="a-funding" type="button" onClick={props.onCalendar}><span>Платёжный календарь <ArrowUpRight size={17}/></span>{next && <><strong>{money(next.remaining)}</strong><small>{next.title} · {formatDate(next.dueDate!,true)}</small></>}</button>}
+    {props.onCalendar && role==='management' && <button className="a-funding" type="button" onClick={props.onCalendar}><span>Платёжный календарь <ArrowUpRight size={17}/></span>{next && <><strong>{money(next.remaining)}</strong><small>{next.title} · {formatDate(next.dueDate!,true)}</small></>}<small className="payment-state">{payment ? [payment.group==='overdue'?'Просрочено':'Платёж',formatDate(payment.dueDate!,true),money(payment.remaining),payment.title].join(' · ') : 'Ближайший платёж не подтверждён'}</small></button>}
     <div className="cash-totals"><div><span><ArrowDownLeft size={16}/> Пришло</span><strong>{money(cash.received / 100)}</strong></div>
       <div><span><ArrowUpRight size={16}/> Ушло</span><strong>{money(cash.spent / 100)}</strong></div></div>
     {role === 'management' && <div className="cash-actions"><button type="button" className="button button--primary" onClick={()=>setKind('receipt')}><Plus size={16}/>Поступление</button>
       <button type="button" className="button button--secondary" onClick={()=>setKind('payment')}><Plus size={16}/>Расход</button></div>}
     <section className="cash-list"><h2>Платежи</h2>{!cash.rows.length && <p>Платежей пока нет.</p>}
-      <ul>{cash.rows.slice(0,limit).map(row=><li key={row.id}><div><strong>{row.incoming?'Поступление':'Списание'}</strong>{row.purpose && <small>Назначение · {row.purpose}</small>}
+      <ul>{cash.rows.slice(0,limit).map(row=><li key={row.id}><div><strong>{row.incoming?'Поступление':'Списание'}</strong>{row.purpose && <small>Назначение · «{row.purpose}»</small>}
         <span>{row.incoming ? row.party + ' → ' + row.account : row.account + ' → ' + row.party}</span>
         <small>{row.date ? formatDate(row.date,true) : 'Дата не указана'}</small></div>
         <b data-in={row.incoming}>{row.incoming ? '+' : '−'}{money(row.cents/100)}</b></li>)}</ul>
