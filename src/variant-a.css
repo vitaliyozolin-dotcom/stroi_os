@@ -215,7 +215,7 @@ body :is(.modal,.finance-drawer,.schedule-drawer) :is(.entity-detail-card strong
 body :is(.modal,.finance-drawer,.schedule-drawer,.app-shell .page-container) a:not([class]),body .page-container :is(a[href^="tel:"],a[href^="mailto:"]){color:var(--action-primary);text-underline-offset:3px;overflow-wrap:anywhere}
 body :is(.modal,.app-shell .page-container) :is(.segmented-control,.user-row__actions){flex-wrap:wrap;gap:5px}
 body :is(.modal,.app-shell .page-container) .segmented-control button{min-height:36px;padding:7px 10px;white-space:normal}
-body .app-shell .page-container :is(.task-row__person strong,.checkpoint-row__title strong,.supply-item-name strong,.oa-tasks span small,.lead-row__main strong,.lead-row__next strong){
+body .app-shell .page-container :is(.task-row__main strong,.task-row__person strong,.checkpoint-row__title strong,.supply-item-name strong,.oa-tasks span small,.lead-row__main strong,.lead-row__next strong){
  white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:1.38}
 body .app-shell .page-container :is(.task-row__person strong,.task-row__main small,.lead-row__main small,.user-row__identity small){font-size:13px;font-weight:350}
 body .app-shell .page-container .task-row__person>span{min-width:0}
