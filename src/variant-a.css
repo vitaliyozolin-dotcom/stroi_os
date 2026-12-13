@@ -202,3 +202,53 @@ body .schedule-drawer .supply-lines li{margin-bottom:8px}
  body .app-shell .page-container .simple-cash .cash-totals{padding:14px}
  body .app-shell .page-container .project-cover h1{overflow-wrap:anywhere}
 }
+
+
+/* Shared detail views, including portal forms and narrow register columns. */
+body :is(.app-shell .page-container,dialog,.finance-drawer) :is(.field__label,.status-badge,.eyebrow,.segmented-control button,.stage-detail__number,.user-row small,.user-list__head,.user-row__last,.user-row__actions button,.task-row__date small,.checkpoint-row em,.checkpoint-row small,.counterparty-directory small,.counterparty-directory p,.task-kanban__priority,.settings-note,.finance-operations__caption,.treasury-caption){
+ font-size:12px;line-height:1.4;letter-spacing:normal;font-weight:410}
+body :is(.app-shell .page-container,dialog) :is(.status-badge,.field__label,.user-row__identity,.user-row__last,.supply-pipeline__step,.checkpoint-detail__people>span,.entity-detail-card){
+ white-space:normal;overflow-wrap:anywhere;min-width:0;max-width:100%}
+body :is(.modal,.finance-drawer,.schedule-drawer) :is(.modal__header p,.modal-form small,.modal-form p,.entity-detail-card small,.entity-detail-card span,.muted,.change-row p,.stage-disclosure p,.settings-note,.unit-costs p){
+ font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+body :is(.modal,.finance-drawer,.schedule-drawer) :is(.entity-detail-card strong,.entity-link,.text-button,.field__label){font-size:14px;line-height:1.42}
+body :is(.modal,.finance-drawer,.schedule-drawer,.app-shell .page-container) a:not([class]),body .page-container :is(a[href^="tel:"],a[href^="mailto:"]){color:var(--action-primary);text-underline-offset:3px;overflow-wrap:anywhere}
+body :is(.modal,.app-shell .page-container) :is(.segmented-control,.user-row__actions){flex-wrap:wrap;gap:5px}
+body :is(.modal,.app-shell .page-container) .segmented-control button{min-height:36px;padding:7px 10px;white-space:normal}
+body .app-shell .page-container :is(.task-row__person strong,.checkpoint-row__title strong,.supply-item-name strong,.oa-tasks span small,.lead-row__main strong,.lead-row__next strong){
+ white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:1.38}
+body .app-shell .page-container :is(.task-row__person strong,.task-row__main small,.lead-row__main small,.user-row__identity small){font-size:13px;font-weight:350}
+body .app-shell .page-container .task-row__person>span{min-width:0}
+body .app-shell .page-container :is(.checkpoint-register__head,.checkpoint-row__title){flex-direction:column;align-items:flex-start;gap:7px;min-width:0}
+body .app-shell .page-container .checkpoint-register__head .segmented-control{display:flex;width:100%;flex-wrap:wrap}
+body .app-shell .page-container .checkpoint-register__head button{flex:1 1 40%}
+body .app-shell .page-container .checkpoint-row__progress:has(>em:only-child){display:block}
+body .app-shell .page-container .checkpoint-row__title strong{font-size:14px;font-weight:460}
+body .app-shell .page-container :is(.checkpoint-register,.checkpoint-detail,.quality-layout,.user-row>*,.lead-row>*,.supply-table__row>*){min-width:0;overflow-wrap:anywhere}
+body .app-shell .page-container .checkpoint-row--selected{background:var(--surface-selected);border-color:transparent;border-radius:var(--radius-control)}
+body .app-shell .page-container .lead-row{gap:12px;text-align:left}
+@media(min-width:901px){
+ body .app-shell .page-container .lead-row{grid-template-columns:34px minmax(0,1.2fr) minmax(110px,.9fr) minmax(0,1.25fr) minmax(75px,.55fr) 18px}
+}
+body .app-shell .page-container .user-row :is(.user-row__role,.user-row__web,.user-row__telegram){display:flex;flex-wrap:wrap;gap:4px}
+body .app-shell .page-container .supply-pipeline{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));gap:8px}
+body .app-shell .page-container .supply-pipeline__step{width:100%;min-width:0;height:auto;white-space:normal;padding:10px}
+body .app-shell .page-container .supply-pipeline__step strong{font-size:14px;white-space:normal;overflow-wrap:anywhere}
+body .modal .supply-composition{padding:0 16px;margin:12px 0;background:var(--surface-selected);border-radius:var(--radius-control)}
+body .modal .supply-composition ul{font-size:14px;line-height:1.5;padding:0 0 14px 18px;overflow-wrap:anywhere}
+body .modal .supply-composition li+li{margin-top:8px}
+body .unit-costs>div{border-top:1px solid var(--border-subtle);font-size:15px;line-height:1.45}
+body .unit-costs>div small{display:block;color:var(--text-secondary);font-size:13px;margin-top:5px}
+body .app-shell .page-container .oa+.home-stage{background:var(--surface-card);border:0;border-radius:var(--radius-surface);overflow:hidden}
+body .app-shell .page-container .oa+.home-stage .home-stage__body{padding:16px 18px}
+body .app-shell .page-container .oa+.home-stage h1{font-size:18px;font-weight:440}
+body .app-shell .page-container .home-directory .cash-home{font-weight:420;background:var(--surface-card);border-radius:var(--radius-surface)}
+@media(max-width:680px){
+ body .app-shell .page-container .operations-summary>article span{display:block;font-size:12px}
+ body .app-shell .page-container .operations-summary{grid-template-columns:minmax(0,1fr)}
+ body .app-shell .page-container .operations-summary>article{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;align-items:center;padding:10px 14px}
+ body .app-shell .page-container .operations-summary>article strong{font-size:20px;grid-column:2;grid-row:1/3}
+ body .app-shell .page-container .oa-tasks button{padding-block:10px}
+ body .app-shell .page-container .task-row__date small{white-space:normal}
+ body .app-shell .page-container .task-row{grid-template-columns:minmax(0,1fr) minmax(86px,32%)}
+}

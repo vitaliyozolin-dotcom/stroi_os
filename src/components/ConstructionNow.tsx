@@ -37,9 +37,9 @@ export function ConstructionNow({ state, role, actor, userId, onChange, onNaviga
     if (list && point) list.scrollLeft += point.getBoundingClientRect().left - list.getBoundingClientRect().left - (list.clientWidth - point.offsetWidth)/2;
   }, [state.project.id, route.current?.id]);
   return <section className="home-stage" aria-label="Текущий этап">
-    <header className="stage-cover"><div><h2>{projectDisplayName(state.project)}</h2><p>{state.project.code}{!state.project.unknownFields?.includes('area') && state.project.area > 0 && ` · ${state.project.area} м²`}</p>{state.project.model && <p>{state.project.model}</p>}</div>
+    {role !== 'management' && <header className="stage-cover"><div><h2>{projectDisplayName(state.project)}</h2><p>{state.project.code}{!state.project.unknownFields?.includes('area') && state.project.area > 0 && ` · ${state.project.area} м²`}</p>{state.project.model && <p>{state.project.model}</p>}</div>
     {src && <img className="home-stage__art" src={src} alt={focus?.label || ''} fetchPriority="high" />}
-    </header>
+    </header>}
     <div className="home-stage__body">
       <small>{route.current ? 'Текущий этап' : 'Следующая работа'}</small>
       <h1>{focus?.code && <span>{focus.code} · </span>}{focus?.title || route.message}</h1>
