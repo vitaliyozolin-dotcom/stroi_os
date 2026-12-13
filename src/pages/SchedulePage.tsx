@@ -85,6 +85,8 @@ function ScheduleWithStages({ state, role, actor, userId, focusId, onChange, emb
   const selected = state.stages.find((stage) => stage.id === selectedId) ?? defaultStage!;
   const todayKey = useScheduleToday();
   const forecast = useMemo(() => automaticSchedule(state, todayKey), [state, todayKey]);
+  const deliveryPlan = state.stages.map(s=>s.planEnd).filter(Boolean).sort().pop();
+  const deliveryShift = forecast.kind==='observed'?null:baselineDays(forecast.end,deliveryPlan);
   const calculated = scheduleDisplayRow(selected, forecast);
   const contractEnd = selected.baseline?.source === 'document' && /договор/i.test(selected.baseline.note) ? selected.baseline.end : null;
   const delta = calculated.end && !calculated.point ? baselineDays(calculated.end, selected.planEnd) : null;
@@ -158,8 +160,8 @@ function ScheduleWithStages({ state, role, actor, userId, focusId, onChange, emb
       {reviewing && <ScheduleReconciliation state={state} role={role} actor={actor} userId={userId} initialId={selected.id} onChange={onChange} onClose={() => setReviewing(false)} />}
       {!embedded && role !== 'client' && <>
         <div className="a-brief">
-          <div><small>План сдачи</small><strong>{state.stages.some(s=>s.planEnd) ? formatDate(state.stages.map(s=>s.planEnd).filter(Boolean).sort().pop()!,true) : 'Уточнить'}</strong></div>
-          <div><small>{forecast.kind==='actual'?'Факт':'Прогноз'}</small><strong>{forecast.end ? formatDate(forecast.end,true) : 'Уточнить'}</strong></div>
+          <div><small>План сдачи</small><strong>{deliveryPlan ? formatDate(deliveryPlan,true) : 'Уточнить'}</strong></div>
+          <div><small>{forecast.kind==='actual'?'Факт':forecast.kind==='observed'?'Готово к':'Прогноз'}</small><strong>{forecast.end ? formatDate(forecast.end,true) : 'Уточнить'}</strong>{deliveryShift!==null && <small>{deliveryShift===0?'В срок':planShiftLabel(deliveryShift)+' к плану'}</small>}</div>
         </div>
         <div className="a-toolbar"><strong>Этапы · {state.stages.length}</strong><button type="button" className="text-button" aria-expanded={expandedPlan} onClick={()=>setExpandedPlan(!expandedPlan)}>{expandedPlan?'Краткий ППР':'Гант, канбан и настройки'}</button></div>
         {!expandedPlan && <section className="a-plan" aria-label="Сроки завершения этапов">
@@ -172,10 +174,15 @@ function ScheduleWithStages({ state, role, actor, userId, focusId, onChange, emb
             const fact=s.completedOn || s.actualEnd;
             const observed=s.completionObservedOn || forecast.rows.find(r=>r.id===s.id && r.source==='observation')?.end;
             const short=(d?:string|null)=>d ? d.slice(8,10)+'.'+d.slice(5,7) : '—';
+            const row=scheduleDisplayRow(s,forecast);
+            const estimate=!fact && !observed && !row.point ? row.end : null;
+            const shift=baselineDays(fact || estimate,s.planEnd);
+            const note=[estimate?'Прогноз '+short(estimate):'',shift!==null && shift!==0?planShiftLabel(shift)+' к плану':''].filter(Boolean).join(' · ');
             return <button type="button" key={s.id} onClick={()=>openStage(s.id)}
-              aria-label={[s.name,contract,s.planEnd,fact||observed].filter(Boolean).join(' · ')}>
+              aria-label={[s.name,contract,s.planEnd,fact||observed,note].filter(Boolean).join(' · ')}>
               <span>{s.shortName||s.name}</span><span>{short(contract)}</span><b>{short(s.planEnd)}</b>
               <span>{fact?short(fact):observed?'к '+short(observed):'—'}</span>
+              {note && <small className={shift!==null && shift>0?'risk':''}>{note}</small>}
             </button>
           })}
           <details><summary>Как читать даты</summary>Указаны даты завершения. «К» означает сообщение о готовности. Приёмка учитывается отдельно. Прочерк означает отсутствие данных.</details>
@@ -286,7 +293,7 @@ function ScheduleWithStages({ state, role, actor, userId, focusId, onChange, emb
             )}
           </div></details>}
 
-          <details className="stage-disclosure"><summary>История изменений</summary><div className="stage-disclosure__body"><p>{selected.name}</p>{selected.completionNote && <p>{selected.completionNote}</p>}{selected.planHistory?.slice().reverse().map((entry, index) => <div className="change-row" key={'plan-'+index}><strong>{historyDate(entry.before)} → {historyDate(entry.after)}</strong><small>{entry.actor} · {formatDate(entry.at.slice(0, 10),true)}</small><p>{historyText(entry.reason)}</p></div>)}{selected.scheduleHistory?.slice().reverse().map((entry, index) => <p key={`site-${index}`}>{historyText(entry.note)}<small>{entry.actor} · {formatDate(entry.at.slice(0, 10))}</small></p>)}</div></details>
+          <details className="stage-disclosure"><summary>История изменений</summary><div className="stage-disclosure__body"><p>{selected.name}</p>{selected.completionNote && <p>{selected.completionNote}</p>}{selected.planHistory?.slice().reverse().map((entry, index) => <div className="change-row" key={'plan-'+index}><strong>{historyDate(entry.before)} → {historyDate(entry.after)}</strong><small>{entry.actor} · {formatDate(entry.at.slice(0, 10),true)}</small>{(entry.reason?.length??0)>100 ? <details><summary>{entry.reason?.split(/https?:|[.!?] /)[0].slice(0,72)}… · Подробнее</summary><p>{historyText(entry.reason)}</p></details> : <p>{historyText(entry.reason)}</p>}</div>)}{selected.scheduleHistory?.slice().reverse().map((entry, index) => <p key={`site-${index}`}>{historyText(entry.note)}<small>{entry.actor} · {formatDate(entry.at.slice(0, 10))}</small></p>)}</div></details>
       </StageDrawer>}
       {counterpartyId && <CounterpartyModal state={state} counterpartyId={counterpartyId} onClose={() => setCounterpartyId(null)} />}
       {editingDates && <Modal title={`График: ${selected.shortName}`} subtitle="Действующий план можно перенести с причиной. План 0 остаётся неизменным." onClose={() => setEditingDates(false)}><form className="modal-form" onSubmit={saveDates}>
