@@ -240,6 +240,7 @@ function App() {
               </div>
             )}
             <span className="session-role"><ShieldCheck size={15} /> {roleLabels[role]}</span>
+            <span id="feedback-slot" />
             <button type="button" className="notification-button" aria-label={`Уведомления: ${notificationCount}`} onClick={() => setNotificationsOpen(true)}><Bell size={19} />{notificationCount > 0 && <i />}</button>
             <div className="profile-menu" ref={profileRef}>
               <button type="button" className="user-chip" data-tour="profile-menu" aria-haspopup="menu" aria-expanded={profileOpen} onClick={() => setProfileOpen((value) => !value)}>

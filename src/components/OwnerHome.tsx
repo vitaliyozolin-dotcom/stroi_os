@@ -22,7 +22,7 @@ export function OwnerHome({state,today,onNavigate,onOpenProjects}:{
   const {project,stages} = state;
   const route = overviewRoute(state,today);
   const planned = stages.find(s=>s.schedule?.kind!=='summary' && s.status!=='accepted' && !s.actualEnd && !s.completedOn && s.planStart && s.planStart<=today && s.planEnd && s.planEnd>=today);
-  const work = route.current || route.message ? undefined : planned;
+  const work = route.current?.kind==='work' || route.message ? undefined : planned;
   const focus = route.current ?? route.next;
   const area = project.unknownFields?.includes('area') ? 0 : project.area;
   const lines = effectiveBudgetLines(state);
@@ -50,6 +50,7 @@ export function OwnerHome({state,today,onNavigate,onOpenProjects}:{
         route.message || focus?.title || 'График работ'} <ChevronRight size={16}/></button>
     </div>
     <div className="oa-unit">
+      {work && route.current?.kind==='milestone' && <button onClick={()=>onNavigate('project')}>Этап 0 · {route.current.title}<ChevronRight size={16}/></button>}
       <button onClick={()=>onNavigate('schedule')}><span className="oa-dot"/>{work ? (work.actualStart ? 'Начало отмечено · '+day(work.actualStart) : 'Старт этапа не подтверждён') :
         route.current?.kind==='work' ? stageStatusLabel[route.current.status as keyof typeof stageStatusLabel] : focus?.status || 'Открыть график'}<ChevronRight size={16}/></button>
       <button className="oa-split" onClick={()=>setDetail(true)}><span><small>Смета за м²</small><b>{per(total)}</b></span>
@@ -59,7 +60,7 @@ export function OwnerHome({state,today,onNavigate,onOpenProjects}:{
       <button onClick={calendar}><span><small>{next ? 'Нужно к старту · '+day(next.dueDate) : 'Платёжный календарь'}</small>
         {next && <b>{money(next.remaining)}</b>}{next?.title.replace(/^К старту · /,'') || 'Нет будущих сумм по этапам'}</span><ArrowUpRight size={21}/></button>
       <button onClick={calendar}>{payment ? (payment.group==='overdue'?'Просрочено':'Платёж')+' · '+day(payment.dueDate)+' · '+money(payment.remaining)+' · '+payment.title : 'Ближайший платёж не подтверждён'}</button>
-      {late.length>0 && <button onClick={calendar}>Сверить · {late[0].title}{late.length>1?' и ещё '+(late.length-1):''}</button>}
+      {late.length>0 && <button onClick={calendar}>{late[0].title.replace(' · весь бюджет до сверки ', ' · сверить ')}{late.length>1?' и ещё '+(late.length-1):''}</button>}
     </div>
     <div className="oa-tasks">
       <button onClick={()=>onNavigate('tasks')}><strong>Текущие задачи</strong><small>Открыто {tasks.length}</small><ChevronRight size={15}/></button>

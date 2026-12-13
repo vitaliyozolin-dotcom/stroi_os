@@ -159,11 +159,11 @@ export function ProjectPage({
   return (
     <div className="page-stack project-passport-page">
       <header className="project-cover">
-        <div><small>Карточка проекта</small><h1>{projectDisplayName(state.project)}</h1>
+        <div><small>Проект</small><h1>{projectDisplayName(state.project)}</h1>
           <p>{state.project.code} · {state.project.unknownFields?.includes('area') ? 'Площадь уточняется' : `${state.project.area} м²`}</p>
           {state.project.model && <p>{state.project.model}</p>}
         </div>
-        <img src="/brand/project-sketch.webp" alt="" />
+  
       </header>
       {session.role !== 'client' && <button type="button" className="button button--primary project-upload" onClick={() => setShowUpload(true)}><UploadCloud size={17} /> Загрузить документ</button>}
       <ProjectAssignments key={state.project.id} state={state} role={session.role} onChange={onChange} />

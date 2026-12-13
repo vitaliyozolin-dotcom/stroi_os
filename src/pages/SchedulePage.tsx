@@ -74,6 +74,7 @@ function ScheduleWithStages({ state, role, actor, userId, focusId, onChange, emb
   const [planStageId, setPlanStageId] = useState('');
   const defaultStage = state.stages.find((stage) => ['in_progress', 'rework', 'awaiting_inspection', 'blocked'].includes(stage.status)) ?? state.stages.find((stage) => stage.status !== 'accepted') ?? state.stages[0];
   const [selectedId, setSelectedId] = useState(defaultStage?.id ?? '');
+  const [expandedPlan,setExpandedPlan] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
   const [counterpartyId, setCounterpartyId] = useState<string | null>(null);
   const [editingDates, setEditingDates] = useState(false);
@@ -153,6 +154,32 @@ function ScheduleWithStages({ state, role, actor, userId, focusId, onChange, emb
     <div className={`page-stack schedule-workspace${embedded ? ' schedule-workspace--embedded' : ''}`}>
       {stageAction && <StageControlModal state={state} stageId={selected.id} action={stageAction} role={role} actor={actor} userId={userId} onChange={onChange} onClose={() => setStageAction(null)} />}
       {reviewing && <ScheduleReconciliation state={state} role={role} actor={actor} userId={userId} initialId={selected.id} onChange={onChange} onClose={() => setReviewing(false)} />}
+      {!embedded && role !== 'client' && <>
+        <div className="a-brief">
+          <div><small>План сдачи</small><strong>{state.stages.some(s=>s.planEnd) ? formatDate(state.stages.map(s=>s.planEnd).filter(Boolean).sort().pop()!,true) : 'Уточнить'}</strong></div>
+          <div><small>{forecast.kind==='actual'?'Факт':'Прогноз'}</small><strong>{forecast.end ? formatDate(forecast.end,true) : 'Уточнить'}</strong></div>
+        </div>
+        <div className="a-toolbar"><strong>Этапы · {state.stages.length}</strong><button type="button" className="text-button" aria-expanded={expandedPlan} onClick={()=>setExpandedPlan(!expandedPlan)}>{expandedPlan?'Краткий ППР':'Гант, канбан и настройки'}</button></div>
+        {!expandedPlan && <section className="a-plan" aria-label="Сроки завершения этапов">
+          {preparationBlockers.length>0 && <details><summary>Этап 0 · есть незакрытые пункты</summary>{preparationBlockers.join(' · ')}</details>}
+          {(forecast.unmappedWork.length>0 || !forecast.end && forecast.issues.length>0) && <details><summary>Требуется уточнить прогноз</summary>{forecast.unmappedWork.join(' · ')} {forecast.issues[0]?.message}</details>}
+          <div><span>Этап</span><span>Договор</span><span>План</span><span>Факт</span></div>
+          {state.stages.map(s=>{
+            const base=s.baseline;
+            const contract=base?.source==='document' && /договор/i.test(base.note) ? base.end : undefined;
+            const fact=s.completedOn || s.actualEnd;
+            const observed=s.completionObservedOn || forecast.rows.find(r=>r.id===s.id && r.source==='observation')?.end;
+            const short=(d?:string|null)=>d ? d.slice(8,10)+'.'+d.slice(5,7) : '—';
+            return <button type="button" key={s.id} onClick={()=>openStage(s.id)}
+              aria-label={[s.name,contract,s.planEnd,fact||observed].filter(Boolean).join(' · ')}>
+              <span>{s.shortName||s.name}</span><span>{short(contract)}</span><b>{short(s.planEnd)}</b>
+              <span>{fact?short(fact):observed?'к '+short(observed):'—'}</span>
+            </button>
+          })}
+          <details><summary>Как читать даты</summary>Указаны даты завершения. «К» означает сообщение о готовности. Приёмка учитывается отдельно. Прочерк означает отсутствие данных.</details>
+        </section>}
+      </>}
+      {(embedded || role==='client'||expandedPlan) && <>
       {!embedded && <section className="schedule-heading">
         <div><span className="eyebrow">Производственный план</span><h1>График строительства</h1><p>Этапы, зависимости и сроки. Действия исполнителей — в задачах.</p><p>{projectStarted && currentWeek.number > 0 ? `${currentWeek.number}-я неделя · ${formatDate(currentWeek.start)} — ${formatDate(currentWeek.end)}` : `Начало проекта · ${formatDate(state.project.startDate, true)}`}</p></div>
         <div className="schedule-heading__progress"><strong>{progress.physical}%</strong><span>выполнение ППР</span></div>
@@ -170,6 +197,7 @@ function ScheduleWithStages({ state, role, actor, userId, focusId, onChange, emb
       <ScheduleTimeline state={state} today={todayKey} role={role} userId={userId} actor={actor} onSelect={openStage} onOpenFinance={onOpenFinance} onOpenTask={onOpenTask} />
       <details className="schedule-reference"><summary>Исходный план и настройки ППР</summary><div className="schedule-reference__body"><BaselinePanel state={state} role={role} actor={actor} onChange={onChange} />{role !== 'client' && <button type="button" className="button button--secondary" onClick={() => setReviewing(true)}>Сверить состав работ и зависимости</button>}<details><summary>Как рассчитан прогноз</summary><p>Прогноз учитывает внесённые этапы, их длительность и зависимости. Без свежего остатка используется полная длительность этапа из ППР; дата может сдвигаться с наступлением нового дня.</p>{forecast.notes.map(note => <p key={note}>{note}</p>)}{forecast.issues.map((issue, index) => <p key={index}>{issue.message}</p>)}</details></div></details>
       <details className="schedule-reference"><summary>Состояние объекта и история наблюдений</summary><div className="schedule-reference__body"><SiteProgress state={state} actor={actor} role={role} onChange={onChange} /></div></details>
+      </>}
       {detailOpen && !stageAction && !reviewing && !editingDates && !counterpartyId && <StageDrawer title={scheduleStageTitle(selected)} onClose={() => setDetailOpen(false)}>
           <article className="panel stage-detail"><StageIllustration id={selected.id} name={selected.name} sceneId={selected.illustration} onSelect={role === 'management' ? illustration => setStageIllustration(state, selected, illustration, onChange) : undefined} />
             <div className="stage-detail__head">

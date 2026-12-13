@@ -48,3 +48,84 @@ body .app-shell .page-container .oa{display:flex;flex-direction:column;align-ite
 .oa-tasks button:first-child svg{margin-left:0}
 }
 
+
+/* Compact workspaces. Keep form controls and status colours independent. */
+#feedback-slot .help-fab-wrap,#feedback-slot .help-fab{position:static;inset:auto;transform:none;margin:0;box-shadow:none}
+#feedback-slot .help-fab{min-width:40px;height:40px;padding:0 10px;display:flex;align-items:center;justify-content:center}
+#feedback-slot:empty{display:none}
+.app-shell .page-container .a-brief,.app-shell .page-container .a-funding,
+.app-shell .page-container .simple-cash .cash-totals{display:flex;align-items:center;gap:12px;width:100%;padding:18px 20px;background:var(--cash-bg);color:var(--hero-text);border:none;border-radius:var(--radius-surface)}
+.app-shell .page-container :is(.a-brief,.simple-cash .cash-totals)>div{flex:1;min-width:0;background:transparent;color:inherit;border:0;padding:0;box-shadow:none}
+.app-shell .page-container :is(.a-brief,.a-funding,.simple-cash .cash-totals) :is(small,span){font-size:13px;font-weight:340;color:var(--cash-label)}
+.app-shell .page-container :is(.a-brief,.a-funding,.simple-cash .cash-totals) strong{display:block;color:inherit;font-weight:400;font-size:clamp(17px,4.6vw,24px);letter-spacing:-.04em;margin-top:3px;overflow-wrap:anywhere}
+.app-shell .page-container .a-funding{align-items:stretch;flex-direction:column;gap:4px;text-align:left;cursor:pointer}
+.a-funding span,.a-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.app-shell .page-container .a-funding strong{font-size:30px}
+.app-shell .page-container .simple-cash .cash-totals{background:var(--surface-selected);color:var(--text-primary)}
+.app-shell .page-container .simple-cash .cash-totals span{color:var(--text-secondary)}
+.app-shell .page-container .a-toolbar strong{font-size:18px;font-weight:460}
+.app-shell .page-container .a-toolbar button{font-size:13px;min-height:42px}
+.a-plan,.a-filters{background:var(--surface-card);border-radius:var(--radius-surface);padding:4px 16px}
+.a-plan>div,.app-shell .a-plan>button{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,minmax(54px,17%));align-items:center;text-align:right;gap:4px;width:100%;color:inherit;font:360 13px/1.35 var(--font-ui);background:none;border:none;padding:9px 0;border-radius:0;font-variant-numeric:tabular-nums}
+.app-shell .a-plan>button{min-height:44px;border-top:1px solid var(--border-subtle);cursor:pointer}
+.a-plan>button:hover{background:var(--surface-selected)}
+.a-plan>button b{font-weight:550;color:var(--action-primary)}
+.a-plan>div{color:var(--text-muted);font-size:12px}
+.a-plan>button span:first-child,.a-plan>div span:first-child{text-align:left;overflow-wrap:anywhere}
+.a-plan details,.a-filters{font-size:13px;color:var(--text-secondary)}
+.a-plan summary,.a-filters summary{padding:12px 0;cursor:pointer;font-weight:420}
+.a-plan details:first-child summary{color:var(--warning-text)}
+.app-shell .oa button,.app-shell .page-container .section-directory details>summary{border-radius:0}
+.app-shell .page-container .project-passport-page .project-cover{display:block;background:linear-gradient(90deg,var(--hero-shade),transparent),url('/brand/house.webp') center 53%/cover;color:var(--hero-text);padding:26px 22px;border:none;border-radius:var(--radius-surface)}
+.app-shell .page-container .project-cover :is(h1,small,p){color:inherit;max-width:90%;font-weight:350}
+.app-shell .page-container .project-cover h1{font-size:clamp(28px,6vw,42px);letter-spacing:-.05em}
+.app-shell .page-container .project-cover p{font-size:13px}
+.app-shell .page-container :is(.panel,.compact-group,.section-directory,.project-assignments,.cash-list,.schedule-reference,.operations-summary>article,.customer-orders__directory,.land-grid>button,.counterparty-directory,.settings-tabs,.client-trust-strip){background:var(--surface-card);border-color:transparent;box-shadow:none;border-radius:var(--radius-surface)}
+.app-shell .page-container :is(.compact-group summary,.section-directory summary,.panel strong,.cash-list strong,.project-assignments strong,.customer-orders__contact strong,.settings-tabs button,.button,.text-button,.task-view-switch button,.task-filter-chips button,.customer-orders__switch button){font-weight:440;letter-spacing:-.02em}
+.app-shell .page-container :is(.button,.text-button,.compact-group summary,.section-directory summary){font-size:14px}
+.app-shell .page-container .page-title-row h1{font-size:24px;font-weight:430;letter-spacing:-.04em}
+.app-shell .page-container .operations-summary{background:var(--surface-selected);border-radius:var(--radius-surface);padding:8px;gap:6px}
+.app-shell .page-container .operations-summary>article{background:transparent;padding:8px}
+.app-shell .page-container .operations-summary>article strong{font-weight:410}
+.app-shell .page-container .customer-orders__customer{scroll-margin-top:96px}
+body .modal :is(.notification-list strong,.field__label,h3){font-weight:440}
+body .modal .notification-list button{border-radius:0}
+@media(max-width:900px){
+#feedback-slot .help-fab span{display:none}
+#feedback-slot .help-fab{padding:0;background:transparent;border:0}
+.app-shell .topbar .topbar__right{gap:2px}
+.app-shell .page-container .page-stack{gap:10px}
+.app-shell .page-container .page-title-row{gap:8px;min-height:0;margin:0;padding:0;flex-wrap:wrap}
+.app-shell .page-container .page-title-row h1{font-size:21px}
+.app-shell .page-container .page-title-row .button{padding:9px 12px;font-size:14px;min-height:42px}
+.app-shell .page-container .a-plan{padding:3px 12px}
+.app-shell .page-container .task-workspace__head{padding:6px}
+.app-shell .page-container .task-view-switch{width:100%;display:flex;gap:3px}
+.app-shell .page-container .task-view-switch button{flex:1 1 auto;padding:7px 5px;font-size:13px;min-height:40px;box-shadow:none}
+.app-shell .page-container .task-view-switch button svg{display:none}
+.app-shell .page-container .a-filters{padding:0 14px}
+.app-shell .page-container .task-row{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"main date" "person status";align-items:center;gap:4px 8px;padding:13px 15px;min-height:0;border:0;border-radius:0;border-top:1px solid var(--border-subtle)}
+.app-shell .page-container .task-row :is(.task-row__state,.task-row__person i,.task-row__person small,.task-row__main small),.app-shell .page-container .task-row>svg{display:none}
+.app-shell .page-container .task-row__main{grid-area:main;min-width:0}
+.app-shell .page-container .task-row__main strong{font-size:15px;line-height:1.28}
+.app-shell .page-container .task-row__person{grid-area:person;display:block;min-width:0}
+.app-shell .page-container .task-row__person strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:330;color:var(--text-secondary)}
+.app-shell .page-container .task-row__date{grid-area:date;text-align:right;display:block}
+.app-shell .page-container .task-row__date small{font-size:11px}
+.app-shell .page-container .task-row__date strong{font-size:12px;display:block}
+.app-shell .page-container .task-row>.status-badge{font-size:11px;justify-self:end;padding:4px 7px;grid-area:status}
+.app-shell .page-container .task-row>.status-badge:nth-child(3){display:none}
+.app-shell .page-container .lead-row{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:none;gap:6px;padding:14px 0;border:0;border-top:1px solid var(--border-subtle);border-radius:0}
+.app-shell .page-container .lead-row>*{grid-area:auto;max-width:100%;min-width:0;text-align:left;justify-self:start}
+.app-shell .page-container .lead-row .lead-row__avatar,.app-shell .page-container .lead-row__next small,.app-shell .page-container .lead-row__budget:empty{display:none}
+.app-shell .page-container .lead-row__main small{display:inline;font-size:12px;margin-right:8px}
+.app-shell .page-container .lead-row__main strong{display:block;font-size:16px}
+.app-shell .page-container .lead-row__next strong{font-size:14px}
+.app-shell .page-container .customer-orders__contact{padding:10px;min-height:50px;border-radius:var(--radius-control)}
+.app-shell .page-container .customer-orders__contact small{font-size:12px}
+.app-shell .page-container .customer-orders__directory{padding:13px}
+.app-shell .page-container .operations-summary{grid-template-columns:repeat(3,minmax(0,1fr))}
+.app-shell .page-container .operations-summary>article span{display:none}
+.app-shell .page-container .operations-summary>article small{font-size:12px}
+}
+@media(max-width:380px){.app-shell .mobile-app-title img{display:none}.app-shell .page-container .task-row{padding:11px 9px}.app-shell .page-container .a-toolbar strong{font-size:15px}}

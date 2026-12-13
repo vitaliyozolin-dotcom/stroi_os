@@ -122,8 +122,8 @@ export function TasksPage({
     : state.tasks.filter((task) => task.assigneeId === session.id || task.assigneeName === session.name);
 
   const viewKey = `ikioma.tasks.view:${state.project.id}:${session.id}`;
-  const [view, setStoredView] = useState<TaskView>(() => { try { const saved = localStorage.getItem(viewKey); return ['tasks', 'kanban', 'people'].includes(saved || '') ? saved as TaskView : 'kanban'; } catch { return 'kanban'; } });
-  useEffect(() => { try { const saved = localStorage.getItem(viewKey); setStoredView(['tasks', 'kanban', 'people'].includes(saved || '') ? saved as TaskView : 'kanban'); } catch { setStoredView('kanban'); } }, [viewKey]);
+  const [view, setStoredView] = useState<TaskView>(() => { try { const saved = localStorage.getItem(viewKey); return ['tasks', 'kanban', 'people'].includes(saved || '') ? saved as TaskView : 'tasks'; } catch { return 'tasks'; } });
+  useEffect(() => { try { const saved = localStorage.getItem(viewKey); setStoredView(['tasks', 'kanban', 'people'].includes(saved || '') ? saved as TaskView : 'tasks'); } catch { setStoredView('tasks'); } }, [viewKey]);
   const setView = (next: TaskView) => { setStoredView(next); try { localStorage.setItem(viewKey, next); } catch { /* The board also works without storage. */ } };
   const [scope, setScope] = useState<TaskScope>(role === 'management' ? 'all' : 'mine');
   const [search, setSearch] = useState('');
@@ -287,7 +287,7 @@ export function TasksPage({
     <div className="page-stack tasks-page">
       <section className="page-title-row">
         <div>
-          <h1>Задачи проекта</h1>
+          <h1>Задачи</h1>
         </div>
         {role === 'management' && <button type="button" data-tour="task-add" className="button button--primary" onClick={openCreate}><Plus size={17} /> Новая задача</button>}
       </section>
@@ -308,11 +308,13 @@ export function TasksPage({
             <button type="button" className={view === 'tasks' ? 'active' : ''} onClick={() => setView('tasks')}><ClipboardList size={17} /> Список</button>
             {role === 'management' && <button type="button" className={view === 'people' ? 'active' : ''} onClick={() => setView('people')}><UsersRound size={17} /> Ответственные</button>}
           </div>
-          {view !== 'people' && <div className="task-search"><Search size={17} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Найти задачу, этап или человека" /></div>}
+          
         </div>
 
         {view !== 'people' ? (
           <>
+            <details className="a-filters"><summary>Поиск и фильтры{search||assigneeFilter||scope!==(role==='management'?'all':'mine')?' · применены':''} · {filteredTasks.length}</summary>
+            <div className="task-search"><Search size={17}/><input value={search} onChange={event=>setSearch(event.target.value)} placeholder="Задача, этап или человек" /></div>
             <div className="task-filters">
               <div className="task-filter-chips">{scopes.filter((item) => role === 'management' || item.id !== 'all').map((item) => <button type="button" key={item.id} className={scope === item.id ? 'active' : ''} onClick={() => setScope(item.id)}>{item.label}{typeof item.count === 'number' && <span>{item.count}</span>}</button>)}</div>
               {role === 'management' && <select aria-label="Ответственный" value={assigneeFilter} onChange={(event) => setAssigneeFilter(event.target.value)}>
@@ -321,7 +323,7 @@ export function TasksPage({
               </select>}
             </div>
 
-            {view === 'kanban' ? <TaskKanban onMove={(id,status) => {const t = visibleTasks.find(row => row.id === id); if(t){setComment('');setMove({id,status,observed:t.updatedAt});}}} projectCode={state.project.code} tasks={filteredTasks} stages={state.stages} today={todayKey} onOpen={id => { const task = filteredTasks.find(item => item.id === id); setSelectedId(id); setComment(''); setCompletionNote(task?.completionNote ?? ''); }} /> : <div className="task-list">
+            </details>{view === 'kanban' ? <TaskKanban onMove={(id,status) => {const t = visibleTasks.find(row => row.id === id); if(t){setComment('');setMove({id,status,observed:t.updatedAt});}}} projectCode={state.project.code} tasks={filteredTasks} stages={state.stages} today={todayKey} onOpen={id => { const task = filteredTasks.find(item => item.id === id); setSelectedId(id); setComment(''); setCompletionNote(task?.completionNote ?? ''); }} /> : <div className="task-list">
               {filteredTasks.map((task) => {
                 const stage = state.stages.find((item) => item.id === task.stageId);
                 const overdue = isTaskOverdue(task, todayKey);
