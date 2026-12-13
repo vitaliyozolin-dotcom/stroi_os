@@ -130,14 +130,13 @@ export function ProcurementPage({ state, role, actor, focusId, onChange }: { sta
         {role !== 'client' && <button type="button" data-tour="procurement-add" className="button button--primary" onClick={() => { setRequirementProjectId(state.project.id); setRequirementError(''); setShowForm(true); }}><Plus size={18} /> Создать потребность</button>}
       </section>
 
-      <section className="metric-grid">
+      <div className="a-brief"><div><small>Активные</small><strong>{metrics.active}</strong></div><div><small>В пути</small><strong>{metrics.transit}</strong></div><div><small>С риском</small><strong>{metrics.risks}</strong></div></div>
+      <details className="compact-group"><summary>Показатели поставок</summary><section className="metric-grid">
         <MetricCard label="Активные позиции" value={String(metrics.active)} detail="Потребности и открытые поставки" icon={ClipboardList} onClick={() => { setFilter('active'); setStatusFilter(null); }} />
         <MetricCard label="Сейчас в пути" value={String(metrics.transit)} detail="Ожидаем доставку на объект" icon={Truck} onClick={() => { setFilter('all'); setStatusFilter('in_transit'); }} />
         <MetricCard label="Риски поставки" value={String(metrics.risks)} detail="Требуют решения ответственного" icon={AlertTriangle} tone={metrics.risks ? 'warning' : 'default'} onClick={() => { setFilter('risk'); setStatusFilter(null); }} />
         <MetricCard label="Принято позиций" value={String(metrics.accepted)} detail="Поставка проверена на объекте" icon={PackageCheck} onClick={() => { setFilter('all'); setStatusFilter('accepted'); }} />
-      </section>
-
-      <details className="panel supply-pipeline-panel">
+      </section></details><details className="panel supply-pipeline-panel">
         <summary>Все статусы поставок</summary>
         <div className="supply-pipeline">
           {statusOrder.map((status, index) => (

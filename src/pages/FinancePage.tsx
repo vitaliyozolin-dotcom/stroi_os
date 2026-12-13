@@ -56,7 +56,7 @@ export function FinancePage(props: FinancePageProps) {
     <button className="text-button" type="button" onClick={() => { setAdvanced(false); setDismissedFocus(props.focusId ?? null); if (props.focusId) props.onNavigate('finance'); }}>← Деньги проекта</button>
     <DetailedFinance {...props} />
   </>;
-  return <SimpleCash key={props.state.project.id} {...props} escrowOpen={focus === 'escrow-funding'} onCloseEscrow={() => { setDismissedFocus(props.focusId ?? null); if (props.focusId) props.onNavigate('finance'); }} onAdvanced={() => setAdvanced(true)}/>;
+  return <SimpleCash key={props.state.project.id} {...props} escrowOpen={focus === 'escrow-funding'} onCloseEscrow={() => { setDismissedFocus(props.focusId ?? null); if (props.focusId) props.onNavigate('finance'); }} onAdvanced={() => setAdvanced(true)} onCalendar={()=>props.onNavigate('finance','funding-calendar')}/>;
 }
 
 function DetailedFinance({ state, actor, role, userId, focusId, onChange, onNavigate, onOpenQuestions, onServerSnapshot }: FinancePageProps) {

@@ -157,6 +157,7 @@ export function MarketingPage({ state, actor, role, focusId, onChange, onServerS
         <button type="button" className="button button--primary" onClick={() => { setDraftProjectId(state.project.id); setCommandError(''); setShowForm(true); }}><Plus size={18} /> Добавить заявку</button>
       </section>
 
+      <div className="a-brief"><div><small>В работе</small><strong>{active.length}</strong></div><div><small>Договоры</small><strong>{won.length}</strong></div><div><small>Конверсия</small><strong>{conversion}%</strong></div></div>
       <details className="compact-group"><summary>Показатели продаж</summary>
       <section className="metric-grid">
         <MetricCard label="Новые заявки" value={`${state.leads.filter((lead) => lead.stage === 'new').length}`} detail={<span>требуют первичного контакта</span>} icon={UsersRound} onClick={() => setStageFilter('new')} />
@@ -191,7 +192,7 @@ export function MarketingPage({ state, actor, role, focusId, onChange, onServerS
               <div className="lead-row__main"><strong>{lead.name}</strong><small>{lead.phone} · {sourceLabels[lead.source]}{lead.region ? ` · ${lead.region}` : ''}</small><small>Поступила: {formatDateTime(lead.createdAt)}</small></div>
               <span><StatusBadge label={stageLabels[lead.stage]} tone={stageTone(lead.stage)} /></span>
               <div className="lead-row__next"><small>Следующее действие</small><strong>{lead.nextAction}</strong>{lead.nextActionAt && <span><CalendarClock size={13} /> {formatDateTime(lead.nextActionAt)}</span>}</div>
-              <strong className="lead-row__budget">{lead.budget ? money(lead.budget) : 'Бюджет не указан'}</strong>
+              <strong className="lead-row__budget">{lead.budget ? money(lead.budget) : ''}</strong>
               <ArrowRight size={18} />
             </button>
           ))}
