@@ -1,3 +1,5 @@
+import { costArea } from '../domain/contract-area';
+import { ContractAreas } from '../components/ContractAreas';
 import { EntryCheck, normalized, useQuickEntry } from '../components/EntryCheck';
 import { useLocation } from 'react-router';
 import { ProjectAssignments } from '../components/ProjectAssignments';
@@ -162,7 +164,7 @@ export function ProjectPage({
     <div className="page-stack project-passport-page">
       <header className="project-cover">
         <div><h1>{projectDisplayName(state.project)}</h1>
-          <p>{state.project.code} · {state.project.unknownFields?.includes('area') ? 'Площадь уточняется' : `${state.project.area} м²`}</p>
+          <p>{state.project.code} · {costArea(state.project) ? 'Застройка '+costArea(state.project).toLocaleString('ru-RU')+' м²' : 'Уточнить площадь застройки'}</p>
           {state.project.model && <p>{state.project.model}</p>}
         </div>
   
@@ -172,7 +174,8 @@ export function ProjectPage({
       </button>
       <ProjectAssignments key={state.project.id} state={state} role={session.role} onChange={onChange} />
       <div className="section-directory">
-      <details className="compact-group"><summary><House size={20} />Паспорт объекта<ChevronRight size={16} /></summary>
+      <details className="compact-group" open={focusId === 'areas' || undefined}><summary><House size={20} />Паспорт объекта<ChevronRight size={16} /></summary>
+      <ContractAreas state={state} onChange={onChange} manager={session.role==='management'} actor={session.name} />
       <section className="project-hero-grid" id="project-identity">
         <article className="panel project-identity-card">
           <span className="project-identity-card__icon"><House size={27} /></span>

@@ -1,3 +1,4 @@
+import { costArea } from '../domain/contract-area';
 import { useState } from 'react';
 import { CalendarRange, ChevronDown, ChevronRight, ListTodo } from 'lucide-react';
 import type { AppState } from '../entities/index';
@@ -26,14 +27,14 @@ export function OwnerHome({state,today,onNavigate,onOpenProjects}:{
   const planned = stages.find(s=>s.schedule?.kind!=='summary' && s.status!=='accepted' && !s.actualEnd && !s.completedOn && s.planStart && s.planStart<=today && s.planEnd && s.planEnd>=today);
   const work = route.current?.kind==='work' || route.message ? undefined : planned;
   const focus = route.current ?? route.next;
-  const area = project.unknownFields?.includes('area') ? 0 : project.area;
+  const area = costArea(project);
   const lines = effectiveBudgetLines(state);
   const total = lines.reduce((sum,l)=>sum+l.plan,0);
   // Only explicit acceptance or an accepted record counts. A transfer alone may be an advance.
   const entries = state.financeEntries.filter(e=>e.kind==='expense');
   const actual = (id?:string) => entries.reduce((sum,e)=>sum+(id && e.budgetLineId!==id ? 0 :
     e.acceptedAmount ?? (e.status==='accepted' ? e.amount : 0)),0);
-  const per = (sum:number) => area>0 && sum>0 ? money(Math.round(sum/area)) : 'Нет данных';
+  const per = (sum:number) => !area ? 'Уточнить' : sum>0 ? money(Math.round(sum/area)) : 'Нет данных';
   const tasks = state.tasks.filter(t=>!isTaskClosed(t.status)).sort((a,b)=>(a.dueDate||'9999').localeCompare(b.dueDate||'9999'));
   const summary = financeWorkspaceSummary(state,today);
   const forecast = automaticSchedule(state,today);
@@ -43,7 +44,7 @@ export function OwnerHome({state,today,onNavigate,onOpenProjects}:{
   const calendar = ()=>onNavigate('finance','funding-calendar');
   return <section className="oa" aria-label="Сводка проекта">
     <div className="oa-cover">
-      <button onClick={onOpenProjects}>{project.code}{area>0 && ' · '+area+' м²'} <ChevronDown size={16}/></button>
+      <button onClick={onOpenProjects}>{project.code}{area>0 ? ' · Застройка '+area.toLocaleString('ru-RU')+' м²' : ' · Уточнить площадь'} <ChevronDown size={16}/></button>
       <button onClick={()=>onNavigate('project')} className="oa-name">{projectDisplayName(project)}</button>
       <button onClick={()=>onNavigate('schedule')}>{work ? 'Стройка · '+(work.shortName||work.name)+' по плану · до '+day(work.planEnd) :
         route.message || focus?.title || 'График работ'} <ChevronRight size={16}/></button>
@@ -69,8 +70,8 @@ export function OwnerHome({state,today,onNavigate,onOpenProjects}:{
         <span>{t.title}<small>{isTaskOverdue(t,today)?'Просрочено · ':''}{day(t.dueDate)}{t.assigneeName && ' · '+t.assigneeName}</small></span><ChevronRight size={15}/></button>)}
       {!tasks.length && <small>Все задачи закрыты или ещё не созданы</small>}
     </div>
-    {detail && <Modal title="Стоимость квадратного метра" subtitle={area>0?'Площадь дома · '+area+' м²':'Укажите площадь в карточке проекта'} onClose={()=>setDetail(false)}>
-      <div className="oa-lines unit-costs"><strong>Смета · {money(total)}</strong><p>Факт учитывает только суммы с подтверждённой приёмкой в расходах. Платёж без приёмки не учитывается.</p>
+    {detail && <Modal title="Стоимость квадратного метра" subtitle={area>0?'Площадь застройки · '+area.toLocaleString('ru-RU')+' м²':'Уточните площадь застройки в паспорте объекта'} onClose={()=>setDetail(false)}>
+      <div className="oa-lines unit-costs"><strong>Смета · {money(total)}</strong>{area>0 && <p>{project.contractAreas?.source}</p>}<button type="button" className="button" onClick={()=>{setDetail(false);onNavigate('project','areas')}}>Площади объекта</button><p>Факт учитывает только суммы с подтверждённой приёмкой в расходах. Платёж без приёмки не учитывается.</p>
       {lines.map(l=><div key={l.id}>{l.name} · {money(l.plan)}<small>Смета за м² · {per(l.plan)}　Принято за м² · {per(actual(l.id))}</small></div>)}
       {!lines.length && <p>Разделы сметы не заполнены.</p>}
       <button className="button button--primary" onClick={()=>{setDetail(false);onNavigate('finance')}}>Открыть финансы</button></div></Modal>}
