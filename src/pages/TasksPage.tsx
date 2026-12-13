@@ -1,3 +1,4 @@
+import { WorkCalendar } from '../components/WorkCalendar';
 import { EntryCheck, normalized, useQuickEntry } from '../components/EntryCheck';
 import { useScheduleToday } from '../components/ProjectScheduleDates';
 import { useLocation } from 'react-router';
@@ -51,7 +52,7 @@ import type { PageId } from '../presentation/navigation';
 import { Field, MetricCard, Modal, SectionHeader, StatusBadge } from '../components/Ui';
 
 type TaskScope = 'all' | 'mine' | 'today' | 'overdue' | 'review' | 'done' | 'unassigned' | 'undated';
-type TaskView = 'tasks' | 'kanban' | 'people';
+type TaskView = 'calendar' | 'tasks' | 'kanban' | 'people';
 
 const today = planToday;
 const activeStatuses: TaskStatus[] = ['todo', 'in_progress', 'waiting', 'review'];
@@ -123,8 +124,8 @@ export function TasksPage({
     : state.tasks.filter((task) => task.assigneeId === session.id || task.assigneeName === session.name);
 
   const viewKey = `ikioma.tasks.view:${state.project.id}:${session.id}`;
-  const [view, setStoredView] = useState<TaskView>(() => { try { const saved = localStorage.getItem(viewKey); return ['tasks', 'kanban', 'people'].includes(saved || '') ? saved as TaskView : 'tasks'; } catch { return 'tasks'; } });
-  useEffect(() => { try { const saved = localStorage.getItem(viewKey); setStoredView(['tasks', 'kanban', 'people'].includes(saved || '') ? saved as TaskView : 'tasks'); } catch { setStoredView('tasks'); } }, [viewKey]);
+  const [view, setStoredView] = useState<TaskView>(() => { try { const saved = localStorage.getItem(viewKey); return ['tasks', 'kanban', 'people', 'calendar'].includes(saved || '') ? saved as TaskView : 'tasks'; } catch { return 'tasks'; } });
+  useEffect(() => { try { const saved = localStorage.getItem(viewKey); setStoredView(['tasks', 'kanban', 'people', 'calendar'].includes(saved || '') ? saved as TaskView : 'tasks'); } catch { setStoredView('tasks'); } }, [viewKey]);
   const setView = (next: TaskView) => { setStoredView(next); try { localStorage.setItem(viewKey, next); } catch { /* The board also works without storage. */ } };
   const [scope, setScope] = useState<TaskScope>(role === 'management' ? 'all' : 'mine');
   const [search, setSearch] = useState('');
@@ -305,7 +306,8 @@ export function TasksPage({
 
       <section className="panel task-workspace" data-tour="task-workspace">
         <div className="task-workspace__head">
-          <div className="task-view-switch">
+          <div className="task-view-switch work-modes">
+            <button type="button" className={view === 'calendar' ? 'active' : ''} onClick={() => setView('calendar')}><CalendarClock size={17} /> Календарь</button>
             <button type="button" className={view === 'kanban' ? 'active' : ''} onClick={() => setView('kanban')}><Kanban size={17} /> Канбан</button>
             <button type="button" className={view === 'tasks' ? 'active' : ''} onClick={() => setView('tasks')}><ClipboardList size={17} /> Список</button>
             {role === 'management' && <button type="button" className={view === 'people' ? 'active' : ''} onClick={() => setView('people')}><UsersRound size={17} /> Ответственные</button>}
@@ -313,7 +315,7 @@ export function TasksPage({
           
         </div>
 
-        {view !== 'people' ? (
+        {view === 'calendar' ? <WorkCalendar key={state.project.id} state={state} tasks={visibleTasks} today={todayKey} manager={role==='management'} openTask={setSelectedId} go={onNavigate}/> : view !== 'people' ? (
           <>
             <details className="a-filters"><summary>Поиск и фильтры{search||assigneeFilter||scope!==(role==='management'?'all':'mine')?' · применены':''} · {filteredTasks.length}</summary>
             <div className="task-search"><Search size={17}/><input value={search} onChange={event=>setSearch(event.target.value)} placeholder="Задача, этап или человек" /></div>
