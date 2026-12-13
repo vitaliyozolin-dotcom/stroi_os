@@ -1,4 +1,5 @@
 import './operations-pages.css';
+import { planToday } from '../domain/construction/index.js';
 import { useModuleRepository } from '../useModuleRepository';
 import { createSupplyRepository } from '../infrastructure/module-project';
 import { procurementSnapshot } from '../domain/procurement-workflow';
@@ -43,7 +44,7 @@ const toneForStatus = (status: ProcurementStatus): 'neutral' | 'positive' | 'war
 };
 
 const dateAfterDays = (days: number) => {
-  const value = new Date();
+  const value = new Date(planToday() + 'T12:00:00Z');
   value.setUTCDate(value.getUTCDate() + days);
   return value.toISOString().slice(0, 10);
 };
@@ -64,11 +65,12 @@ export function ProcurementPage({ state, role, actor, focusId, onChange }: { sta
   const [quoteExpected, setQuoteExpected] = useState('');
   const [quoteForId, setQuoteForId] = useState<string | null>(null);
   const [quoteForm, setQuoteForm] = useState({ supplierId: '', amount: '', deliveryDays: '', paymentTerms: '', source: 'Коммерческое предложение', comment: '' });
-  const [form, setForm] = useState({ stageId: state.stages[0]?.id ?? '', item: '', quantity: '', unit: 'шт', neededBy: dateAfterDays(14), budget: '', supplierId: '', owner: state.project.foreman || actor });
+  const [form, setForm] = useState({ budgetLineId: '', stageId: state.stages[0]?.id ?? '', item: '', quantity: '', unit: 'шт', neededBy: dateAfterDays(14), budget: '', supplierId: '', owner: state.project.foreman || actor });
   useEffect(() => {
     if (focusId && state.procurement.some((item) => item.id === focusId)) setSelectedId(focusId);
   }, [focusId, state.procurement]);
 
+  const choices = state.budgetLines.filter(line => line.stageIds.includes(form.stageId));
   const visibleItems = useMemo(() => state.procurement.filter((item) => {
     if (filter === 'soon' && (['accepted', 'issued'].includes(item.status) || item.neededBy && item.neededBy > dateAfterDays(14))) return false;
     if (statusFilter && item.status !== statusFilter) return false;
@@ -89,7 +91,7 @@ export function ProcurementPage({ state, role, actor, focusId, onChange }: { sta
     const result = procurement.createRequirement({ projectId: requirementProjectId, draft: { ...form, quantity: Number(form.quantity), budget: Number(form.budget), budgetKnown: form.budget.trim() !== '' } });
     if (!result.ok) { setRequirementError(result.error); return; }
     setShowForm(false);
-    setForm({ ...form, item: '', quantity: '', budget: '', supplierId: '' });
+    setForm({ ...form, budgetLineId: '', item: '', quantity: '', budget: '', supplierId: '' });
   };
 
   const moveNext = (id: string) => {
@@ -153,7 +155,7 @@ export function ProcurementPage({ state, role, actor, focusId, onChange }: { sta
           <div><span className="eyebrow">Реестр</span><h2>{filter === 'soon' ? 'Нужно в ближайшие 14 дней' : 'Позиции проекта'}</h2></div>
           <div className="supply-register__tools">
             <label className="search-field"><Search size={17} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Материал или поставщик" /></label>
-            <div className="segmented-control segmented-control--wrap"><button className={filter === 'soon' ? 'active' : ''} onClick={() => { setFilter('soon'); setStatusFilter(null); }}>14 дней</button><button className={filter === 'active' ? 'active' : ''} onClick={() => setFilter('active')}>Активные</button><button className={filter === 'risk' ? 'active' : ''} onClick={() => setFilter('risk')}>Риски</button><button className={filter === 'all' ? 'active' : ''} onClick={() => setFilter('all')}>Все</button></div>
+            <div className="segmented-control segmented-control--wrap"><button className={filter === 'soon' ? 'active' : ''} onClick={() => { setFilter('soon'); setStatusFilter(null); }}>14 дней</button><button className={filter === 'active' ? 'active' : ''} onClick={() => { setFilter('active'); setStatusFilter(null); }}>Активные</button><button className={filter === 'risk' ? 'active' : ''} onClick={() => { setFilter('risk'); setStatusFilter(null); }}>Риски</button><button className={filter === 'all' ? 'active' : ''} onClick={() => { setFilter('all'); setStatusFilter(null); }}>Все</button></div>
           </div>
         </div>
         <div className="supply-table">
@@ -189,7 +191,10 @@ export function ProcurementPage({ state, role, actor, focusId, onChange }: { sta
               <Field label="Единица"><select value={form.unit} onChange={(event) => setForm({ ...form, unit: event.target.value })}><option>шт</option><option>м²</option><option>м³</option><option>м.п.</option><option>компл</option><option>кор</option></select></Field>
               <Field label="Нужно на объекте"><input type="date" value={form.neededBy} onChange={(event) => setForm({ ...form, neededBy: event.target.value })} /></Field>
             </div>
-            <Field label="Этап работ"><select value={form.stageId} onChange={(event) => setForm({ ...form, stageId: event.target.value })}>{state.stages.map((stage) => <option key={stage.id} value={stage.id}>{stage.order}. {stage.name}</option>)}</select></Field>
+            <Field label="Этап работ"><select value={form.stageId} onChange={(event) => setForm({ ...form, stageId: event.target.value, budgetLineId: '' })}>{state.stages.map((stage) => <option key={stage.id} value={stage.id}>{stage.order}. {stage.name}</option>)}</select></Field>
+            {choices.length > 1 ? <Field label="Статья сметы"><select required value={form.budgetLineId} onChange={event => setForm({ ...form, budgetLineId: event.target.value })}>
+              <option value="">Выберите статью</option>{choices.map(line => <option key={line.id} value={line.id}>{line.name}</option>)}
+            </select></Field> : <small>{choices[0]?.name ?? 'Без статьи бюджета'}</small>}
             <div className="form-grid">
               <Field label="Ориентир бюджета, ₽"><input min="0" type="number" value={form.budget} onChange={(event) => setForm({ ...form, budget: event.target.value })} placeholder="Пока неизвестен" /></Field>
               <Field label="Предпочтительный поставщик"><select value={form.supplierId} onChange={(event) => setForm({ ...form, supplierId: event.target.value })}><option value="">Будет выбран после сравнения</option>{state.counterparties.filter((item) => (item.type === 'supplier' || item.type === 'contractor') && item.status !== 'blocked').map((item) => <option value={item.id} key={item.id}>{item.name}{item.specialty ? ` · ${item.specialty}` : ''}</option>)}</select></Field>

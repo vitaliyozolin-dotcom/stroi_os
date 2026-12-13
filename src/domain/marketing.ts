@@ -3,7 +3,7 @@ import type { Lead, LeadSource, LeadStage } from '../entities/index';
 import { salesStages, salesLabel } from './sales-workflow.js';
 export const marketingStages = salesStages.map(row => row.key);
 export const marketingStageLabels = Object.fromEntries(marketingStages.map(stage => [stage, salesLabel(stage)])) as Record<LeadStage, string>;
-export const marketingSourceLabels: Record<LeadSource, string> = { website: 'Сайт', avito: 'Авито', domclick: 'Домклик', referral: 'Рекомендация', telegram: 'Telegram', manual: 'Вручную' };
+export const marketingSourceLabels: Record<LeadSource, string> = { unknown: 'Уточнить источник', yandex: 'Яндекс', website: 'Сайт', avito: 'Авито', domclick: 'Домклик', referral: 'Рекомендация', telegram: 'Telegram', manual: 'Вручную' };
 export const leadSnapshot = (state: SalesSnapshot, id: string) => JSON.stringify([state.project.id, state.leads.find(lead => lead.id === id)]);
 export type LeadDraft = Omit<Lead, 'id' | 'createdAt' | 'stage' | 'projectId' | 'lostReason'>;
 export type LeadQualification = Partial<Pick<Lead, 'landStatus' | 'mortgageStatus' | 'qualification' | 'budget' | 'houseArea' | 'region' | 'owner' | 'projectManager' | 'nextAction' | 'nextActionAt' | 'notes'>>;
@@ -28,7 +28,11 @@ export const prepareWebsiteLeads = (value: unknown, existing: Lead[], _actor: st
     if (!record(item) || typeof item.id !== 'string' || !item.id.trim() || typeof item.created_at !== 'string' || !validTimestamp(item.created_at) || typeof item.name !== 'string' || !item.name.trim() || typeof item.phone !== 'string' || !item.phone.trim() || ['email', 'source', 'message'].some(key => item[key] !== undefined && item[key] !== null && typeof item[key] !== 'string')) return { ok: false, error: 'В ответе сервера есть некорректная заявка.' };
     if (seen.has(item.id)) continue;
     seen.add(item.id);
-    incoming.push({ id: item.id, createdAt: item.created_at, name: item.name.trim(), phone: item.phone.trim(), email: typeof item.email === 'string' ? item.email.trim() || undefined : undefined, source: typeof item.source === 'string' && Object.hasOwn(marketingSourceLabels, item.source) ? item.source as LeadSource : 'website', stage: marketingStages.includes(item.status as LeadStage) ? item.status as LeadStage : 'new', stageEnteredAt: typeof item.entered_at === 'string' ? item.entered_at : item.created_at, nextAction: 'Позвонить и квалифицировать заявку', owner: '', notes: typeof item.message === 'string' ? item.message.trim() || undefined : undefined });
+    const raw = typeof item.source === 'string' ? item.source.trim() : '';
+    const key = raw.toLowerCase();
+    const source: LeadSource = Object.hasOwn(marketingSourceLabels, key) ? key as LeadSource : 'unknown';
+    const note = typeof item.message === 'string' ? item.message.trim() : '';
+    incoming.push({ id: item.id, createdAt: item.created_at, name: item.name.trim(), phone: item.phone.trim(), email: typeof item.email === 'string' ? item.email.trim() || undefined : undefined, source, stage: marketingStages.includes(item.status as LeadStage) ? item.status as LeadStage : 'new', stageEnteredAt: typeof item.entered_at === 'string' ? item.entered_at : item.created_at, nextAction: 'Позвонить и квалифицировать заявку', owner: '', notes: [source === 'unknown' && raw ? 'Исходная метка: ' + raw : '', note].filter(Boolean).join('\n') || undefined });
   }
   return { ok: true, incoming };
 };

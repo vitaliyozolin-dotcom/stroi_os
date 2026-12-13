@@ -63,7 +63,7 @@ export function MarketingPage({ state, actor, role, focusId, onChange, onServerS
   const [draftProjectId, setDraftProjectId] = useState(state.project.id);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
-  const [stageFilter, setStageFilter] = useState<LeadStage | 'all' | 'contracted'>('all');
+  const [stageFilter, setStageFilter] = useState<LeadStage | 'all' | 'contracted' | 'active'>('all');
   const [form, setForm] = useState({ name: '', phone: '', email: '', source: 'manual' as LeadSource, budget: '', houseArea: '', region: '', landStatus: 'unknown' as NonNullable<Lead['landStatus']>, mortgageStatus: 'unknown' as NonNullable<Lead['mortgageStatus']>, nextAction: 'Позвонить и квалифицировать заявку', nextActionAt: '', owner: actor, projectManager: '', notes: '' });
 
   useEffect(() => {
@@ -84,10 +84,11 @@ export function MarketingPage({ state, actor, role, focusId, onChange, onServerS
     if (focusId && state.leads.some((lead) => lead.id === focusId)) setSelectedId(focusId);
   }, [focusId, state.leads]);
 
+  const isActive = (lead: Lead) => !['won', 'escrow_funded', 'lost', 'deferred'].includes(lead.stage);
   const visible = useMemo(() => state.leads
-    .filter((lead) => stageFilter === 'all' || lead.stage === stageFilter || stageFilter === 'contracted' && ['won', 'escrow_funded'].includes(lead.stage))
+    .filter((lead) => stageFilter === 'all' || (stageFilter === 'active' && isActive(lead)) || lead.stage === stageFilter || stageFilter === 'contracted' && ['won', 'escrow_funded'].includes(lead.stage))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [stageFilter, state.leads]);
-  const active = state.leads.filter((lead) => !['won', 'escrow_funded', 'lost', 'deferred'].includes(lead.stage));
+  const active = state.leads.filter(isActive);
   const won = state.leads.filter((lead) => ['won', 'escrow_funded'].includes(lead.stage));
   const pipeline = active.reduce((sum, lead) => sum + (lead.budget ?? 0), 0);
   const conversion = state.leads.length ? Math.round(won.length / state.leads.length * 100) : 0;
@@ -159,7 +160,7 @@ export function MarketingPage({ state, actor, role, focusId, onChange, onServerS
       <details className="compact-group"><summary>Показатели продаж</summary>
       <section className="metric-grid">
         <MetricCard label="Новые заявки" value={`${state.leads.filter((lead) => lead.stage === 'new').length}`} detail={<span>требуют первичного контакта</span>} icon={UsersRound} onClick={() => setStageFilter('new')} />
-        <MetricCard label="Активная воронка" value={shortMoney(pipeline)} detail={<span>{active.length} потенциальных проектов</span>} icon={BadgeRussianRuble} onClick={() => setStageFilter('all')} />
+        <MetricCard label="Активная воронка" value={shortMoney(pipeline)} detail={<span>{active.length} потенциальных проектов</span>} icon={BadgeRussianRuble} onClick={() => setStageFilter('active')} />
         <MetricCard label="Договоры" value={`${won.length}`} detail={<span>Суммы договоров — в связанных проектах</span>} icon={CheckCircle2} tone="positive" onClick={() => setStageFilter('contracted')} />
         <MetricCard label="Конверсия в договор" value={`${conversion}%`} detail={<span>по всем заведённым обращениям</span>} icon={Target} tone="dark" onClick={() => setStageFilter('contracted')} />
       </section>
@@ -182,7 +183,7 @@ export function MarketingPage({ state, actor, role, focusId, onChange, onServerS
       </details>
 
       <section className="panel leads-panel">
-        <SectionHeader eyebrow="CRM" title={stageFilter === 'all' ? 'Все обращения' : stageFilter === 'contracted' ? 'Заключённые договоры' : stageLabels[stageFilter]} action={<span className="count-badge">{visible.length}</span>} />
+        <SectionHeader eyebrow="CRM" title={stageFilter === 'all' ? 'Все обращения' : stageFilter === 'active' ? 'Активная воронка' : stageFilter === 'contracted' ? 'Заключённые договоры' : stageLabels[stageFilter]} action={<span className="count-badge">{visible.length}</span>} />
         <div className="lead-list">
           {visible.map((lead) => (
             <button type="button" className="lead-row" key={lead.id} onClick={() => { setHandoffTarget(null); setSelectedId(lead.id); }}>
