@@ -60,7 +60,7 @@ test('step 4: import deduplicates both existing and repeated records and preserv
  const state = fixture(), response = { leads: [incoming(), incoming(), { ...incoming(), id: 'existing' }] };
  state.leads[0].notes = 'Свежая заметка'; state.activity.unshift({ id: 'latest', actor: 'Другой', text: 'Изменение', timestamp: clock.now(), tone: 'neutral' });
  const result = useCases(state).execute({ action: 'import', projectId: state.project.id, response }); assert.ok(result.ok && result.change); if (!result.ok || !result.change) return;
- const next = result.change.state; assert.equal(next.leads.length, 2); assert.equal(next.leads[0].source, 'website'); assert.equal(next.leads[1].notes, 'Свежая заметка'); assert.equal(next.activity[1].id, 'latest'); assert.equal(next.activity[0].actor, 'ИКИОМА ОС');
+ const next = result.change.state; assert.equal(next.leads.length, 2); assert.equal(next.leads[0].source, 'unknown', 'Неизвестный канал нельзя учитывать как переход с сайта'); assert.equal(next.leads[1].notes, 'Свежая заметка'); assert.equal(next.activity[1].id, 'latest'); assert.equal(next.activity[0].actor, 'ИКИОМА ОС');
  let writes = 0; const repeat = useCases(next, () => { writes++; }).execute({ action: 'import', projectId: next.project.id, response }); assert.ok(repeat.ok); if (repeat.ok) assert.equal(repeat.change, null); assert.equal(writes, 0);
 });
 test('step 4: malformed response fails atomically and another project cannot receive it', () => {

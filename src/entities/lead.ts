@@ -1,5 +1,5 @@
 export type LeadStage = 'new' | 'qualified' | 'deferred' | 'escrow_funded' | 'estimate' | 'negotiation' | 'preparation' | 'won' | 'lost';
-export type LeadSource = 'website' | 'avito' | 'domclick' | 'referral' | 'telegram' | 'manual';
+export type LeadSource = 'unknown' | 'yandex' | 'website' | 'avito' | 'domclick' | 'referral' | 'telegram' | 'manual';
 
 export interface LeadQualificationDetails {
   technology?: string;

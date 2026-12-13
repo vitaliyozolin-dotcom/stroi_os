@@ -7,7 +7,7 @@ import { stateForRole } from '../sites/access-control.js';
 import type { Lead } from '../src/entities/index';
 const now = '2026-11-17T19:00:00.000Z';
 const owner = { role: 'management' as const, name: 'Owner' };
-const lead: Lead = { id: 'lead-1', name: 'Client', phone: '+79990000000', createdAt: now, source: 'manual', stage: 'qualified', stageEnteredAt: now, projectManager: 'Project Manager', owner: 'Lead Owner', nextAction: 'Prepare', region: 'Рощино', budget: 7000000, landStatus: 'owned', mortgageStatus: 'approved', qualification: { technology: 'СИП', projectType: 'standard', projectModel: 'Вела', completionScope: 'Тёплый контур', financingSource: 'Ипотека', mortgageProgram: 'Семейная', downPaymentMode: 'with', plotAction: 'check', plotResult: 'verified', approvedLoan: 5600000, downPayment: 1400000, bank: 'Bank', address: 'Рощино, участок 7' } };
+const lead: Lead = { id: 'lead-1', name: 'Client', phone: '+79990000000', createdAt: now, source: 'manual', stage: 'qualified', stageEnteredAt: now, projectManager: 'Project Manager', owner: 'Lead Owner', nextAction: 'Prepare', region: 'Рощино', budget: 7000000, landStatus: 'owned', mortgageStatus: 'approved', qualification: { electricity: 'connected', technology: 'СИП', projectType: 'standard', projectModel: 'Вела', completionScope: 'Тёплый контур', financingSource: 'Ипотека', mortgageProgram: 'Семейная', downPaymentMode: 'with', plotAction: 'check', plotResult: 'verified', approvedLoan: 5600000, downPayment: 1400000, bank: 'Bank', address: 'Рощино, участок 7' } };
 const fixture = () => { const s = structuredClone(seedState); s.project.id = 'source'; s.project.code = 'H-002'; s.leads = [structuredClone(lead)]; return s; };
 
 test('lead conversion keeps client money out of internal budget, transfers qualification and creates stage0', async () => {
@@ -38,6 +38,9 @@ test('stage0 preserves its route and allows a completion mark without a note or 
   assert.match(validateLifecycleChanges(before, next, owner, now), /неизменяемы/);
   next = structuredClone(before); next.project.contractValue = 9500000; next.project.lifecycle!.primaryFunding = 'Собственные'; next.project.lifecycle!.reserveFunding = 'Кредитная линия';
   next.project.lifecycle!.items.find(item => item.key === 'estimate')!.status = 'done';
+  assert.match(validateLifecycleChanges(before,next,owner,now), /внутренняя смета/);
+  next.budgetMeta.estimateKind = 'internal_cost';
+  next.budgetLines[0].plan = 100000;
   assert.equal(validateLifecycleChanges(before, next, owner, now), '');
   assert.equal(lifecycleGroupProgress(next).completed, 1);
   assert.equal(next.project.lifecycle!.items.find(item => item.key === 'estimate')!.confirmedBy, owner.name);
@@ -130,6 +133,7 @@ test('complete preparation can launch construction and treats bank escrow separa
   const before = fixture(); before.project.lifecycle = createLifecycle(now);
   const next = structuredClone(before); const route = next.project.lifecycle!; route.usesEscrow = 'no'; route.primaryFunding = 'Собственные'; route.reserveFunding = 'Кредитная линия'; route.scope = 'turnkey'; next.project.address = 'Рощино, участок 7';
   next.budgetMeta.estimateKind = 'internal_cost';
+  next.budgetLines[0].plan = 100000;
   next.documents = [{id:'estimate',name:'Смета',category:'specification',fileKey:'source/estimate',type:'PDF',status:'current',updatedAt:now,clientVisible:false},{id:'contract',name:'Договор',category:'contract',fileKey:'source/contract',type:'PDF',status:'signed',updatedAt:now,clientVisible:false}];
   next.stages = [{...next.stages[0],status:'ready',planStart:'2026-11-20',planEnd:'2026-12-20',actualStart:undefined,completedOn:undefined}];
   next.financeEntries = [{...seedState.financeEntries[0],id:'need',kind:'expense',stageId:next.stages[0].id,amount:100000,date:'2026-11-19',dueDate:'2026-11-19'}];
@@ -148,4 +152,29 @@ test('contract demands signed contract category and PPR demands dated outgoing n
   assert.ok(lifecycleItemBlockers(state,'contract').some(message=>message.includes('подписанный договор')));
   state.financeEntries=[]; state.treasury={...state.treasury!,cashPlans:[{id:'income',name:'Доход',kind:'income',category:'other',amountCents:100000,date:'2026-12-01',certainty:'expected',source:'Клиент'}]};
   assert.ok(lifecycleItemBlockers(state,'ppr').some(message=>message.includes('расходный план')));
+});
+
+test('0.55 requires an explicit electricity result, including a confirmed absence', () => {
+  for (const electricity of [undefined, 'unknown', 'absent', 'connected', 'planned'] as const) {
+    const issues = leadHandoffBlockers({...lead, qualification:{...lead.qualification, electricity}});
+    assert.equal(issues.some(issue => issue.includes('0.55')), !electricity || electricity === 'unknown');
+  }
+});
+
+test('a document date does not schedule an expense and the launch rechecks completed work', () => {
+  const state = fixture();
+  const life = state.project.lifecycle = createLifecycle(now);
+  life.usesEscrow = 'no';
+  for (const row of life.items) if (row.key !== 'escrow') row.status = 'done';
+  state.budgetMeta.estimateKind='internal_cost';
+  state.budgetLines[0].plan=50000;
+  state.stages=[{...state.stages[0],planStart:'2026-12-14',planEnd:'2026-12-16'}];
+  state.financeEntries=[{id:'bill',kind:'expense',amount:50000,status:'committed',date:'2026-12-12',description:'Материалы',counterparty:'Завод',stageId:state.stages[0].id}];
+  assert.match(constructionLaunchBlockers(state).join(' '),/расходный план/);
+  state.financeEntries[0].dueDate='2026-12-14';
+  assert.deepEqual(constructionLaunchBlockers(state),[]);
+  state.budgetLines=[];
+  assert.match(constructionLaunchBlockers(state).join(' '),/внутренняя смета/);
+  life.phase='construction';
+  assert.deepEqual(constructionLaunchBlockers(state),[]);
 });

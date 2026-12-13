@@ -1,3 +1,4 @@
+import { useScheduleToday } from '../components/ProjectScheduleDates';
 import { useLocation } from 'react-router';
 import { useRef } from 'react';
 import { planDays, planToday, taskBaselineDelay, taskBaselineEnd } from '../domain/construction/index.js';
@@ -137,7 +138,7 @@ export function TasksPage({
   const [formError, setFormError] = useState('');
   useEffect(() => { setShowForm(false); setEditingId(null); setSelectedId(null); }, [state.project.id]);
 
-  const todayKey = today();
+  const todayKey = useScheduleToday();
   useEffect(() => {
     if (focusId && visibleTasks.some((task) => task.id === focusId)) {
       setSelectedId(focusId);
@@ -154,7 +155,7 @@ export function TasksPage({
     return [...visibleTasks]
       .filter((task) => {
         if (scope === 'mine' && task.assigneeId !== currentUser?.id && task.assigneeName !== currentUser?.name) return false;
-        if (scope === 'today' && task.dueDate !== todayKey) return false;
+        if (scope === 'today' && (isTaskClosed(task.status) || task.dueDate !== todayKey)) return false;
         if (scope === 'overdue' && !isTaskOverdue(task, todayKey)) return false;
         if (scope === 'review' && task.status !== 'review') return false;
         if (scope === 'unassigned' && (isTaskClosed(task.status) || task.assigneeId)) return false;

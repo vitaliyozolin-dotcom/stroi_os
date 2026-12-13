@@ -1,3 +1,4 @@
+import { useScheduleToday } from './components/ProjectScheduleDates';
 import { projectDisplayName } from './domain/project-naming.js';
 import { useSession } from './presentation/useSession';
 import { useWorkspaceProject } from './presentation/useWorkspaceProject';
@@ -78,7 +79,7 @@ const shortTime = (value?: string) => {
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).map((part) => part[0]).slice(0, 2).join('').toLocaleUpperCase('ru');
 
 function App() {
-  const todayKey = new Date().toISOString().slice(0, 10);
+  const todayKey = useScheduleToday();
   const location = useLocation();
   const changeLocation = useNavigate();
   const { session, role, sessionError } = useSession();
@@ -293,11 +294,11 @@ function App() {
       {notificationsOpen && (
         <Modal title="Центр уведомлений" subtitle="Каждое событие открывает конкретную задачу, этап, закупку или карточку." onClose={() => setNotificationsOpen(false)}>
           <div className="notification-list">
-            {role !== 'client' && state.tasks.filter((task) => isTaskOverdue(task, todayKey)).slice(0, 3).map((task) => <button type="button" key={task.id} onClick={() => { setNotificationsOpen(false); navigate('tasks', task.id); }}><span><ListTodo size={18} /></span><div><strong>{task.title}</strong><small>{task.assigneeName} · срок {new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short' }).format(new Date(task.dueDate))}</small></div><StatusBadge label="Просрочено" tone="danger" /></button>)}
+            {role !== 'client' && state.tasks.filter((task) => isTaskOverdue(task, todayKey)).map((task) => <button type="button" key={task.id} onClick={() => { setNotificationsOpen(false); navigate('tasks', task.id); }}><span><ListTodo size={18} /></span><div><strong>{task.title}</strong><small>{task.assigneeName} · срок {new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short' }).format(new Date(task.dueDate))}</small></div><StatusBadge label="Просрочено" tone="danger" /></button>)}
             {state.checkpoints.filter((item) => item.status === 'rework').map((item) => <button type="button" key={item.id} onClick={() => { setNotificationsOpen(false); navigate('quality', item.id); }}><span><AlertTriangle size={18} /></span><div><strong>{item.title}</strong><small>Контроль качества · требуется доработка</small></div><StatusBadge label="Важно" tone="danger" /></button>)}
             {role !== 'client' && state.stages.filter((item) => ['blocked', 'rework', 'awaiting_inspection'].includes(item.status)).map((item) => <button type="button" key={item.id} onClick={() => { setNotificationsOpen(false); navigate('schedule', item.id); }}><span><CalendarRange size={18} /></span><div><strong>{item.name}</strong><small>{item.status === 'blocked' ? item.blocker ?? 'Этап заблокирован' : item.status === 'rework' ? 'Этап возвращён на доработку' : 'Этап ожидает приёмки'}</small></div><StatusBadge label={item.status === 'awaiting_inspection' ? 'Проверить' : 'График'} tone={item.status === 'awaiting_inspection' ? 'blue' : 'danger'} /></button>)}
             {role !== 'client' && state.procurement.filter((item) => item.risk).map((item) => <button type="button" key={item.id} onClick={() => { setNotificationsOpen(false); navigate('procurement', item.id); }}><span><PackageSearch size={18} /></span><div><strong>{item.item}</strong><small>{item.risk}</small></div><StatusBadge label="Риск" tone="warning" /></button>)}
-            {role === 'management' && state.leads.filter((item) => item.stage === 'new').slice(0, 2).map((item) => <button type="button" key={item.id} onClick={() => { setNotificationsOpen(false); navigate('marketing', item.id); }}><span><Megaphone size={18} /></span><div><strong>Новая заявка: {item.name}</strong><small>{item.nextAction}</small></div><StatusBadge label="CRM" tone="blue" /></button>)}
+            {role === 'management' && state.leads.filter((item) => item.stage === 'new').map((item) => <button type="button" key={item.id} onClick={() => { setNotificationsOpen(false); navigate('marketing', item.id); }}><span><Megaphone size={18} /></span><div><strong>Новая заявка: {item.name}</strong><small>{item.nextAction}</small></div><StatusBadge label="CRM" tone="blue" /></button>)}
             {notificationCount === 0 && <div className="task-empty"><Bell size={27} /><strong>Новых уведомлений нет</strong><p>События проекта появятся здесь и откроются сразу в нужной карточке.</p></div>}
           </div>
         </Modal>

@@ -64,6 +64,9 @@ function DetailedFinance({ state, actor, role, userId, focusId, onChange, onNavi
   const treasury = useTreasury(state, { name: actor, role, id: userId }, onChange);
   const ledger = useFinanceLedger(state, { name: actor, role, id: userId }, onChange);
   const budgetLines = effectiveBudgetLines(state);
+  const stageIds = new Set(state.stages.map(stage => stage.id));
+  const unassignedPlan = budgetLines.reduce((sum, line) =>
+    sum + (line.stageIds.some(id => stageIds.has(id)) ? 0 : line.plan), 0);
   const versionedBudget = Boolean(state.treasury?.activeBudgetVersionId);
   const cash = treasuryProjection(state, { today: financeToday(), horizonDays: 91 });
   const summary = financeWorkspaceSummary(state, financeToday());
@@ -118,6 +121,11 @@ function DetailedFinance({ state, actor, role, userId, focusId, onChange, onNavi
   useEffect(() => {
     if (!focusId) { handledFocus.current = null; return; }
     if (handledFocus.current === focusId) return;
+    if (focusId === 'internal-budget') {
+      handledFocus.current = focusId;
+      setView('budget');
+      return;
+    }
     if (focusId === 'escrow-funding' || focusId === 'funding-calendar') {
       handledFocus.current = focusId;
       setView(focusId === 'escrow-funding' ? 'forecast' : 'payments');
@@ -261,7 +269,7 @@ function DetailedFinance({ state, actor, role, userId, focusId, onChange, onNavi
         {view === 'payments' && role === 'management' && <details className="finance-disclosure"><summary>Распределить общий платёж между объектами</summary><SharedPaymentPanel state={state} role={role} onServerSnapshot={onServerSnapshot} /></details>}
         <details className="finance-disclosure"><summary>Все финансовые вопросы и история контроля</summary><FinanceAutomationPanel state={state} role={role} actor={actor} userId={userId} onChange={onChange} onOpenEntry={setSelectedEntryId} onOpenForecast={() => setView('forecast')} onOpenBudget={() => setView('budget')} /></details>
       </div>
-      <div id="finance-view-budget" role="tabpanel" aria-labelledby="finance-tab-budget" hidden={view !== 'budget'}><FinanceInitialEstimate state={state} role={role} onChange={onChange} /><FinanceEstimateIdentity state={state} role={role} onChange={onChange} /><details className="finance-disclosure"><summary>Версии и утверждение внутреннего бюджета</summary><TreasuryBudgetVersions state={state} snapshot={treasury.snapshot} onSave={treasury.save} /></details><FinanceBudgetPanel state={state} onClassify={finance.classifyCosts} onOpenLine={setSelectedLineId} onOpenUnallocated={() => setShowUnallocated(true)} onImport={() => setShowHistoryImport(true)} /></div>
+      <div id="finance-view-budget" role="tabpanel" aria-labelledby="finance-tab-budget" hidden={view !== 'budget'}>{unassignedPlan > 0 && <p className="finance-muted">Смета без привязки к этапам · {money(unassignedPlan)}. Сумма входит в общий план проекта.</p>}<FinanceInitialEstimate state={state} role={role} onChange={onChange} /><FinanceEstimateIdentity state={state} role={role} onChange={onChange} /><details className="finance-disclosure"><summary>Версии и утверждение внутреннего бюджета</summary><TreasuryBudgetVersions state={state} snapshot={treasury.snapshot} onSave={treasury.save} /></details><FinanceBudgetPanel state={state} onClassify={finance.classifyCosts} onOpenLine={setSelectedLineId} onOpenUnallocated={() => setShowUnallocated(true)} onImport={() => setShowHistoryImport(true)} /></div>
       <div id="finance-view-forecast" role="tabpanel" aria-labelledby="finance-tab-forecast" hidden={view !== 'forecast'}><FinanceFundingSources state={state} role={role} onChange={onChange} onOpenCustomer={() => onNavigate('customers')} onOpenLedger={() => { setView('payments'); setPaymentView('settlements'); }} /><TreasuryPanel state={state} role={role} snapshot={treasury.snapshot} onSave={treasury.save} onOpenEntry={setSelectedEntryId} /><details className="finance-disclosure"><summary>Деньги по всем доступным объектам</summary><FinancePortfolioPanel key={state.project.id} role={role} projectId={state.project.id} onServerSnapshot={onServerSnapshot} /></details></div>
       <footer className="finance-page__footer"><button type="button" onClick={onOpenQuestions}>Как вести учёт</button><button type="button" onClick={() => setShowHistoryImport(true)}>Импорт прошлых оплат</button></footer>
       {planEntryId !== null && role === 'management' && <TreasuryPlanEditor key={`${state.project.id}:${planEntryId}`} state={state} snapshot={treasury.snapshot} entryId={planEntryId || undefined} onSave={treasury.save} onClose={() => setPlanEntryId(null)} />}

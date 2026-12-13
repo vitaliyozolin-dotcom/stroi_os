@@ -2,7 +2,7 @@ import type { SupplySnapshot } from './contexts';
 import type { ProcurementItem } from '../entities/index';
 
 export interface RequirementDraft {
-  stageId: string; item: string; quantity: number; unit: string; neededBy: string;
+  stageId: string; budgetLineId?: string; item: string; quantity: number; unit: string; neededBy: string;
   budget: number; budgetKnown?: boolean; supplierId: string; owner: string;
 }
 
@@ -18,7 +18,11 @@ export const prepareRequirement = (state: SupplySnapshot, input: RequirementDraf
   }
   const supplier = state.counterparties.find(profile => profile.id === input.supplierId);
   if (input.supplierId && (!supplier || supplier.status === 'blocked' || !['supplier', 'contractor'].includes(supplier.type))) return { ok: false, error: 'Выберите доступного поставщика или подрядчика.' };
-  const budgetLine = state.budgetLines.find(line => line.stageIds.includes(input.stageId));
+  const choices = state.budgetLines.filter(line => line.stageIds.includes(input.stageId));
+  const budgetLine = input.budgetLineId ? choices.find(line => line.id === input.budgetLineId)
+    : choices.length === 1 ? choices[0] : undefined;
+  if (!budgetLine && (input.budgetLineId || choices.length > 1))
+    return { ok: false, error: 'Выберите статью сметы для этого этапа.' };
   return { ok: true, item: {
     id, stageId: input.stageId, budgetLineId: budgetLine?.id, item: input.item.trim(),
     quantity: input.quantity, unit: input.unit.trim(), neededBy: input.neededBy, status: 'need',

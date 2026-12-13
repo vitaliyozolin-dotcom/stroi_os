@@ -50,7 +50,8 @@ export function PreparationWizard({ state, actor, role, onChange, defaultExpande
   const progress = lifecycleGroupProgress(state, group);
   const definitions = lifecycleDefinitions.filter(def => def.group === group && (!embedded || !initialStep || def.key === initialStep) && !(def.escrow && lifecycle.usesEscrow === 'no'));
   const nextPhase = phase === 'warranty' ? undefined : phaseNext[phase];
-  const canAdvance = phase === 'preparation' ? constructionLaunchBlockers(state).length === 0
+  const pendingReasons = phase === 'preparation' ? constructionLaunchBlockers(state) : [];
+  const canAdvance = phase === 'preparation' ? pendingReasons.length === 0
     : phase === 'construction' ? state.stages.length > 0 && state.stages.every(stage => stage.status === 'accepted')
     : phase === 'handover' ? progress.pending.length === 0 : true;
   const canReopen = phase === 'preparation' || phase === 'handover';
@@ -102,6 +103,7 @@ export function PreparationWizard({ state, actor, role, onChange, defaultExpande
           </div>}
           {editing && <div className="preparation-step__details modal-form">
             {(!blockers.length || !focused) && <p className="step-card__result">{focused || !done || def.key === 'ppr' ? def.result : def.title}</p>}
+            {item.key === 'estimate' && <Link className="text-button" to={workspacePath(state.project.id, 'finance', 'internal-budget')}>Открыть смету</Link>}
             {item.key === 'estimate' && <div className="form-grid">
               <label className="field">Основные источники финансирования<input maxLength={1000} value={primary} onChange={event => setPrimary(event.target.value)} /></label>
               <label className="field">Резервные источники финансирования<input maxLength={1000} value={reserve} onChange={event => setReserve(event.target.value)} /></label>
@@ -131,6 +133,8 @@ export function PreparationWizard({ state, actor, role, onChange, defaultExpande
       <summary>Настройки этапа</summary>
       <label>Используем эскроу? <select value={lifecycle.usesEscrow} onChange={event => commit({ ...lifecycle, usesEscrow: event.target.value as ProjectLifecycle['usesEscrow'] })}><option value="unknown">Нужно уточнить</option><option value="yes">Да</option><option value="no">Нет</option></select></label>
     </details>}
+    {!embedded && phase === 'preparation' && progress.pending.length === 0 && pendingReasons.length > 0 &&
+      <p className="form-warning" role="alert">{pendingReasons.join(' ')}</p>}
     {!embedded && nextPhase && canAdvance && <button type="button" className="button button--primary" onClick={() => commit({ ...lifecycle, phase: nextPhase })}>{phaseButton[phase as keyof typeof phaseButton]} <ArrowRight size={16} /></button>}
   </section>;
 }

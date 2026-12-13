@@ -207,7 +207,9 @@ function ScheduleWithStages({ state, role, actor, userId, focusId, onChange, emb
             {stageTasks.length ? <div className="gate-list">{stageTasks.map((task) => <div key={task.id}><span className={`gate-list__icon gate-list__icon--${taskDone(task) ? 'accepted' : task.status === 'waiting' ? 'rework' : 'pending'}`}>{taskDone(task) ? <CheckCircle2 size={17} /> : <ListTodo size={17} />}</span><span>{onOpenTask ? <button type="button" className="entity-link" onClick={() => { setDetailOpen(false); onOpenTask(task.id); }}>{task.title}</button> : <strong>{task.title}</strong>}<small>{task.assigneeName} · срок {formatDate(task.dueDate, true)} · {task.status === 'canceled' ? 'отменено' : task.status === 'done' ? 'выполнено' : task.status === 'in_progress' ? 'в работе' : task.status === 'review' ? 'на проверке' : task.status === 'waiting' ? 'есть препятствие' : 'запланировано'}</small></span></div>)}</div> : <div className="locked-gate"><ListTodo size={22} /><p>Задачи связываются с этапом в разделе «Задачи». При старте сохраняются существующие контрольные точки.</p></div>}
           </div></details>}
 
-          {role === 'management' && (stageFinance.length > 0 || stageFinancialTotals.plan > 0 || stageFinancialTotals.forecast > 0) && <details className="stage-disclosure"><summary>Расходы и бюджет</summary><div className="stage-disclosure__body">
+          {role === 'management' && (stageFinance.length > 0 || stageFinancialTotals.plan > 0 || stageFinancialTotals.forecast > 0) && <details className="stage-disclosure"><summary>Расходы и бюджет</summary>
+            {state.budgetLines.some(line => line.stageIds.includes(selected.id) && line.stageIds.length > 1) &&
+              <p>План и прогноз приблизительные. Общие статьи распределены поровну между этапами.</p>}<div className="stage-disclosure__body">
             <div className="stage-facts">
               <div><CircleDollarSign size={18} /><span><small>План затрат</small><strong>{money(stageFinancialTotals.plan)}</strong></span></div>
               <div><Clock3 size={18} /><span><small>Прогноз затрат</small><strong>{money(stageFinancialTotals.forecast)}</strong></span></div>

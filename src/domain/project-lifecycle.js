@@ -1,6 +1,29 @@
 import { qualificationBlockers, escrowFundingBlockers } from './sales-workflow.js';
 import { projectDisplayName } from './project-naming.js';
 import { emptyOrderRelations } from './order-relations.js';
+import { planToday, validPlanDate } from './construction/plan-baseline.js';
+import { resolveTreasuryDateRule } from './treasury.js';
+import { effectiveBudgetLines } from './finance-totals.js';
+
+function hasDatedExpense(state) {
+  const hasStage = id => !!id && state.stages?.some(s => s.id === id);
+  const dated = row => row.dateRule
+    ? validPlanDate(resolveTreasuryDateRule(state, row.dateRule, planToday()))
+    : validPlanDate(row.date);
+  const treasury = state.treasury?.enabled ? state.treasury : null;
+  const plans = new Map((treasury?.entryPlans ?? []).map(plan => [plan.entryId, plan]));
+  if ((state.financeEntries ?? []).some(entry => {
+    if (entry.kind !== 'expense' || !(entry.amount > 0) || !hasStage(entry.stageId)) return false;
+    const tranches = plans.get(entry.id)?.tranches;
+    if (!tranches?.length) return validPlanDate(entry.dueDate);
+    return tranches.every(row => dated({ dateRule: row.dateRule,
+      date: row.forecastDate || row.contractualDueDate || entry.dueDate }));
+  })) return true;
+  return (treasury?.cashPlans ?? []).some(plan => plan.kind === 'expense' && plan.amountCents > 0 &&
+    (hasStage(plan.dateRule?.stageId) || state.tasks?.some(t => t.id === plan.dateRule?.taskId && hasStage(t.stageId)) ||
+      state.budgetLines?.some(line => line.id === plan.budgetLineId && line.stageIds?.some(hasStage))) && dated(plan));
+}
+
 const clone = value => JSON.parse(JSON.stringify(value));
 const clean = (value, max = 500) => typeof value === 'string' ? value.trim().slice(0, max) : '';
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -66,11 +89,10 @@ export const lifecycleItemBlockers = (state, key) => {
   const result = [];
   if (def.escrow && lifecycle.usesEscrow === 'unknown') result.push('Уточните, используется ли эскроу.');
   if (key === 'site' && !clean(state.project.address)) result.push('Укажите адрес или местонахождение участка в карточке заказа.');
-  if (key === 'estimate' && (state.budgetMeta?.estimateKind !== 'internal_cost' || !(state.budgetLines ?? []).length)) result.push('Нужна внутренняя смета себестоимости; цена договора её не заменяет.');
+  if (key === 'estimate' && (state.budgetMeta?.estimateKind !== 'internal_cost' || !effectiveBudgetLines(state).some(line => line.plan > 0))) result.push('Нужна внутренняя смета себестоимости; цена договора её не заменяет.');
   if (key === 'ppr') {
-    if (!(state.stages ?? []).length || state.stages.some(stage => !stage.planStart || !stage.planEnd || stage.planEnd < stage.planStart)) result.push('Заполните даты работ в ППР.');
-    const outgoing = (state.financeEntries ?? []).filter(entry => entry.kind === 'expense' && entry.amount > 0 && (entry.dueDate || entry.date) && entry.stageId && state.stages.some(stage => stage.id === entry.stageId));
-    if (!outgoing.length && !(state.treasury?.cashPlans ?? []).some(plan => plan.kind === 'expense' && plan.amountCents > 0 && (plan.date || plan.dateRule?.stageId && state.stages.some(stage => stage.id === plan.dateRule.stageId)))) result.push('Добавьте расходный план с суммой и датой, связанный с работами ППР.');
+    if (!(state.stages ?? []).length || state.stages.some(stage => !validPlanDate(stage.planStart) || !validPlanDate(stage.planEnd) || stage.planEnd < stage.planStart)) result.push('Заполните даты работ в ППР.');
+    if (!hasDatedExpense(state)) result.push('Добавьте расходный план с суммой и датой, связанный с работами ППР.');
   }
   if (key === 'contract' && !state.documents?.some(doc => doc.fileKey && doc.status === 'signed' && doc.category === 'contract')) result.push('Укажите подписанный договор.');
   if (key === 'escrow') result.push(...escrowFundingBlockers(state));
@@ -95,7 +117,9 @@ export const constructionLaunchBlockers = (state, enteringConstruction = false) 
   if (!lifecycle) return []; // Existing construction is not retroactively blocked by a new empty checklist.
   if (lifecycle.legacyReview || lifecycle.previousItems && lifecycle.phase !== 'preparation' && !enteringConstruction) return [];
   const pending = lifecycleGroupProgress(state).pending;
-  return [...(state.project.funding?.route === 'escrow' && lifecycle.usesEscrow !== 'yes' ? ['Схема финансирования требует эскроу'] : []), ...pending.map(key => lifecycleDefinitions.find(def => def.key === key).title)];
+  const checks = lifecycle.phase === 'preparation' || enteringConstruction
+    ? ['estimate', 'ppr'].filter(key => !pending.includes(key)).flatMap(key => lifecycleItemBlockers(state, key)) : [];
+  return [...checks, ...(state.project.funding?.route === 'escrow' && lifecycle.usesEscrow !== 'yes' ? ['Схема финансирования требует эскроу'] : []), ...pending.map(key => lifecycleDefinitions.find(def => def.key === key).title)];
 };
 export const validateLifecycleChanges = (previous, next, identity, now = new Date().toISOString()) => {
   const before = previous?.project?.lifecycle, after = next?.project?.lifecycle;
@@ -134,6 +158,10 @@ export const validateLifecycleChanges = (previous, next, identity, now = new Dat
     const old = before?.items.find(row => row.key === def.key);
     if (item.owner !== undefined && (typeof item.owner !== 'string' || item.owner.length > 160)) return 'Проверьте имя ответственного.';
     if (item.status === 'done' && old?.status !== 'done') {
+      if (after.phase === 'preparation' && !after.legacyReview && ['estimate', 'ppr'].includes(def.key)) {
+        const blockers = lifecycleItemBlockers(next, def.key);
+        if (blockers.length) return blockers.join(' ');
+      }
       if (def.key === 'contract' && after.sourceLeadId && lifecycleItemBlockers(next, 'contract').length) return 'Подтвердите подписанный договор в документах проекта.';
       if (def.key === 'escrow') {
         if (after.usesEscrow === 'no') return 'Для этого проекта выбран расчёт без эскроу.';
@@ -181,6 +209,8 @@ export const leadHandoffBlockers = lead => [
   ...(!clean(lead?.owner) ? ['Укажите владельца лида.'] : []),
   ...(!clean(lead?.projectManager) ? ['Назначьте менеджера проекта.'] : []),
   ...qualificationBlockers(lead),
+  ...(!['connected','planned','absent'].includes(lead?.qualification?.electricity)
+    ? ['0.55 · Уточните наличие электроснабжения участка.'] : []),
   ...(!(lead.qualification?.plotAction === 'select' && lead.qualification?.plotResult === 'selected' || lead.qualification?.plotAction === 'check' && lead.qualification?.plotResult === 'verified') ? ['Подтвердите результат подбора или проверки участка.'] : []),
   ...(!clean(lead?.qualification?.address) && !clean(lead?.region) ? ['Укажите местонахождение или район поиска участка.'] : []),
   ...(!lead?.budget || lead.budget <= 0 ? ['Уточните ориентир бюджета клиента.'] : []),

@@ -97,6 +97,8 @@ test('saved project milestones update the source lead; bank funds alone do not c
   const { db, put } = database();
   let target = createLeadProjectState(workspace('source'),applicant,{id:'target',code:'H-003'},owner.name,now);
   const source = workspace('source'); source.leads = [structuredClone(target.leads[0])]; put(source);
+  target.budgetMeta.estimateKind='internal_cost';
+  target.budgetLines=[{...seedState.budgetLines[0],plan:100000}];
   const stages = [['estimate','estimate'],['commercial','negotiation'],['contract','won']] as const;
   for (const [key,stage] of stages) {
     const next = structuredClone(target);
@@ -126,6 +128,9 @@ test('saved project milestones update the source lead; bank funds alone do not c
   assert.equal((await readSnapshot(db,'source')).state.leads[0].stage,'escrow_funded');
   const planning=structuredClone(next);
   planning.project.lifecycle!.items.find(item=>item.key==='ppr')!.status='done';
+  assert.match(validateLifecycleChanges(next,planning,owner,now),/даты работ/);
+  planning.stages=[{...seedState.stages[0],planStart:'2026-12-01',planEnd:'2026-12-02',status:'ready'}];
+  planning.financeEntries=[{id:'bill',kind:'expense',description:'Материалы',counterparty:'Поставщик',stageId:planning.stages[0].id,amount:100000,status:'committed',date:'2026-11-25',dueDate:'2026-12-01'}];
   assert.equal(validateLifecycleChanges(next,planning,owner,now),'');
   assert.equal(await validateSalesWrite(next,planning,db,readSnapshot,now),'');
   assert.equal(planning.leads[0].stage,'escrow_funded');

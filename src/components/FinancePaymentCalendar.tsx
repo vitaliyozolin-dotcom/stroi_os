@@ -2,7 +2,8 @@ import type { FinanceDueDateInput, FinanceCommandResult } from '../application';
 import { useState, type FormEvent } from 'react';
 import { ArrowUpRight, CalendarDays } from 'lucide-react';
 import type { AppState, FinanceEntry } from '../entities/index';
-import { financeCalendarItems, financeCalendarToday, financeCalendarTotal, type FinanceCalendarGroup } from '../domain/finance-calendar';
+import { useScheduleToday } from './ProjectScheduleDates';
+import { financeCalendarItems, financeCalendarTotal, type FinanceCalendarGroup } from '../domain/finance-calendar';
 import { needsExpenseApproval } from '../domain/expense-workflow';
 import { formatDate, money } from '../presentation/formatting';
 import { financeEntryTitle } from '../presentation/finance-view';
@@ -22,10 +23,13 @@ export function FinancePaymentCalendar({ state, onSetDueDate, onOpenEntry, onAdd
   const [kind, setKind] = useState<'expense' | 'income'>('expense');
   const [editing, setEditing] = useState<{ id: string; snapshot: string; value: string } | null>(null);
   const [error, setError] = useState('');
-  const today = financeCalendarToday();
+  const today = useScheduleToday();
   const synced = state.treasury?.enabled === true;
   const items = financeCalendarItems(state, today, 14).filter(item => item.kind === kind);
   const total = financeCalendarTotal(items);
+  const nextTotal = financeCalendarTotal(items.filter(item => item.group === 'next7' && !item.projectionEvent?.excluded));
+  const overdueTotal = financeCalendarTotal(items.filter(item => item.group === 'overdue'));
+  const undatedTotal = financeCalendarTotal(items.filter(item => item.group === 'undated'));
   const directTotal = financeCalendarTotal(items.filter(item => item.projectionEvent?.excluded));
   const openDate = (entry: FinanceEntry) => {
     setError('');
@@ -44,7 +48,9 @@ export function FinancePaymentCalendar({ state, onSetDueDate, onOpenEntry, onAdd
         <button type="button" aria-pressed={kind === 'expense'} onClick={() => { setKind('expense'); setEditing(null); }}>Нужно оплатить</button>
         <button type="button" aria-pressed={kind === 'income'} onClick={() => { setKind('income'); setEditing(null); }}>Ожидаем поступления</button>
       </div>
-      {items.length > 0 && <div className="finance-calendar__total"><small>{kind === 'expense' ? 'Будущие выплаты' : 'Осталось получить'}</small><strong>{money(total)}</strong>{directTotal > 0 && <small>Из них вне счетов компании: {money(directTotal)}</small>}</div>}
+      {items.length > 0 && <div className="finance-calendar__total"><small>{kind === 'expense' ? 'Всего к оплате' : 'Осталось получить'}</small><strong>{money(total)}</strong>
+        <small>За ближайшие 14 дней {synced ? 'по счетам компании' : 'по плану'} · {money(nextTotal)}</small>
+        <small>Срок прошёл · {money(overdueTotal)} · Без даты · {money(undatedTotal)}</small>{directTotal > 0 && <small>Вне счетов компании за все сроки: {money(directTotal)}</small>}</div>}
     </div>
     {items.length > 0 && <p className="finance-calendar__note">{synced ? `Срез на конец ${formatDate(today, true)} · даты из ППР и договоров` : 'Остатки по внесённым обязательствам · даты требуют актуализации'}</p>}
     {!items.length && <div className="finance-calendar__empty"><CalendarDays size={22} aria-hidden="true" /><div><strong>{kind === 'expense' ? 'Нет неоплаченного остатка' : 'Нет неполученного остатка'}</strong><p>{kind === 'expense' ? 'Все внесённые обязательства погашены либо будущие расходы ещё не добавлены.' : 'Все внесённые поступления получены либо будущие поступления ещё не добавлены.'}</p></div><button type="button" className="button button--secondary" onClick={() => onAddEntry(kind)}>{kind === 'expense' ? 'Добавить расход' : 'Добавить поступление'}</button></div>}
