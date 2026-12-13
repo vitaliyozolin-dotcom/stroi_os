@@ -6,10 +6,12 @@ import { useWorkspaceProject } from './presentation/useWorkspaceProject';
 import { CreateProjectDialog } from './presentation/CreateProjectDialog';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
+import { EntryHelp } from './components/EntryHelp';
 import { WorkspacePages } from './presentation/WorkspacePages';
 import {
   AlertTriangle,
   Bell,
+  BookOpen,
   CalendarRange,
   ChevronDown,
   Cloud,
@@ -89,6 +91,7 @@ function App() {
   const [mobileMenu, setMobileMenu] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [guideOpen,setGuideOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const profileRef = useRef<HTMLDivElement>(null);
   const [questionsOpen, setQuestionsOpen] = useState(false);
@@ -248,6 +251,7 @@ function App() {
               </button>
               {profileOpen && <div className="profile-menu__dropdown" role="menu">
                 <div><strong>{session.name}</strong><small>{session.email}</small><span>{roleLabels[role]}</span></div>
+                {role !== 'client' && <button type="button" role="menuitem" onClick={()=>{setProfileOpen(false);setGuideOpen(true)}}><BookOpen size={17}/>Как внести данные</button>}
                 {role === 'management' && <button type="button" role="menuitem" onClick={() => navigate('settings')}><Settings2 size={17} /> Настройки</button>}
                 <form action="/api/auth/logout" method="post"><button type="submit" role="menuitem"><LogOut size={17} /> Выйти из аккаунта</button></form>
               </div>}
@@ -283,6 +287,7 @@ function App() {
         })}
       </nav>
 
+      {guideOpen && role !== 'client' && <EntryHelp role={role} current={page} project={state.project.code+' · '+projectDisplayName(state.project,projects)} close={()=>setGuideOpen(false)} go={navigate}/>}
       {role === 'management' && <HelpCenter
         key={state.project.id}
         projectId={state.project.id}
