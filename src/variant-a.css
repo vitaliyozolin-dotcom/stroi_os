@@ -1,0 +1,50 @@
+@font-face{font-family:Geologica;src:url('/brand/Geologica.woff') format('woff');font-weight:100 900;font-display:swap}
+:root:root{--font-ui:Geologica,-apple-system,system-ui,sans-serif;--app-font:var(--font-ui);--surface-page:#f7f6f1;--surface-card:#fffefa;--action-primary:#1a4939;--surface-selected:#e8eee5;--text-primary:#172c24;--radius-surface:21px;--radius-control:14px}
+body .app-shell,body dialog{font-family:var(--font-ui);font-weight:350;letter-spacing:-.015em}
+body .app-shell .page-container :is(h1,h2),body .modal h2{font-weight:460;letter-spacing:-.035em}
+body .app-shell :is(.sidebar__nav,.mobile-bottom-nav) a{font-weight:410}
+body .app-shell .sidebar__nav a.active{background:#1a4939;color:white}
+body .app-shell .mobile-bottom-nav a.active{background:#e8eee5;color:#1a4939}
+body .app-shell .panel,body .modal{border-radius:var(--radius-surface);box-shadow:none}
+body .app-shell .page-container .oa{display:grid;grid-template-columns:1fr 1fr;gap:15px;align-items:start;color:#172c24;font-size:15px;font-weight:370;line-height:1.35}
+.oa>div{min-width:0;background:#fffefa;border-radius:22px;padding:17px 22px}
+.oa button{display:flex;width:100%;align-items:center;text-align:left;gap:10px;justify-content:space-between;font:inherit;color:inherit;letter-spacing:-.02em;min-height:44px;background:transparent;padding:6px 0;border:0;border-radius:0;cursor:pointer;overflow-wrap:anywhere}
+.oa button:hover{opacity:.82}
+.oa svg{flex:none}
+.oa button+button,.oa-lines>div{border-top:1px solid #e6e9df}
+.oa small,.oa-lines small{display:block;color:#626e64;font:340 13px/1.45 var(--font-ui);letter-spacing:-.01em}
+.oa strong{font-size:20px;letter-spacing:-.04em;font-weight:480;margin-right:auto}
+.oa .oa-cover{grid-column:1/-1;background:linear-gradient(95deg,#071d16df,transparent 95%),url('/brand/house.webp') center 53%/cover;color:#fff;padding:42px 34px;border-radius:26px}
+.oa-cover button{min-height:36px;border:0!important;justify-content:flex-start;width:fit-content;max-width:100%}
+.oa-cover .oa-name{font-size:clamp(34px,4vw,58px);letter-spacing:-.055em;font-weight:370;line-height:1.12}
+.oa-dot{background:#d77e3f;width:8px;height:8px;border-radius:50%;flex:none}
+.oa .oa-unit button:first-child{justify-content:flex-start;font-size:14px}
+.oa-unit svg,.oa-tasks button svg:last-child{margin-left:auto}
+.oa .oa-split{padding-top:12px;gap:20px}
+.oa-split b{display:block;font-weight:410;letter-spacing:-.045em;font-size:clamp(19px,2vw,27px)}
+.oa .oa-cash{grid-column:2;grid-row:2/4;background:#183e31;color:white}
+.oa-cash small{color:#deebde}
+.oa-cash b{display:block;font-size:clamp(30px,3vw,45px);letter-spacing:-.055em;font-weight:400}
+.oa .oa-cash button+button{font-size:14px;border-color:#ffffff30}
+.oa .oa-tasks{grid-column:1;grid-row:3/5}
+.oa-tasks button+button{min-height:60px}
+.oa-date{grid-column:2}
+.oa-date span{color:#a3481c}
+.oa-lines>div{padding:12px 0}
+.oa-lines p{color:#526257;line-height:1.5}
+.oa-lines strong{font-size:20px;font-weight:460}
+@media(max-width:1020px){
+body .app-shell .page-container .oa{display:flex;flex-direction:column;align-items:stretch;gap:10px;font-size:14px}
+.oa>div{padding:10px 18px}
+.oa .oa-cover{padding:23px 20px 34px;margin-bottom:-25px;border-radius:21px}
+.oa .oa-unit{position:relative}
+.oa .oa-split{gap:12px;padding:9px 0 3px}
+.oa strong{font-size:18px}
+.oa small{font-size:12px}
+.oa .oa-cash button+button{font-size:13px;min-height:38px}
+.oa-tasks span{min-width:0}
+.oa-tasks span small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.oa-tasks button+button{min-height:54px}
+.oa-tasks button:first-child{gap:4px}
+.oa-tasks button:first-child svg{margin-left:0}
+}

@@ -276,9 +276,9 @@ function App() {
       </div>
 
       <nav className="mobile-bottom-nav" aria-label="Разделы приложения">
-        {navigation.slice(0, role === 'management' ? 5 : 4).map((item) => {
+        {(role === 'management' ? ['overview','project','schedule','finance','tasks'].flatMap(id=>navigation.filter(item=>item.id===id)) : navigation.slice(0,4)).map((item) => {
           const Icon = item.icon;
-          return <Link to={workspacePath(state.project.id, item.id)} key={item.id} className={page === item.id ? 'active' : ''} aria-current={page === item.id ? 'page' : undefined}><Icon size={20} /><span>{item.label.split(' ')[0]}</span></Link>;
+          return <Link to={workspacePath(state.project.id, item.id)} key={item.id} className={page === item.id ? 'active' : ''} aria-current={page === item.id ? 'page' : undefined}><Icon size={20} /><span>{item.id==='schedule'?'ППР':item.id==='project'?'Проект':item.label.split(' ')[0]}</span></Link>;
         })}
       </nav>
 
