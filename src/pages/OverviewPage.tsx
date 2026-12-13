@@ -1,3 +1,4 @@
+import { OwnerHome } from '../components/OwnerHome';
 import type { StateChangeSink } from '../application';
 import { ChevronRight, ListTodo, Wallet } from 'lucide-react';
 import { projectCash } from '../domain/project-cash';
@@ -20,9 +21,10 @@ export function OverviewPage({ state, role, actor, userId, onChange, onNavigate,
     (role === 'management' || (userId && task.assigneeId === userId) || task.assigneeName === actor));
   const nearest = activeTasks.sort((a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999')).slice(0, 3);
   return <div className="page-stack overview-page home-overview">
+    {role === 'management' && <OwnerHome {...{state,today,onNavigate,onOpenProjects}} />}
     <ConstructionNow {...{state, role, actor, userId, onChange, onNavigate}} />
     <div className="home-directory">
-    {role !== 'client' && <section className="home-tasks" aria-label="Задачи проекта">
+    {role === 'foreman' && <section className="home-tasks" aria-label="Задачи проекта">
       <button type="button" className="home-tasks__head" onClick={() => onNavigate('tasks')}>
         <ListTodo size={20}/><strong>Задачи проекта</strong><span>Открыто · {activeTasks.length} <ChevronRight size={16}/></span>
       </button>

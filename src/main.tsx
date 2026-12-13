@@ -8,6 +8,7 @@ import './mobile-app.css';
 import './design-system.css';
 import './project-sections.css';
 import './workspace-theme.css';
+import './variant-a.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
