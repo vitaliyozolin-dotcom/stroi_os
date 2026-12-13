@@ -30,7 +30,7 @@ body .app-shell .page-container .oa{display:grid;grid-template-columns:1fr 1fr;g
 .oa-date{grid-column:2}
 .oa-date span{color:var(--warning-text)}
 .oa-lines>div{padding:12px 0}
-.oa-lines p{color:#526257;line-height:1.5}
+.oa-lines p{color:var(--text-secondary);line-height:1.5}
 .oa-lines strong{font-size:20px;font-weight:460}
 @media(max-width:1020px){
 body .app-shell .page-container .oa{display:flex;flex-direction:column;align-items:stretch;gap:10px;font-size:14px}
