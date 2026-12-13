@@ -180,7 +180,7 @@ export function QualityPage({ state, role, actor, focusId, onChange }: { state: 
                   <span className="checkpoint-row__body">
                     <span className="checkpoint-row__title"><strong>{checkpoint.title}</strong><StatusBadge label={checkpointLabels[checkpoint.status]} tone={checkpointTone(checkpoint.status)} /></span>
                     <small>{stage?.shortName} · {checkpoint.zone}</small>
-                    <span className="checkpoint-row__progress"><ProgressBar value={completeness} tone={checkpoint.status === 'rework' ? 'red' : 'green'} /><em>{checkpoint.photos.length}/{checkpoint.requiredShots.length}</em></span>
+                    <span className="checkpoint-row__progress">{checkpoint.requiredShots.length > 0 ? <><ProgressBar value={completeness} tone={checkpoint.status === 'rework' ? 'red' : 'green'} /><em>{checkpoint.photos.length}/{checkpoint.requiredShots.length}</em></> : <em>{checkpoint.photos.length ? "Загружено фото · "+checkpoint.photos.length : "Список кадров не задан"}</em>}</span>
                   </span>
                 </button>
               );
@@ -205,7 +205,7 @@ export function QualityPage({ state, role, actor, focusId, onChange }: { state: 
           {role === 'management' && selected.status !== 'accepted' && selected.photos.length === 0 && <button type="button" className="button button--secondary" onClick={() => { setChecklistText(selected.requiredShots.join('\n')); setChecklistError(''); setChecklistOpen(true); }}>Настроить список кадров</button>}
           {state.tasks.some(task => task.id === `auto-photo-${selected.id}` && !['done', 'canceled'].includes(task.status)) && <div className="operations-context"><Camera size={18} /><span>Задача собрать фото создана для ответственного. Доставка запроса зависит от подключённого канала.</span></div>}
           <div className="evidence-head">
-            <div><strong>Фотофиксация</strong><span>{completedShots} из {selected.requiredShots.length} обязательных кадров</span></div>
+            <div><strong>Фотофиксация</strong><span>{selected.requiredShots.length ? completedShots + ' из ' + selected.requiredShots.length + ' обязательных кадров' : 'Список кадров не задан'}</span></div>
             <strong>{Math.round(completionPercent)}%</strong>
           </div>
           <ProgressBar value={completionPercent} tone={selected.status === 'rework' ? 'red' : 'green'} />

@@ -71,9 +71,9 @@ export function OwnerHome({state,today,onNavigate,onOpenProjects}:{
     </div>
     <div className="oa-date"><button onClick={()=>onNavigate('schedule')}><strong>Сдача дома</strong>ППР <ChevronRight size={16}/></button>
       <button onClick={()=>onNavigate('schedule')}>План · {day(last)}<span>{forecast.kind==='actual'?'Факт':'Прогноз'} · {forecast.end?day(forecast.end):'уточнить'}</span></button>
-      {project.targetDate && <small>Срок проекта · {day(project.targetDate)}</small>}</div>
+      {project.targetDate && <small>Целевой срок · {day(project.targetDate)}</small>}</div>
     {detail && <Modal title="Стоимость квадратного метра" subtitle={area>0?'Площадь дома · '+area+' м²':'Укажите площадь в карточке проекта'} onClose={()=>setDetail(false)}>
-      <div className="oa-lines"><strong>Смета · {money(total)}</strong><p>Факт учитывает только суммы с подтверждённой приёмкой в расходах. Платёж без приёмки не учитывается.</p>
+      <div className="oa-lines unit-costs"><strong>Смета · {money(total)}</strong><p>Факт учитывает только суммы с подтверждённой приёмкой в расходах. Платёж без приёмки не учитывается.</p>
       {lines.map(l=><div key={l.id}>{l.name} · {money(l.plan)}<small>Смета за м² · {per(l.plan)}　Принято за м² · {per(actual(l.id))}</small></div>)}
       {!lines.length && <p>Разделы сметы не заполнены.</p>}
       <button className="button button--primary" onClick={()=>{setDetail(false);onNavigate('finance')}}>Открыть финансы</button></div></Modal>}
