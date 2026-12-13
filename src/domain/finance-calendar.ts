@@ -59,3 +59,22 @@ export function financeCalendarItems(state: AppState | Pick<AppState, 'financeEn
 }
 
 export const financeCalendarTotal = (items: FinanceCalendarItem[]) => items.reduce((sum, item) => sum + Math.round(item.remaining * 100), 0) / 100;
+
+/** One reminder per outstanding PPR funding row, using the original date even after rollover. */
+export function fundingAlerts(state: AppState, today: string, role: string) {
+  if (role !== 'management' || !state.treasury?.enabled) return [];
+  const ids = new Set((state.treasury.cashPlans ?? []).filter(p => p.kind === 'expense' &&
+    p.dateRule?.kind === 'stage_start').map(p => p.id));
+  if (!ids.size) return [];
+  return financeCalendarItems(state, today, 14).flatMap(item => {
+    const event = item.projectionEvent;
+    if (item.kind !== 'expense' || !item.remaining || event?.sourceType !== 'cash_plan' ||
+      !event.sourceId || !ids.has(event.sourceId) || event.excluded || item.group === 'later') return [];
+    const days = item.dueDate ? Math.round((Date.parse(item.dueDate) - Date.parse(today)) / 86400000) : null;
+    const label = days === null ? 'Нет даты' : days < 0 ? 'Сверить' : days === 0 ? 'Сегодня' :
+      days === 1 ? 'Завтра' : 'Через ' + days + (days < 5 ? ' дня' : ' дней');
+    const date = item.dueDate ? item.dueDate.split('-').reverse().join('.') : 'Указать срок';
+    const amount = item.remaining.toLocaleString('ru-RU', {maximumFractionDigits:2}) + ' ₽';
+    return [{ id:item.id, title:item.title, label, days, detail:date + ' · План ' + amount }];
+  });
+}
