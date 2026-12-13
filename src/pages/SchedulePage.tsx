@@ -1,3 +1,4 @@
+import { ScheduleComparison } from '../components/ScheduleComparison';
 import { setStageIllustration, StageIllustration } from '../components/StageIllustration';
 import { useModuleRepository } from '../useModuleRepository';
 import { createConstructionRepository } from '../infrastructure/module-project';
@@ -164,6 +165,7 @@ function ScheduleWithStages({ state, role, actor, userId, focusId, onChange, emb
       {preparationBlockers.length > 0 && <div className="schedule-scope" role="note"><LockKeyhole size={18} /><div><strong>До начала стройки завершите этап 0</strong><p>{preparationBlockers.join(' · ')}</p></div></div>}
       {forecast.unmappedWork.length > 0 && <div className="schedule-scope" role="note"><AlertTriangle size={18} /><div><strong>Прогноз сдачи дома пока неполный</strong><p>В сроки ППР ещё не включены: {forecast.unmappedWork.join(', ').toLocaleLowerCase('ru')}.</p></div></div>}
       {!forecast.end && forecast.issues.length > 0 && <div className="schedule-scope" role="note"><AlertTriangle size={18} /><div><strong>Для прогноза нужны уточнения</strong><p>{forecast.issues[0].message}</p></div></div>}
+      {role !== 'client' && <ScheduleComparison state={state} forecast={forecast} />}
       <ScheduleTimeline state={state} today={todayKey} role={role} userId={userId} actor={actor} onSelect={openStage} onOpenFinance={onOpenFinance} onOpenTask={onOpenTask} />
       <details className="schedule-reference"><summary>Исходный план и настройки ППР</summary><div className="schedule-reference__body"><BaselinePanel state={state} role={role} actor={actor} onChange={onChange} />{role !== 'client' && <button type="button" className="button button--secondary" onClick={() => setReviewing(true)}>Сверить состав работ и зависимости</button>}<details><summary>Как рассчитан прогноз</summary><p>Прогноз учитывает внесённые этапы, их длительность и зависимости. Без свежего остатка используется полная длительность этапа из ППР; дата может сдвигаться с наступлением нового дня.</p>{forecast.notes.map(note => <p key={note}>{note}</p>)}{forecast.issues.map((issue, index) => <p key={index}>{issue.message}</p>)}</details></div></details>
       <details className="schedule-reference"><summary>Состояние объекта и история наблюдений</summary><div className="schedule-reference__body"><SiteProgress state={state} actor={actor} role={role} onChange={onChange} /></div></details>

@@ -107,3 +107,21 @@ test('summary duration is not counted again and missing house works stay visible
   assert.deepEqual(result.unmappedWork, ['Инженерные системы', 'Внутренняя отделка']);
   assert.equal(automaticSchedule(state(), today).end, null);
 });
+
+test('site evidence anchors estimates without accepting work or inventing a completion day', () => {
+  const prep = stage('prep','2025-10-01','2025-10-06');
+  const base = stage('base','2026-01-01','2026-01-08');
+  const floor = stage('floor','2026-01-09','2026-01-18');
+  const s = state(prep,base,floor);
+  s.project.siteProgressHistory = [{ asOf:'2026-01-06', observedStageIds:['base'], completed:['base'], remaining:[] }];
+  const before = structuredClone(s);
+  const result = automaticSchedule(s,today);
+  assert.equal(result.end,'2026-02-19');
+  assert.equal(result.remainingStages,2);
+  assert.equal(result.rows.find(r=>r.id==='base').source,'observation');
+  assert.deepEqual(s,before);
+  floor.dependencyId='prep';
+  assert.equal(automaticSchedule(s,today).end,'2026-02-25');
+  base.status='rework';
+  assert.notEqual(automaticSchedule(s,today).rows.find(r=>r.id==='base').source,'observation');
+});
