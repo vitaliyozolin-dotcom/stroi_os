@@ -252,3 +252,19 @@ body .app-shell .page-container .home-directory .cash-home{font-weight:420;backg
  body .app-shell .page-container .task-row__date small{white-space:normal}
  body .app-shell .page-container .task-row{grid-template-columns:minmax(0,1fr) minmax(86px,32%)}
 }
+
+/* Names and filters need to remain readable with long project data. */
+body .app-shell .page-container .project-document-row :is(.project-document-row__main,.project-document-row__file,.project-document-row__links,.project-document-row__open){min-width:0;overflow-wrap:anywhere;white-space:normal}
+body .app-shell .page-container .project-document-row :is(.project-document-row__main,.project-document-row__file) strong{
+ display:block;overflow:visible;white-space:normal;text-overflow:clip;line-height:1.38;font-size:14px;font-weight:450}
+body .app-shell .page-container .project-document-row :is(.project-document-row__file strong,small,.project-document-row__links,.project-document-row__open>span){font-size:12px;line-height:1.45;font-weight:350}
+body .app-shell .page-container .project-document-row small{margin-top:4px}
+body .app-shell .page-container .task-filter-chips{flex-wrap:wrap;gap:6px;max-width:100%}
+body .app-shell .page-container .task-filter-chips button{font-size:13px;min-height:38px;white-space:normal;max-width:100%;overflow-wrap:anywhere;padding:7px 10px}
+body .app-shell .page-container .task-filter-chips button span{font-size:12px}
+body .app-shell .page-container .supply-pipeline__step{flex-direction:column;justify-content:flex-start;align-items:flex-start;gap:6px;text-align:left}
+body .app-shell .page-container .supply-pipeline__step>div{width:100%}
+body .app-shell .page-container .supply-pipeline__step>svg{display:none}
+body .app-shell .page-container .supply-pipeline__step>span{font-size:12px;font-weight:460}
+body .app-shell .page-container .supply-pipeline__step small{font-size:13px}
+body .app-shell .page-container .supply-pipeline__step strong{font-weight:450;line-height:1.32}
