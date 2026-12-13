@@ -86,6 +86,8 @@ function ScheduleWithStages({ state, role, actor, userId, focusId, onChange, emb
   const todayKey = useScheduleToday();
   const forecast = useMemo(() => automaticSchedule(state, todayKey), [state, todayKey]);
   const calculated = scheduleDisplayRow(selected, forecast);
+  const contractEnd = selected.baseline?.source === 'document' && /договор/i.test(selected.baseline.note) ? selected.baseline.end : null;
+  const delta = calculated.end && !calculated.point ? baselineDays(calculated.end, selected.planEnd) : null;
   const preparationBlockers = constructionLaunchBlockers(state);
   const dependencyIssue = stageDependencyIssue(state, selected, selected.status === 'awaiting_inspection' ? 'finish' : 'start', todayKey);
   const contractDelay = forecast.kind === 'observed' ? null : baselineDays(forecast.end, state.project.targetDate);
@@ -139,7 +141,7 @@ function ScheduleWithStages({ state, role, actor, userId, focusId, onChange, emb
 
   const renderActions = () => {
     if (role === 'client' || selected.status === 'accepted' || role !== 'management' && selected.schedule && selected.schedule.reporterId !== userId) return null;
-    if (selected.status === 'ready' || selected.status === 'not_ready') return <button className="button button--primary" type="button" onClick={() => setStageAction('start')}><Play size={17} /> Зафиксировать начало</button>;
+    if (selected.status === 'ready' || selected.status === 'not_ready') return <button className="button button--primary" type="button" onClick={() => setStageAction('start')}><Play size={17} /> Начать этап</button>;
     if (selected.status === 'in_progress' || selected.status === 'rework') return (
       <button className="button button--primary" type="button" onClick={() => setStageAction('complete')}><Send size={17} /> Зафиксировать выполнение</button>
     );
@@ -205,19 +207,16 @@ function ScheduleWithStages({ state, role, actor, userId, focusId, onChange, emb
               <StatusBadge label={stageStatusLabel[selected.status]} tone={statusTone(selected.status)} />
             </div>
             <div className="stage-detail__progress"><ProgressBar value={selected.progress} tone={selected.status === 'rework' ? 'red' : 'green'} /><strong>{selected.progress}%</strong></div>
+            <div className="stage-dates">
+              <div><small>Договор</small><strong>{contractEnd ? formatDate(contractEnd, true) : 'Нет даты'}</strong></div>
+              <div><small>Внутренний план</small><strong>{selected.planEnd ? formatDate(selected.planEnd, true) : 'Нет даты'}</strong></div>
+              <div><small>{calculated.basis}</small><strong>{calculated.end ? formatDate(calculated.end, true) : '—'}</strong></div>
+              <div><small>К плану</small><strong className={delta !== null && delta > 0 ? 'danger-text' : ''}>{delta === null ? '—' : delta === 0 ? 'В срок' : planShiftLabel(delta)}</strong></div>
+            </div>
             <div className="stage-facts">
-              <div><Clock3 size={18} /><span><small>{calculated.basis}</small><strong>{calculated.end ? formatDate(calculated.end, true) : '—'}</strong></span></div>
               <div><UserRound size={18} /><span><small>Ответственный</small>{selectedCounterparty ? <button type="button" className="entity-link entity-link--compact" onClick={() => setCounterpartyId(selectedCounterparty.id)}>{selected.responsible}</button> : <strong>{selected.responsible}</strong>}</span></div>
             </div>
-            <details className="stage-disclosure"><summary>Плановые даты и переносы</summary><div className="stage-facts">
-              <div><CalendarDays size={18} /><span><small>План 0 этапа</small><strong>{selected.baseline ? `${selected.baseline.start ? formatDate(selected.baseline.start) : '—'} — ${formatDate(selected.baseline.end)}` : 'Не зафиксирован'}</strong></span></div>
-              <div><Clock3 size={18} /><span><small>Перенос окончания к Плану 0</small><strong>{planShiftLabel(baselineDays(selected.planEnd, selected.baseline?.end))}</strong></span></div>
-              <div><CalendarDays size={18} /><span><small>Действующий план</small><strong>{formatDate(selected.planStart)} — {formatDate(selected.planEnd)}</strong></span></div>
-              <div><Clock3 size={18} /><span><small>Ручная оценка окончания</small><strong>{selected.forecastEnd ? formatDate(selected.forecastEnd) : 'Не указана'}</strong></span></div>
-              <div><Play size={18} /><span><small>Фактическое начало</small><strong>{selected.actualStart ? formatDate(selected.actualStart) : 'Не зафиксировано'}</strong></span></div>
-              <div><CheckCircle2 size={18} /><span><small>Фактическое выполнение</small><strong>{selected.completedOn || selected.actualEnd ? formatDate(selected.completedOn || selected.actualEnd!) : observedBy ? 'Готово к ' + formatDate(observedBy) : 'Дата неизвестна'}</strong></span></div>
-              <div><ShieldCheck size={18} /><span><small>Приёмка результата</small><strong>{selected.acceptedAt && Number.isFinite(Date.parse(selected.acceptedAt)) ? formatDate(planToday(new Date(selected.acceptedAt))) : 'Не зафиксирована'}</strong></span></div>
-            </div></details>
+
             {selected.schedule && selected.schedule.dependencies.length > 0 && <div className="dependency-note"><Link2 size={18} /><span><small>Начинается после</small><strong>{selected.schedule.dependencies.map(link => { const previous = state.stages.find(stage => stage.id === link.stageId); return `${previous ? scheduleStageTitle(previous) : 'Неизвестный этап'}${link.lagDays ? ` + ${link.lagDays} дн.` : ''}`; }).join(' · ')}</strong></span></div>}
             {!selected.schedule && selected.dependency && <div className="dependency-note"><Link2 size={18} /><span><small>Зависимость</small><strong>{selected.dependency}</strong></span></div>}
             {selected.blocker && (
@@ -231,9 +230,18 @@ function ScheduleWithStages({ state, role, actor, userId, focusId, onChange, emb
             {dependencyIssue && selected.status !== 'accepted' && <div className="dependency-note"><LockKeyhole size={18} /><span><small>Условие перехода</small><strong>{dependencyIssue}</strong></span></div>}
             <div className="stage-detail__actions">{renderActions()}</div>
             {selected.schedule && (role === 'management' || role === 'foreman' && Boolean(userId && selected.schedule.reporterId === userId)) && !['accepted', 'awaiting_inspection'].includes(selected.status) && <button type="button" className="button button--secondary stage-date-edit" onClick={() => setReviewing(true)}>Уточнить остаток и прогноз</button>}
-            {role === 'management' && <button type="button" className="button button--secondary stage-date-edit" onClick={openDateEdit}><Pencil size={16} /> Изменить план и оценку срока</button>}
+            {role === 'management' && <button type="button" className="button button--secondary stage-date-edit" onClick={openDateEdit}><Pencil size={16} /> Изменить сроки</button>}
           </article>
 
+            <details className="stage-disclosure"><summary>Плановые даты и переносы</summary><div className="stage-facts">
+              <div><CalendarDays size={18} /><span><small>План 0 этапа</small><strong>{selected.baseline ? `${selected.baseline.start ? formatDate(selected.baseline.start) : '—'} — ${formatDate(selected.baseline.end)}` : 'Не зафиксирован'}</strong></span></div>
+              <div><Clock3 size={18} /><span><small>Перенос окончания к Плану 0</small><strong>{planShiftLabel(baselineDays(selected.planEnd, selected.baseline?.end))}</strong></span></div>
+              <div><CalendarDays size={18} /><span><small>Действующий план</small><strong>{formatDate(selected.planStart)} — {formatDate(selected.planEnd)}</strong></span></div>
+              <div><Clock3 size={18} /><span><small>Ручная оценка окончания</small><strong>{selected.forecastEnd ? formatDate(selected.forecastEnd) : 'Не указана'}</strong></span></div>
+              <div><Play size={18} /><span><small>Фактическое начало</small><strong>{selected.actualStart ? formatDate(selected.actualStart) : 'Не зафиксировано'}</strong></span></div>
+              <div><CheckCircle2 size={18} /><span><small>Фактическое выполнение</small><strong>{selected.completedOn || selected.actualEnd ? formatDate(selected.completedOn || selected.actualEnd!) : observedBy ? 'Готово к ' + formatDate(observedBy) : 'Дата неизвестна'}</strong></span></div>
+              <div><ShieldCheck size={18} /><span><small>Приёмка результата</small><strong>{selected.acceptedAt && Number.isFinite(Date.parse(selected.acceptedAt)) ? formatDate(planToday(new Date(selected.acceptedAt))) : 'Не зафиксирована'}</strong></span></div>
+            </div></details>
           {(stageTasks.length > 0) && <details className="stage-disclosure"><summary>Задачи · {stageTasks.filter(taskDone).length}/{stageTasks.length}</summary><div className="stage-disclosure__body">
             {stageTasks.length ? <div className="gate-list">{stageTasks.map((task) => <div key={task.id}><span className={`gate-list__icon gate-list__icon--${taskDone(task) ? 'accepted' : task.status === 'waiting' ? 'rework' : 'pending'}`}>{taskDone(task) ? <CheckCircle2 size={17} /> : <ListTodo size={17} />}</span><span>{onOpenTask ? <button type="button" className="entity-link" onClick={() => { setDetailOpen(false); onOpenTask(task.id); }}>{task.title}</button> : <strong>{task.title}</strong>}<small>{task.assigneeName} · срок {formatDate(task.dueDate, true)} · {task.status === 'canceled' ? 'отменено' : task.status === 'done' ? 'выполнено' : task.status === 'in_progress' ? 'в работе' : task.status === 'review' ? 'на проверке' : task.status === 'waiting' ? 'есть препятствие' : 'запланировано'}</small></span></div>)}</div> : <div className="locked-gate"><ListTodo size={22} /><p>Задачи связываются с этапом в разделе «Задачи». При старте сохраняются существующие контрольные точки.</p></div>}
           </div></details>}
@@ -254,8 +262,11 @@ function ScheduleWithStages({ state, role, actor, userId, focusId, onChange, emb
 
           {(stageProcurement.length + stageDocuments.length > 0) && <details className="stage-disclosure"><summary>Снабжение и документы · {stageProcurement.length + stageDocuments.length}</summary><div className="stage-disclosure__body">
             <div className="gate-list">
-              {stageProcurement.slice(0, 4).map((item) => <div key={item.id}><span className={`gate-list__icon gate-list__icon--${['accepted', 'issued'].includes(item.status) ? 'accepted' : item.risk ? 'rework' : 'pending'}`}><PackageSearch size={17} /></span><span><strong>{item.item}</strong><small>Нужно к {formatDate(item.neededBy, true)} · {item.risk ? `риск: ${item.risk}` : item.status}</small></span></div>)}
-              {stageDocuments.slice(0, 4).map((item) => <div key={item.id}><span className={`gate-list__icon gate-list__icon--${item.status === 'signed' ? 'accepted' : 'pending'}`}><ShieldCheck size={17} /></span><span><strong>{item.name}</strong><small>{item.type} · {item.status === 'signed' ? 'подписан' : 'актуальный'}</small></span></div>)}
+              {stageProcurement.map((item) => <div key={item.id}><span className={`gate-list__icon gate-list__icon--${['accepted', 'issued'].includes(item.status) ? 'accepted' : item.risk ? 'rework' : 'pending'}`}><PackageSearch size={17} /></span><span><strong>{item.item.length > 90 ? 'Комплект · ' + scheduleStageTitle(selected) : item.item}</strong>
+                <small>Нужно к {formatDate(item.neededBy, true)} · {supplyLabels[item.status] ?? 'Статус уточняется'}</small>
+                {item.risk && <small className="danger-text">Риск · {item.risk}</small>}
+                {item.item.length > 90 && <details className="supply-lines"><summary>Состав</summary><ul>{item.item.split(/;\s*/).filter(Boolean).map((part,i) => <li key={i}>{part}</li>)}</ul></details>}</span></div>)}
+              {stageDocuments.map((item) => <div key={item.id}><span className={`gate-list__icon gate-list__icon--${item.status === 'signed' ? 'accepted' : 'pending'}`}><ShieldCheck size={17} /></span><span><strong>{item.name}</strong><small>{item.type} · {item.status === 'signed' ? 'подписан' : 'актуальный'}</small></span></div>)}
               {!stageProcurement.length && !stageDocuments.length && <div className="locked-gate"><PackageSearch size={22} /><p>Связанные закупки и документы появятся здесь автоматически по `stageId`.</p></div>}
             </div>
           </div></details>}
@@ -266,7 +277,7 @@ function ScheduleWithStages({ state, role, actor, userId, focusId, onChange, emb
                 {checkpoints.map((item) => (
                   <div key={item.id}>
                     <span className={`gate-list__icon gate-list__icon--${item.status}`}>{item.status === 'accepted' ? <CheckCircle2 size={17} /> : item.status === 'rework' ? <AlertTriangle size={17} /> : <ShieldCheck size={17} />}</span>
-                    <span><strong>{item.title}</strong><small>{item.zone} · {item.photos.length}/{item.requiredShots.length} фото</small></span>
+                    <span><strong>{item.title}</strong><small>{item.zone} · {item.requiredShots.length ? 'Фото · '+item.photos.length+' из '+item.requiredShots.length : item.photos.length ? 'Фото · '+item.photos.length : 'Требования к фото не заданы'}</small></span>
                   </div>
                 ))}
               </div>
@@ -275,7 +286,7 @@ function ScheduleWithStages({ state, role, actor, userId, focusId, onChange, emb
             )}
           </div></details>}
 
-          <details className="stage-disclosure"><summary>Исходная запись и история</summary><div className="stage-disclosure__body"><p>{selected.name}</p>{selected.completionNote && <p>{selected.completionNote}</p>}{selected.planHistory?.slice().reverse().map((entry, index) => <p key={`plan-${index}`}>{entry.before || '—'} → {entry.after || '—'} · {entry.reason}<small>{entry.actor} · {formatDate(entry.at.slice(0, 10))}</small></p>)}{selected.scheduleHistory?.slice().reverse().map((entry, index) => <p key={`site-${index}`}>{entry.note}<small>{entry.actor} · {formatDate(entry.at.slice(0, 10))}</small></p>)}</div></details>
+          <details className="stage-disclosure"><summary>История изменений</summary><div className="stage-disclosure__body"><p>{selected.name}</p>{selected.completionNote && <p>{selected.completionNote}</p>}{selected.planHistory?.slice().reverse().map((entry, index) => <div className="change-row" key={'plan-'+index}><strong>{historyDate(entry.before)} → {historyDate(entry.after)}</strong><small>{entry.actor} · {formatDate(entry.at.slice(0, 10),true)}</small><p>{historyText(entry.reason)}</p></div>)}{selected.scheduleHistory?.slice().reverse().map((entry, index) => <p key={`site-${index}`}>{historyText(entry.note)}<small>{entry.actor} · {formatDate(entry.at.slice(0, 10))}</small></p>)}</div></details>
       </StageDrawer>}
       {counterpartyId && <CounterpartyModal state={state} counterpartyId={counterpartyId} onClose={() => setCounterpartyId(null)} />}
       {editingDates && <Modal title={`График: ${selected.shortName}`} subtitle="Действующий план можно перенести с причиной. План 0 остаётся неизменным." onClose={() => setEditingDates(false)}><form className="modal-form" onSubmit={saveDates}>
@@ -311,4 +322,16 @@ function StageDrawer({ title, children, onClose }: { title: string; children: Re
     <header className="schedule-drawer__header"><div><span className="eyebrow">Карточка этапа</span><h2>{title}</h2></div><button type="button" className="icon-button" aria-label="Закрыть карточку этапа" onClick={onClose}><X size={20} /></button></header>
     <div className="schedule-drawer__body">{children}</div>
   </dialog>;
+}
+
+const supplyLabels: Record<string,string> = {
+  need:'Потребность', rfq:'Сбор цен', ordered:'Заказано', in_transit:'В пути',
+  delivered:'Доставлено', accepted:'Принято', issued:'Выдано в работу',
+};
+function historyDate(value?: string | null) {
+  return value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? formatDate(value,true) : value || '—';
+}
+function historyText(value?: string | null) {
+  return value?.split(/(https:\/\/t\.me\/[\w/]+(?:\?[\w=&-]+)?)/g).map((part,index) =>
+    index % 2 ? <a key={index} href={part} target="_blank" rel="noopener noreferrer">Открыть в Telegram</a> : part);
 }

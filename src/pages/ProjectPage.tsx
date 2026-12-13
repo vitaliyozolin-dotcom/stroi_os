@@ -159,13 +159,15 @@ export function ProjectPage({
   return (
     <div className="page-stack project-passport-page">
       <header className="project-cover">
-        <div><small>Проект</small><h1>{projectDisplayName(state.project)}</h1>
+        <div><h1>{projectDisplayName(state.project)}</h1>
           <p>{state.project.code} · {state.project.unknownFields?.includes('area') ? 'Площадь уточняется' : `${state.project.area} м²`}</p>
           {state.project.model && <p>{state.project.model}</p>}
         </div>
   
       </header>
-      {session.role !== 'client' && <button type="button" className="button button--primary project-upload" onClick={() => setShowUpload(true)}><UploadCloud size={17} /> Загрузить документ</button>}
+      <button type="button" className="directory-link project-now" onClick={() => onNavigate('schedule', activeStages[0]?.id)}>
+        <CalendarRange size={19}/><span><small>Работы сейчас</small>{activeStages[0]?.name || 'Открыть график работ'}</span><ChevronRight size={16}/>
+      </button>
       <ProjectAssignments key={state.project.id} state={state} role={session.role} onChange={onChange} />
       <div className="section-directory">
       <details className="compact-group"><summary><House size={20} />Паспорт объекта<ChevronRight size={16} /></summary>
@@ -203,6 +205,7 @@ export function ProjectPage({
       <details className="compact-group"><summary><Layers size={20} />Этапы и готовность<ChevronRight size={16} /></summary><div id="project-preparation"><PreparationWizard state={state} actor={session.name} role={session.role} onChange={onChange} /></div></details>
       {showPhotoUpload && <FieldReportUpload state={state} actor={session.name} role={session.role} onChange={onChange} onClose={() => setShowPhotoUpload(false)} />}
       <details className="compact-group"><summary><FolderOpen size={20} />Документы<ChevronRight size={16} /></summary>
+      {session.role !== 'client' && <button type="button" className="button button--secondary project-upload" onClick={() => setShowUpload(true)}><UploadCloud size={17} /> Загрузить документ</button>}
       <section className="panel project-documents-panel" id="project-documents">
         <SectionHeader
           eyebrow="Документооборот"

@@ -1,3 +1,20 @@
+:root:root{
+  --font-ui:var(--ikioma-font-ui);
+  --surface-page:var(--ikioma-surface-page);
+  --surface-card:var(--ikioma-surface-card);
+  --action-primary:var(--ikioma-action-primary);
+  --surface-selected:var(--ikioma-surface-selected);
+  --text-primary:var(--ikioma-text-primary);
+  --radius-surface:var(--ikioma-radius-surface);
+  --radius-control:var(--ikioma-radius-control);
+  --hero-shade:var(--ikioma-hero-shade);
+  --hero-text:var(--ikioma-hero-text);
+  --cash-bg:var(--ikioma-cash-bg);
+  --cash-label:var(--ikioma-cash-label);
+  --cash-rule:var(--ikioma-cash-rule);
+  --radius-cover:var(--ikioma-radius-cover);
+  --radius-dot:var(--ikioma-radius-dot);
+}
 @font-face{font-family:Geologica;src:url('/brand/Geologica.woff') format('woff');font-weight:100 900;font-display:swap}
 body .app-shell,body dialog{font-family:var(--font-ui);font-weight:350;letter-spacing:-.015em}
 body .app-shell .page-container :is(h1,h2),body .modal h2{font-weight:460;letter-spacing:-.035em}
@@ -129,3 +146,59 @@ body .modal .notification-list button{border-radius:0}
 .app-shell .page-container .operations-summary>article small{font-size:12px}
 }
 @media(max-width:380px){.app-shell .mobile-app-title img{display:none}.app-shell .page-container .task-row{padding:11px 9px}.app-shell .page-container .a-toolbar strong{font-size:15px}}
+
+
+/* Shared presentation includes portals and native dialogs. */
+body :is(.app-shell,dialog,.modal,.finance-drawer) :is(input,textarea,select,button,summary){font-family:var(--font-ui)}
+body :is(.modal,.finance-drawer,.schedule-drawer,.compact-group) :is(h2,h3,strong,.button,.field__label,summary){font-weight:440;letter-spacing:-.02em}
+body :is(.modal,.finance-drawer,.schedule-drawer) :is(.button,.icon-button){min-height:var(--touch-size);border-radius:var(--radius-control);font-size:14px}
+body :is(.modal,.finance-drawer,.schedule-drawer) :is(h2,h3,.field__label,.entity-link,p,small,strong,summary){overflow-wrap:anywhere}
+body :is(.modal__header,.finance-drawer__header,.schedule-drawer__header) h2{font-size:20px;line-height:1.24;letter-spacing:-.035em;margin:0;font-weight:470}
+body :is(.modal,.finance-drawer,.schedule-drawer) .field__label{font-size:14px;color:var(--text-secondary)}
+body :is(.app-shell,dialog,.finance-drawer) details:not(.compact-group):not(.step-card__fields details)>summary:not(:has(svg)){
+ display:flex;align-items:center;gap:8px;cursor:pointer;min-height:var(--touch-size);list-style:none;font-weight:440;font-size:14px}
+body :is(.app-shell,dialog,.finance-drawer) details>summary:not(:has(svg))::-webkit-details-marker{display:none}
+body :is(.app-shell,dialog,.finance-drawer) details:not(.compact-group):not(.step-card__fields details)>summary:not(:has(svg))::after{
+ content:"";width:7px;height:7px;flex:none;margin:0 6px 0 auto;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg)}
+body :is(.app-shell,dialog,.finance-drawer) details[open]:not(.compact-group):not(.step-card__fields details)>summary:not(:has(svg))::after{transform:rotate(45deg)}
+body .schedule-drawer{background:var(--surface-page);color:var(--text-primary);scroll-padding-top:84px}
+body .schedule-drawer__header{padding:16px 20px;gap:12px;align-items:center;background:var(--surface-card)}
+body .schedule-drawer__header .eyebrow{display:none}
+body .schedule-drawer__body{padding:12px 14px calc(28px + env(safe-area-inset-bottom))}
+body .schedule-drawer .stage-detail{background:var(--surface-card);padding:14px;border:0;border-radius:var(--radius-surface);margin:0 0 10px}
+body .schedule-drawer .stage-detail__progress{margin:12px 0}
+body .schedule-drawer .stage-dates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:13px;background:var(--surface-selected);border-radius:var(--radius-control)}
+body .schedule-drawer .stage-dates :is(strong,small){display:block;font-size:14px}
+body .schedule-drawer :is(.stage-dates,.stage-facts,.gate-list,.change-row) small{display:block;color:var(--text-secondary);font-size:13px;line-height:1.4;margin:0 0 3px}
+body .schedule-drawer .stage-facts{display:grid;grid-template-columns:minmax(0,1fr);margin:8px 0;gap:0}
+body .schedule-drawer .stage-facts>div{display:flex;align-items:flex-start;gap:10px;padding:7px 0}
+body .schedule-drawer .stage-facts>div svg{flex:none}
+body .schedule-drawer .stage-detail__actions{margin-top:10px}
+body .schedule-drawer .stage-date-edit{background:transparent;color:var(--action-primary);border:0;margin:0;box-shadow:none}
+body .schedule-drawer .stage-disclosure{background:var(--surface-card);padding:2px 14px;border:0;border-bottom:1px solid var(--border-subtle);font-size:14px}
+body .schedule-drawer .stage-disclosure:first-of-type{border-radius:var(--radius-surface) var(--radius-surface) 0 0}
+body .schedule-drawer .stage-disclosure:last-of-type{border-radius:0 0 var(--radius-surface) var(--radius-surface);border:0}
+body .stage-disclosure>summary{color:var(--text-primary)}
+body .stage-disclosure__body{padding:4px 0 12px}
+body .schedule-drawer .gate-list>div{display:flex;align-items:flex-start;gap:10px;padding:8px 0}
+body .schedule-drawer .gate-list>div>span:last-child{min-width:0;flex:1}
+body .schedule-drawer .gate-list strong{font-size:14px;line-height:1.4}
+body .schedule-drawer .gate-list__icon--pending{background:var(--surface-selected);color:var(--action-primary)}
+body .schedule-drawer .supply-lines ul{padding-left:16px;margin:0;overflow-wrap:anywhere}
+body .schedule-drawer .supply-lines li{margin-bottom:8px}
+.change-row{padding:12px 0;border-top:1px solid var(--border-subtle)}
+.change-row p{margin:6px 0 0}
+.stage-disclosure a{color:var(--action-primary);text-decoration:underline}
+.app-shell .page-container .project-now{display:flex;align-items:center;gap:12px;background:var(--surface-card);border:0;border-radius:var(--radius-surface);text-align:left;font-size:15px;font-weight:440;overflow-wrap:anywhere}
+.project-now small{display:block;color:var(--text-secondary);font-size:13px;font-weight:350}
+.project-now svg:last-child{margin-left:auto}
+.app-shell .project-passport-page .project-upload{margin:8px 16px;width:calc(100% - 32px)}
+.app-shell .page-container .cash-actions .button{flex:1 1 auto}
+.app-shell .page-container .simple-cash .payment-state{display:block;border-top:1px solid var(--cash-rule);padding-top:10px;margin-top:8px;overflow-wrap:anywhere}
+.app-shell .page-container .cash-list li b{font-weight:460;overflow-wrap:anywhere}
+@media(max-width:760px){
+ body :is(.app-shell,dialog,.finance-drawer) :is(select,textarea,input:not([type=checkbox],[type=radio])){font-size:16px}
+ body .app-shell .page-container .simple-cash{gap:10px}
+ body .app-shell .page-container .simple-cash .cash-totals{padding:14px}
+ body .app-shell .page-container .project-cover h1{overflow-wrap:anywhere}
+}

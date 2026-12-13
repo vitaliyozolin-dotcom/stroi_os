@@ -8,7 +8,7 @@ export default defineConfig({
       name: 'workspace-layout-layer',
       enforce: 'pre',
       transform(source, id) {
-        if (id.includes('/src/') && id.endsWith('.css') && !id.endsWith('/workspace-theme.css')) {
+        if (id.includes('/src/') && id.endsWith('.css') && !id.endsWith('/workspace-theme.css') && !id.endsWith('/variant-a.css')) {
           return { code: '@layer workspace-layout {' + source + '}', map: null };
         }
       },

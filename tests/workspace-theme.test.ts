@@ -16,7 +16,6 @@ const legacy = new Set([
   'components/schedule-timeline.css',
   'components/schedule-work-views.css',
   'components/shared-payment.css',
-  'components/simple-cash.css',
   'components/task-kanban.css',
   'components/treasury-panel.css',
   'components/treasury-planning.css',
@@ -29,7 +28,6 @@ const legacy = new Set([
   'pages/marketing-funnel.css',
   'pages/operations-pages.css',
   'pages/overview-dashboard.css',
-  'pages/schedule-page.css',
   'project-sections.css',
   'styles.css',
 ]);
@@ -58,3 +56,4 @@ test('workspace and access screens reference the same public theme', () => {
   }
   assert.match(readFileSync('public' + match[0], 'utf8'), /--radius-surface:\s*14px/);
 });
+
