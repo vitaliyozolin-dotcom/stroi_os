@@ -268,3 +268,32 @@ body .app-shell .page-container .supply-pipeline__step>svg{display:none}
 body .app-shell .page-container .supply-pipeline__step>span{font-size:12px;font-weight:460}
 body .app-shell .page-container .supply-pipeline__step small{font-size:13px}
 body .app-shell .page-container .supply-pipeline__step strong{font-weight:450;line-height:1.32}
+
+/* Owner overview and compact schedule */
+.oa .oa-date{grid-column:1;grid-row:3}
+.oa .oa-tasks{grid-column:2;grid-row:3/5}
+.oa .oa-cash{grid-row:2;padding:0}
+.oa .oa-date span{color:inherit}
+.oa .oa-date .risk,.oa .risk,.app-shell .a-plan>button .risk{color:var(--warning-text);font-weight:500}
+.app-shell .a-plan>button>small{grid-column:1/-1;text-align:left;color:var(--text-secondary);font:inherit}
+.oa .oa-split{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:6px}
+.oa .oa-split b{font-size:clamp(14px,3.8vw,19px)}
+.app-shell .page-container .owner-funding .fund-line{border-top:1px solid var(--cash-rule);padding-top:7px;margin-top:3px;flex-wrap:wrap;gap:4px}
+.app-shell .page-container .fund-line b{color:var(--hero-text);font-size:15px;white-space:nowrap;font-weight:470;letter-spacing:-.02em}
+.app-shell .page-container .owner-funding .fund-line span{display:block;flex:1 1 54%;overflow-wrap:anywhere}
+.oa .owner-funding strong{margin:0}
+@media(max-width:1020px){
+ .oa .oa-cover{padding:12px 16px 27px}
+ .oa .oa-cover .oa-name{font-size:30px}
+ .oa .oa-cover button{min-height:34px}
+ .oa .oa-unit,.oa .oa-date,.oa .oa-tasks{padding:5px 14px}
+ .oa .oa-unit button,.oa .oa-date button{min-height:40px}
+ .app-shell .page-container .oa .owner-funding{padding:12px 14px}
+ .app-shell .page-container .oa .owner-funding strong{font-size:26px;margin:0}
+ .oa .oa-split small{font-size:12px}
+ .oa .oa-tasks strong{font-size:16px}
+}
+@media(max-width:370px){
+ .oa .oa-split{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .oa .oa-split svg{display:none}
+}
