@@ -212,3 +212,5 @@
   border-bottom: 1px solid var(--border);
   background: var(--surface);
 }
+
+:root:root{--font-ui:Geologica,-apple-system,system-ui,sans-serif;--app-font:var(--font-ui);--surface-page:#f7f6f1;--surface-card:#fffefa;--action-primary:#1a4939;--surface-selected:#e8eee5;--text-primary:#172c24;--radius-surface:21px;--radius-control:14px;--hero-shade:#071d16df;--hero-text:#fff;--cash-bg:#183e31;--cash-label:#deebde;--cash-rule:#ffffff30;--radius-cover:26px;--radius-dot:50%;}

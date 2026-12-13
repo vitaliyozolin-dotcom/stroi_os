@@ -64,7 +64,7 @@ export function OwnerHome({state,today,onNavigate,onOpenProjects}:{
     <div className="oa-tasks">
       <button onClick={()=>onNavigate('tasks')}><strong>Текущие задачи</strong><small>Открыто {tasks.length}</small><ChevronRight size={15}/></button>
       {tasks.slice(0,2).map(t=><button key={t.id} onClick={()=>onNavigate('tasks',t.id)}>
-        {isTaskOverdue(t,today)?<CalendarRange size={19} color="#aa4a19"/>:<ListTodo size={19}/>}
+        {isTaskOverdue(t,today)?<CalendarRange size={19} color="var(--warning-text)"/>:<ListTodo size={19}/>}
         <span>{t.title}<small>{isTaskOverdue(t,today)?'Просрочено · ':''}{day(t.dueDate)}{t.assigneeName && ' · '+t.assigneeName}</small></span><ChevronRight size={15}/></button>)}
       {!tasks.length && <small>Все задачи закрыты или ещё не созданы</small>}
     </div>
