@@ -205,3 +205,27 @@ test('enabled calendar uses seven forecast days after its end-of-day cutoff', as
   assert.equal(byId.get('seventh')?.group, 'next7');
   assert.equal(byId.get('eighth')?.group, 'later');
 });
+
+import { fundingAlerts } from '../src/domain/finance-calendar.ts';
+test('PPR alerts follow stage moves and hide covered plans, disabled plans and non-management details', () => {
+  const s = fixture([]);
+  s.stages[0].planStart='2026-10-13';
+  const p = {id:'plan',name:'Контур',kind:'expense',amountCents:10000,category:'uncontracted_work',certainty:'expected',source:'test',
+    dateRule:{kind:'stage_start',stageId:s.stages[0].id,calendar:'calendar',offsetDays:0}};
+  s.treasury={version:1,enabled:true,accounts:[],entryPlans:[],costEstimates:[],cashPlans:[p]};
+  const alerts=(date,role='management')=>fundingAlerts(s,date,role);
+  for(const role of ['client','foreman']) assert.deepEqual(alerts('2026-10-06',role),[]);
+  assert.equal(alerts('2026-10-06')[0].days,7);
+  assert.equal(alerts('2026-10-10')[0].label,'Через 3 дня');
+  assert.equal(alerts('2026-10-12')[0].label,'Завтра');
+  assert.equal(alerts('2026-10-13')[0].label,'Сегодня');
+  assert.equal(alerts('2026-10-14')[0].label,'Сверить');
+  s.stages[0].planStart='2026-10-30';
+  assert.equal(alerts('2026-10-06').length,0);
+  s.treasury.enabled=false;
+  assert.equal(alerts('2026-10-29').length,0);
+  s.treasury.enabled=true;
+  s.financeEntries=[entry({status:'paid',paidAmount:100})];
+  p.coverage=[{entryId:'e',amountCents:10000}];
+  assert.equal(alerts('2026-10-29').length,0);
+});

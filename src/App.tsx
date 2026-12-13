@@ -1,3 +1,4 @@
+import { fundingAlerts } from './domain/finance-calendar';
 import { useScheduleToday } from './components/ProjectScheduleDates';
 import { projectDisplayName } from './domain/project-naming.js';
 import { useSession } from './presentation/useSession';
@@ -138,14 +139,15 @@ function App() {
     return fullNavigation.filter((item) => item.id !== 'settings' && item.id !== 'client');
   }, [role]);
 
+  const funding = useMemo(() => fundingAlerts(state, todayKey, role), [state, todayKey, role]);
   const notificationCount = useMemo(() => {
     const overdue = role === 'client' ? 0 : state.tasks.filter((task) => isTaskOverdue(task, todayKey)).length;
     const quality = state.checkpoints.filter((item) => item.status === 'rework').length;
     const supply = role === 'client' ? 0 : state.procurement.filter((item) => item.risk).length;
     const schedule = role === 'client' ? 0 : state.stages.filter((item) => ['blocked', 'rework', 'awaiting_inspection'].includes(item.status)).length;
     const leads = role === 'management' ? state.leads.filter((item) => item.stage === 'new').length : 0;
-    return overdue + quality + supply + schedule + leads;
-  }, [role, state.checkpoints, state.leads, state.procurement, state.stages, state.tasks, todayKey]);
+    return funding.length + overdue + quality + supply + schedule + leads;
+  }, [funding.length, role, state.checkpoints, state.leads, state.procurement, state.stages, state.tasks, todayKey]);
 
   const navigate = (nextPage: PageId, entityId?: string) => {
     setProfileOpen(false);
@@ -294,6 +296,11 @@ function App() {
       {notificationsOpen && (
         <Modal title="Центр уведомлений" subtitle="Каждое событие открывает конкретную задачу, этап, закупку или карточку." onClose={() => setNotificationsOpen(false)}>
           <div className="notification-list">
+            {funding.map(item => <button key={'ppr-' + item.id} type="button" onClick={() => { setNotificationsOpen(false); navigate('finance', 'funding-calendar'); }}>
+              <span><CalendarRange size={18} /></span>
+              <div><strong>{item.title}</strong><small>{item.detail}</small></div>
+              <StatusBadge label={item.label} tone={item.days === null || item.days <= 1 ? 'danger' : item.days <= 7 ? 'warning' : 'blue'} />
+            </button>)}
             {role !== 'client' && state.tasks.filter((task) => isTaskOverdue(task, todayKey)).map((task) => <button type="button" key={task.id} onClick={() => { setNotificationsOpen(false); navigate('tasks', task.id); }}><span><ListTodo size={18} /></span><div><strong>{task.title}</strong><small>{task.assigneeName} · срок {new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short' }).format(new Date(task.dueDate))}</small></div><StatusBadge label="Просрочено" tone="danger" /></button>)}
             {state.checkpoints.filter((item) => item.status === 'rework').map((item) => <button type="button" key={item.id} onClick={() => { setNotificationsOpen(false); navigate('quality', item.id); }}><span><AlertTriangle size={18} /></span><div><strong>{item.title}</strong><small>Контроль качества · требуется доработка</small></div><StatusBadge label="Важно" tone="danger" /></button>)}
             {role !== 'client' && state.stages.filter((item) => ['blocked', 'rework', 'awaiting_inspection'].includes(item.status)).map((item) => <button type="button" key={item.id} onClick={() => { setNotificationsOpen(false); navigate('schedule', item.id); }}><span><CalendarRange size={18} /></span><div><strong>{item.name}</strong><small>{item.status === 'blocked' ? item.blocker ?? 'Этап заблокирован' : item.status === 'rework' ? 'Этап возвращён на доработку' : 'Этап ожидает приёмки'}</small></div><StatusBadge label={item.status === 'awaiting_inspection' ? 'Проверить' : 'График'} tone={item.status === 'awaiting_inspection' ? 'blue' : 'danger'} /></button>)}
