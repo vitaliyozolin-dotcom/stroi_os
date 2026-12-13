@@ -18,6 +18,15 @@ export function validateStageControl(previous, next, identity, now = new Date().
       || !text(row.source) || row.source.length > 500
       || ![row.completed, row.remaining].every(list => Array.isArray(list) && list.length <= 50 && list.every(item => text(item) && item.length <= 250))
       || !row.completed.length && !row.remaining.length) return 'Управление записывает актуальное состояние с датой, источником и списком работ.';
+    if (row.observedStageIds !== undefined) {
+      const ids = row.observedStageIds;
+      if (!Array.isArray(ids) || !ids.length || ids.length > row.completed.length || new Set(ids).size !== ids.length ||
+        ids.some(id => {
+          const stage = previous.stages?.find(item => item.id === id);
+          return !stage || !next.stages?.some(item => item.id === id) || stage.schedule?.kind === 'summary'
+            || !row.completed.includes(stage.name) || stage.actualStart && stage.actualStart > row.asOf;
+        })) return 'Укажите существующий этап и его название в выполненных работах.';
+    }
     row.recordedAt = now; row.recordedBy = identity.name;
   }
   const oldStages = new Map((previous.stages ?? []).map((s) => [s.id, s]));

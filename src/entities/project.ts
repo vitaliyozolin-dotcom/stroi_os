@@ -5,7 +5,7 @@ import type { PlanBaseline, PlanChange } from './baseline';
 export interface HouseProject {
   funding?: ProjectFunding;
   lifecycle?: ProjectLifecycle;
-  siteProgressHistory?: { id: string; asOf: string; completed: string[]; remaining: string[]; source: string; recordedAt?: string; recordedBy?: string }[];
+  siteProgressHistory?: { id: string; asOf: string; completed: string[]; observedStageIds?: string[]; remaining: string[]; source: string; recordedAt?: string; recordedBy?: string }[];
   workForecastDate?: string;
   workForecastNote?: string;
   workForecastUpdatedAt?: string;

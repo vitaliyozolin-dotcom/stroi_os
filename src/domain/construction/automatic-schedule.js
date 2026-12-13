@@ -1,7 +1,7 @@
 import { baselineOverview, planDays, planToday, validPlanDate } from './plan-baseline.js';
 import { addScheduleDays, confirmedSiteUpdate, forecastSchedule, scheduleStartForFinish } from './schedule-forecast.js';
 
-const finished = (stage) => ['accepted', 'awaiting_inspection'].includes(stage.status);
+const recorded = (stage) => ['accepted', 'awaiting_inspection'].includes(stage.status);
 const normalize = (value) => String(value || '').toLocaleLowerCase('ru').replace(/ё/g, 'е').replace(/[^а-яa-z0-9]+/g, ' ').trim();
 const workday = (day, calendar, daysOff) => {
   const weekday = new Date(`${day}T12:00:00Z`).getUTCDay();
@@ -21,6 +21,21 @@ export function plannedStageDays(stage) {
 export function automaticSchedule(state, today = planToday()) {
   const stages = state.stages || [], byId = new Map(stages.map(stage => [stage.id, stage]));
   const physical = stages.filter(stage => stage.schedule?.kind !== 'summary');
+  // An owner-recorded observation is evidence for estimating remaining work only.
+  // Never synthesise acceptance, actual dates, or authorisation to start work.
+  const observed = new Map();
+  for (const report of state.project.siteProgressHistory ?? []) {
+    if (!Array.isArray(report.observedStageIds) || !validPlanDate(report.asOf) || report.asOf > today) continue;
+    for (const id of report.observedStageIds) {
+      const stage = byId.get(id);
+      if (!stage || !['ready','not_ready','in_progress'].includes(stage.status) || stage.blocker ||
+        stage.actualStart > report.asOf || stage.siteUpdate?.asOf > report.asOf ||
+        (stage.statusHistory?.at(-1)?.at || '').slice(0,10) > report.asOf) continue;
+      observed.set(id, report.asOf);
+    }
+  }
+  const finished = stage => recorded(stage) || observed.has(stage.id);
+  const anchors = physical.filter(stage => observed.has(stage.id) && validPlanDate(stage.planStart) && validPlanDate(stage.planEnd));
   const unmappedWork = (state.project.siteProgressHistory?.at(-1)?.remaining || []).filter(name => {
     const phrase = normalize(name);
     return !phrase || !physical.some(stage => [stage.name, stage.shortName].some(title => (` ${normalize(title)} `).includes(` ${phrase} `)));
@@ -44,7 +59,7 @@ export function automaticSchedule(state, today = planToday()) {
     if (finished(stage)) {
       const actual = stage.completedOn || stage.actualEnd;
       const acceptance = Number.isFinite(Date.parse(stage.acceptedAt || '')) ? planToday(new Date(stage.acceptedAt)) : null;
-      const end = actual || stage.completionObservedOn || acceptance || today;
+      const end = actual || stage.completionObservedOn || observed.get(id) || acceptance || today;
       if (!validPlanDate(end) || end > today || validPlanDate(stage.actualStart) && stage.actualStart > end) { issue(stage, 'Проверьте даты выполнения'); return finish(null); }
       if (!actual) notes.add('Выполненные этапы исключены из остатка. Дата подтверждения не становится датой выполнения.');
       return finish({ id, start: validPlanDate(stage.actualStart) ? stage.actualStart : end, end, source: actual ? 'fact' : 'observation', remainingDays: 0, workDates: [] });
@@ -76,7 +91,12 @@ export function automaticSchedule(state, today = planToday()) {
     } else {
       // Infer only a provisional sequence from non-overlapping plan intervals;
       // overlapping rows stay parallel. Explicit links always take precedence.
-      dependencies = physical.filter(previous => previous.id !== id && !finished(previous) && validPlanDate(previous.planEnd) && validPlanDate(stage.planStart) && previous.planEnd < stage.planStart)
+      // A witnessed milestone breaks inferred links across it. Old open work
+      // still has its own forecast. Explicit dependencies above stay binding.
+      const boundary = anchors.filter(a => a.planEnd < stage.planStart).map(a => a.planStart).sort().at(-1);
+      if (boundary && physical.some(p => !finished(p) && p.planEnd < boundary))
+        notes.add('Ранние незакрытые работы до подтверждённого этапа рассчитаны отдельно. Проверьте их готовность и зависимости.');
+      dependencies = physical.filter(previous => (!boundary || previous.planEnd >= boundary) && previous.id !== id && !finished(previous) && validPlanDate(previous.planEnd) && validPlanDate(stage.planStart) && previous.planEnd < stage.planStart)
         .map(previous => ({ stageId: previous.id, gate: 'completed', lagDays: planDays(stage.planStart, previous.planEnd) - 1 }));
     }
     for (const dependency of dependencies) {
