@@ -98,6 +98,7 @@ function ScheduleWithStages({ state, role, actor, userId, focusId, onChange, emb
   const progress = progressTotals(state);
   const checkpoints = state.checkpoints.filter((item) => item.stageId === selected.id);
   const stageTasks = role === 'client' ? [] : state.tasks.filter((item) => item.stageId === selected.id && item.id !== `auto-stage-${selected.id}`);
+  const observedBy = selected.completionObservedOn || forecast.rows.find(row => row.id === selected.id && row.source === 'observation')?.end;
   const openStageTasks = stageTasks.filter((item) => item.id !== `auto-stage-${selected.id}` && !taskDone(item));
   const unacceptedCheckpoints = checkpoints.filter((item) => item.status !== 'accepted');
   const stageFinance = role === 'management' ? state.financeEntries.filter((item) => item.stageId === selected.id) : [];
@@ -186,7 +187,7 @@ function ScheduleWithStages({ state, role, actor, userId, focusId, onChange, emb
               <div><CalendarDays size={18} /><span><small>Действующий план</small><strong>{formatDate(selected.planStart)} — {formatDate(selected.planEnd)}</strong></span></div>
               <div><Clock3 size={18} /><span><small>Ручная оценка окончания</small><strong>{selected.forecastEnd ? formatDate(selected.forecastEnd) : 'Не указана'}</strong></span></div>
               <div><Play size={18} /><span><small>Фактическое начало</small><strong>{selected.actualStart ? formatDate(selected.actualStart) : 'Не зафиксировано'}</strong></span></div>
-              <div><CheckCircle2 size={18} /><span><small>Фактическое выполнение</small><strong>{selected.completedOn || selected.actualEnd ? formatDate(selected.completedOn || selected.actualEnd!) : 'Дата неизвестна'}</strong></span></div>
+              <div><CheckCircle2 size={18} /><span><small>Фактическое выполнение</small><strong>{selected.completedOn || selected.actualEnd ? formatDate(selected.completedOn || selected.actualEnd!) : observedBy ? 'Готово к ' + formatDate(observedBy) : 'Дата неизвестна'}</strong></span></div>
               <div><ShieldCheck size={18} /><span><small>Приёмка результата</small><strong>{selected.acceptedAt && Number.isFinite(Date.parse(selected.acceptedAt)) ? formatDate(planToday(new Date(selected.acceptedAt))) : 'Не зафиксирована'}</strong></span></div>
             </div></details>
             {selected.schedule && selected.schedule.dependencies.length > 0 && <div className="dependency-note"><Link2 size={18} /><span><small>Начинается после</small><strong>{selected.schedule.dependencies.map(link => { const previous = state.stages.find(stage => stage.id === link.stageId); return `${previous ? scheduleStageTitle(previous) : 'Неизвестный этап'}${link.lagDays ? ` + ${link.lagDays} дн.` : ''}`; }).join(' · ')}</strong></span></div>}
