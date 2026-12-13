@@ -1,3 +1,4 @@
+import { EntryCheck, normalized, useQuickEntry } from '../components/EntryCheck';
 import { useScheduleToday } from '../components/ProjectScheduleDates';
 import { useLocation } from 'react-router';
 import { useRef } from 'react';
@@ -202,6 +203,7 @@ export function TasksPage({
     setShowForm(true);
   };
 
+  useQuickEntry(state.project.id,kind=>{if(kind==='task')openCreate()});
   const location = useLocation();
   const intentSeen = useRef('');
   const [move, setMove] = useState<{ id: string; status: TaskStatus; observed?: string } | null>(null);
@@ -367,7 +369,9 @@ export function TasksPage({
       {showForm && (!editingId || editingTask) && (
         <Modal wide title={editingId ? 'Редактировать задачу' : 'Новая задача'} subtitle="Ответственный и срок обязательны. Остальные связи добавляйте только когда они действительно нужны." onClose={() => setShowForm(false)}>
           <form className="modal-form" onSubmit={saveTask}>
-            <Field label="Задача"><input required value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} placeholder="Что должно быть сделано и проверено" /></Field>
+            <Field label="Задача" hint="Начните с действия. Например, «Принять фундамент по акту»."><input required value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} placeholder="Что должно быть сделано и проверено" /></Field>
+            {!editingId && normalized(form.title) && <EntryCheck identity={JSON.stringify([form.title,form.dueDate,form.assigneeId,form.stageId])}
+              matches={visibleTasks.filter(x=>normalized(x.title)===normalized(form.title)).map(x=>[x.title,x.assigneeName,formatDate(x.dueDate),taskStatusLabel[x.status]].join(' · '))}/>}
             <Field label="Описание / ожидаемый результат"><textarea rows={3} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder="Критерий готовности, документы или фото" /></Field>
             <div className="form-grid">
               <Field label="Ответственный"><select required value={form.assigneeId} onChange={(event) => setForm({ ...form, assigneeId: event.target.value })}><option value="">Выберите</option>{internalUsers.map((user) => <option value={user.id} key={user.id}>{user.name}</option>)}</select></Field>

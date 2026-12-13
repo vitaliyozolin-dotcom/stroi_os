@@ -1,3 +1,4 @@
+import { EntryCheck, normalized, useQuickEntry } from '../components/EntryCheck';
 import './operations-pages.css';
 import { planToday } from '../domain/construction/index.js';
 import { useModuleRepository } from '../useModuleRepository';
@@ -70,6 +71,7 @@ export function ProcurementPage({ state, role, actor, focusId, onChange }: { sta
     if (focusId && state.procurement.some((item) => item.id === focusId)) setSelectedId(focusId);
   }, [focusId, state.procurement]);
 
+  useQuickEntry(state.project.id,kind=>{if(kind==='supply' && role!=='client'){setRequirementProjectId(state.project.id);setShowForm(true)}});
   const choices = state.budgetLines.filter(line => line.stageIds.includes(form.stageId));
   const visibleItems = useMemo(() => state.procurement.filter((item) => {
     if (filter === 'soon' && (['accepted', 'issued'].includes(item.status) || item.neededBy && item.neededBy > dateAfterDays(14))) return false;
@@ -186,9 +188,11 @@ export function ProcurementPage({ state, role, actor, focusId, onChange }: { sta
             {requirementError && <p role="alert" className="form-warning">{requirementError}</p>}
             <Field label="Материал или комплект"><input required value={form.item} onChange={(event) => setForm({ ...form, item: event.target.value })} placeholder="Например: пароизоляционная мембрана" /></Field>
             <div className="form-grid form-grid--three">
-              <Field label="Количество"><input required min="0.01" step="0.01" type="number" value={form.quantity} onChange={(event) => setForm({ ...form, quantity: event.target.value })} /></Field>
+              {normalized(form.item) && <EntryCheck identity={JSON.stringify([form.item,form.quantity,form.stageId,form.neededBy])}
+              matches={state.procurement.filter(x=>normalized(x.item)===normalized(form.item) && x.stageId===form.stageId).map(x=>[x.item,x.quantity+' '+x.unit,formatDate(x.neededBy),statusLabels[x.status]].join(' · '))}/>}
+            <Field label="Количество"><input required min="0.01" step="0.01" type="number" value={form.quantity} onChange={(event) => setForm({ ...form, quantity: event.target.value })} /></Field>
               <Field label="Единица"><select value={form.unit} onChange={(event) => setForm({ ...form, unit: event.target.value })}><option>шт</option><option>м²</option><option>м³</option><option>м.п.</option><option>компл</option><option>кор</option></select></Field>
-              <Field label="Нужно на объекте"><input type="date" value={form.neededBy} onChange={(event) => setForm({ ...form, neededBy: event.target.value })} /></Field>
+              <Field label="Нужно на объекте" hint="Когда материал должен быть на стройке. Дату оплаты укажите в финансах."><input type="date" value={form.neededBy} onChange={(event) => setForm({ ...form, neededBy: event.target.value })} /></Field>
             </div>
             <Field label="Этап работ"><select value={form.stageId} onChange={(event) => setForm({ ...form, stageId: event.target.value, budgetLineId: '' })}>{state.stages.map((stage) => <option key={stage.id} value={stage.id}>{stage.order}. {stage.name}</option>)}</select></Field>
             {choices.length > 1 ? <Field label="Статья сметы"><select required value={form.budgetLineId} onChange={event => setForm({ ...form, budgetLineId: event.target.value })}>

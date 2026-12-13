@@ -1,3 +1,4 @@
+import { EntryCheck, useQuickEntry } from './EntryCheck';
 import { financeWorkspaceSummary } from '../domain/finance-workspace.js';
 import { FundingBrief } from './FundingBrief';
 import { useState, type FormEvent } from 'react';
@@ -23,6 +24,7 @@ export function SimpleCash(props: Props & {escrowOpen: boolean; onCloseEscrow: (
   const [kind, setKind] = useState<Kind | null>(null);
   const [escrow, setEscrow] = useState(false);
   const [limit, setLimit] = useState(30);
+  useQuickEntry(state.project.id,action=>{if(role==='management' && (action==='receipt'||action==='payment')) setKind(action)});
   const cash = projectCash(state);
   const todayKey=financeToday();
   const deposit = state.project.funding?.escrow?.deposited;
@@ -66,6 +68,9 @@ function CashEntry({state, role, actor, userId, onChange, kind, onClose}: Props 
   const [date,setDate] = useState(financeToday);
   const [error,setError] = useState('');
   const incoming = kind === 'receipt';
+  let entered=0;
+  try { entered=requiredCents(amount) } catch { /* Input still incomplete. */ }
+  const matches=entered>0 && !newAccount ? projectCash(state).rows.filter(row=>row.incoming===incoming && row.date===date && row.cents===entered):[];
   function submit(e: FormEvent) {
     e.preventDefault(); setError('');
     try {
@@ -106,12 +111,13 @@ function CashEntry({state, role, actor, userId, onChange, kind, onClose}: Props 
         <Field label="Чем подтверждён остаток"><input required value={basis} onChange={e=>setBasis(e.target.value)}/></Field></>}
       {!!accounts.length && <button className="text-button" type="button" onClick={()=>setNewAccount(false)}>Выбрать существующий</button>}
     </> : <>
-      <Field label="Сумма, ₽"><input required inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)}/></Field>
+      <Field label="Сумма, ₽" hint="Только фактическое движение денег. Если по счёту уже есть договорённость, откройте её в календаре."><input required inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)}/></Field>
       <Field label={incoming ? 'От кого' : 'Кому'}><input required value={party} onChange={e=>setParty(e.target.value)}/></Field>
       <Field label="За что"><input required value={purpose} onChange={e=>setPurpose(e.target.value)}/></Field>
       <Field label={incoming ? 'Куда поступили' : 'Откуда оплатили'}><select required value={accountId} onChange={e=>e.target.value==='new' ? setNewAccount(true) : setAccountId(e.target.value)}>
         <option value="">Выберите счёт или кассу</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}<option value="new">Добавить счёт или кассу</option></select></Field>
       <Field label="Дата платежа"><input required type="date" max={financeToday()} value={date} onChange={e=>setDate(e.target.value)}/></Field>
+      <EntryCheck identity={JSON.stringify([kind,date,amount,party,purpose,accountId])} matches={matches.map(row=>[date,money(row.cents/100),row.party,row.purpose,row.account].join(' · '))}/>
     </>}{error && <p role="alert">{error}</p>}
     <button className="button button--primary">{newAccount ? 'Добавить счёт' : 'Записать платёж'}</button>
     </form></Modal>;

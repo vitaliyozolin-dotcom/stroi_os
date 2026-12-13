@@ -1,3 +1,4 @@
+import { Daily } from '../components/Daily';
 import { OwnerHome } from '../components/OwnerHome';
 import type { StateChangeSink } from '../application';
 import { ChevronRight, ListTodo, Wallet } from 'lucide-react';
@@ -21,6 +22,7 @@ export function OverviewPage({ state, role, actor, userId, onChange, onNavigate,
     (role === 'management' || (userId && task.assigneeId === userId) || task.assigneeName === actor));
   const nearest = activeTasks.sort((a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999')).slice(0, 3);
   return <div className="page-stack overview-page home-overview">
+    <Daily {...{state,role,today,userId,actor,onNavigate}}/>
     {role === 'management' && <OwnerHome {...{state,today,onNavigate,onOpenProjects}} />}
     <ConstructionNow {...{state, role, actor, userId, onChange, onNavigate}} />
     <div className="home-directory">

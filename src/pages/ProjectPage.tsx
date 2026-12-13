@@ -1,3 +1,4 @@
+import { EntryCheck, normalized, useQuickEntry } from '../components/EntryCheck';
 import { useLocation } from 'react-router';
 import { ProjectAssignments } from '../components/ProjectAssignments';
 import { projectDisplayName } from '../domain/project-naming.js';
@@ -100,6 +101,7 @@ export function ProjectPage({
   const schedule = automaticSchedule(state, today);
   const [category, setCategory] = useState<'all' | NonNullable<ProjectDocument['category']>>('all');
   const [showUpload, setShowUpload] = useState(false);
+  useQuickEntry(state.project.id,kind=>{if(kind==='document' && session.role!=='client')setShowUpload(true)});
   const [selectedPhoto, setSelectedPhoto] = useState<{ key: string; name: string } | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyDocumentForm);
@@ -295,7 +297,10 @@ export function ProjectPage({
               <Field label="Название"><input required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="Договор подряда на фундамент" /></Field>
               <Field label="Категория"><select value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value as typeof form.category })}>{Object.entries(categoryLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></Field>
               <Field label="Номер"><input value={form.number} onChange={(event) => setForm({ ...form, number: event.target.value })} placeholder="№ 14/26" /></Field>
-              <Field label="Дата документа"><input type="date" value={form.documentDate} onChange={(event) => setForm({ ...form, documentDate: event.target.value })} /></Field>
+              <EntryCheck identity={JSON.stringify([form.number,form.name,form.documentDate,file?.name])} matches={state.documents.filter(d=>
+                (normalized(form.number) && normalized(d.number)===normalized(form.number)) ||
+                (normalized(form.name) && normalized(d.name)===normalized(form.name))).map(d=>[d.name,d.number,d.documentDate].filter(Boolean).join(' · '))}/>
+              <Field label="Дата документа" hint="Укажите дату на документе. Загрузка файла не подтверждает оплату."><input type="date" value={form.documentDate} onChange={(event) => setForm({ ...form, documentDate: event.target.value })} /></Field>
             </div>
             <div className="form-grid">
               <Field label="Статус"><select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value as ProjectDocument['status'] })}><option value="draft">Черновик</option><option value="current">Актуальный</option><option value="signed">Подписан</option></select></Field>

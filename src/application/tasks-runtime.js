@@ -50,7 +50,19 @@ const buildTask = (state, draft, editingId, context, channel, sourceDraftId) => 
     const changes = [];
     if (previous.assigneeId !== assignee.id) changes.push({ id: ids.next('task-history'), timestamp, actor, kind: 'assignee' , text: `Ответственный изменён: ${previous.assigneeName} → ${assignee.name}` });
     if (previous.dueDate !== draft.dueDate) changes.push({ id: ids.next('task-history'), timestamp, actor, kind: 'due_date' , text: `Срок изменён: ${formatTaskDate(previous.dueDate)} → ${formatTaskDate(draft.dueDate)} · ${draft.reason.trim()}` });
-    if (previous.title !== draft.title.trim() || previous.description !== (draft.description.trim() || undefined) || previous.priority !== draft.priority) changes.push({ id: ids.next('task-history'), timestamp, actor, kind: 'edited' , text: 'Обновлены содержание или приоритет задачи' });
+    const priority = { low: 'Низкий', normal: 'Обычный', high: 'Высокий', critical: 'Критичный' };
+    const track = (field, before, after) => {
+      if ((before || '') === (after || '')) return;
+      changes.push({id: ids.next('task-history'), timestamp, actor, kind:'edited',
+        text: field + ': ' + (before || '—') + ' → ' + (after || '—')});
+    };
+    track('Название',previous.title,draft.title.trim());
+    track('Ожидаемый результат',previous.description,draft.description.trim());
+    track('Приоритет',priority[previous.priority] || previous.priority,priority[draft.priority] || draft.priority);
+    track('Проверяет',previous.reviewerName,reviewer?.name);
+    track('Плановое начало',previous.plannedStart,draft.plannedStart);
+    const stageLabel = id => state.stages.find(s=>s.id===id)?.name || id;
+    if(previous.stageId!==draft.stageId)track('Этап',stageLabel(previous.stageId),stageLabel(draft.stageId));
     const task = {
       ...previous,
       originalDueDate: previous.originalDueDate || draft.baselineEnd,
