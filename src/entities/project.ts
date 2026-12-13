@@ -18,6 +18,7 @@ export interface HouseProject {
   address: string;
   model: string;
   area: number;
+  contractAreas?: { footprint:number; total?:number; heated?:number; source:string; updatedAt:string; updatedBy:string };
   clientNames: string;
   contractValue: number;
   targetCost: number;
