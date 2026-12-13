@@ -1,0 +1,11 @@
+.daily-bar,.daily-bar button,.daily-list section button{display:flex;align-items:center;gap:7px;min-width:0}
+.daily-bar{justify-content:space-between;flex-wrap:wrap}
+.daily-bar button,.daily-list section button{background:transparent;color:var(--text-primary);border:0;cursor:pointer;min-height:44px;font:420 15px/1.35 var(--font-ui);text-align:left;padding:6px 0}
+.daily-bar button:last-child{background:var(--action-primary);color:var(--hero-text);border-radius:var(--radius-control);padding:8px 13px}
+.daily-bar small,.daily-list small{display:block;color:var(--text-muted);font:350 13px/1.4 var(--font-ui)}
+.daily-list section button{width:100%;justify-content:space-between;border-top:1px solid var(--border-subtle);padding:12px 0;overflow-wrap:anywhere}
+.daily-list section button svg{flex:none}
+.daily-list h3{margin:10px 0;font:470 16px/1.4 var(--font-ui)}
+.daily-list section{margin-bottom:16px}
+.daily-list button:hover,.daily-bar button:hover{opacity:.82}
+@media(max-width:370px){.daily-bar button{font-size:13px;gap:4px}.daily-bar small{font-size:12px}.daily-bar button:last-child{padding:7px}}
