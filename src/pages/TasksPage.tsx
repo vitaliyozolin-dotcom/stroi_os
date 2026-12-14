@@ -315,7 +315,7 @@ export function TasksPage({
           
         </div>
 
-        {view === 'calendar' ? <WorkCalendar key={state.project.id} state={state} tasks={visibleTasks} today={todayKey} manager={role==='management'} openTask={setSelectedId} go={onNavigate}/> : view !== 'people' ? (
+        {view === 'calendar' ? <WorkCalendar key={state.project.id} state={state} tasks={visibleTasks} today={todayKey} manager={role==='management'} openTask={id => { const task = visibleTasks.find(item => item.id === id); setSelectedId(id); setComment(''); setCompletionNote(task?.completionNote ?? ''); }} go={onNavigate}/> : view !== 'people' ? (
           <>
             <details className="a-filters"><summary>Поиск и фильтры{search||assigneeFilter||scope!==(role==='management'?'all':'mine')?' · применены':''} · {filteredTasks.length}</summary>
             <div className="task-search"><Search size={17}/><input value={search} onChange={event=>setSearch(event.target.value)} placeholder="Задача, этап или человек" /></div>
