@@ -6,13 +6,13 @@ COPY . .
 RUN npm run build:vps
 
 FROM node:22-alpine AS runtime
-ARG BUILD_SHA=unknown
 ENV NODE_ENV=production
-ENV BUILD_SHA=$BUILD_SHA
-LABEL org.opencontainers.image.revision=$BUILD_SHA
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev && npm cache clean --force
+# Vite bundles the browser code and recognition assets into dist/client.
+# Keep the locked server dependencies, without a second copy of browser tooling.
+RUN node -e "const p=require('./package.json'); for(const name of ['react','react-dom','react-router','lucide-react','pdfjs-dist','tesseract.js','@tesseract.js-data/eng','@tesseract.js-data/rus']) delete p.dependencies[name]; require('fs').writeFileSync('package.json',JSON.stringify(p))" \
+    && npm ci --omit=dev && npm cache clean --force
 COPY --from=build /app/dist/client ./dist/client
 COPY --from=build /app/server ./server
 COPY --from=build /app/src/domain/finance-totals.js ./src/domain/finance-totals.js
@@ -55,5 +55,11 @@ COPY --from=build /app/sites/runtime ./sites/runtime
 COPY --from=build /app/sites/telegram ./sites/telegram
 USER node
 COPY --from=build /app/sites/lib ./sites/lib
+RUN node --input-type=module -e "import './server/postgres.js'; import './sites/worker.js'; import './server/telegram-relay.js'" \
+    && test -s dist/client/recognition-assets/v1/worker.min.js \
+    && test ! -d node_modules/tesseract.js
+ARG BUILD_SHA=unknown
+ENV BUILD_SHA=$BUILD_SHA
+LABEL org.opencontainers.image.revision=$BUILD_SHA
 EXPOSE 3000
 CMD ["node", "server/index.js"]
