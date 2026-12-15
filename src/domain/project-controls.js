@@ -1,4 +1,4 @@
-import { outstandingAmountFor } from './finance-totals.js';
+import { outstandingAmountFor, settledAmountFor } from './finance-totals.js';
 import { treasuryProjection } from './treasury.js';
 
 const rub = cents => (cents / 100).toLocaleString('ru-RU') + ' ₽';
@@ -10,12 +10,23 @@ export function settlementIssues(state) {
       .reduce((sum, e) => sum + Math.round(outstandingAmountFor(e, state) * 100), 0);
     if (due > 0) issues.push((kind === 'expense' ? 'Не оплачено поставщикам — ' : 'Не получено по реестру — ') + rub(due));
   }
+  const project = state.project;
+  if (project.lifecycle?.usesEscrow==='no' && project.contractValue>0 && !project.unknownFields?.includes('contractValue')) {
+    const received = (state.financeEntries ?? []).filter(e=>e.kind==='income')
+      .reduce((a,e)=>a+Math.round(settledAmountFor(e,state)*100),0);
+    const difference = Math.round(project.contractValue*100) - received;
+    if (difference>0) issues.push('По цене договора не подтверждено поступление ' + rub(difference) + '. Сверьте входящие операции.');
+  }
   return issues;
 }
 
 export function stageFunding(state, stageId, today) {
   const treasury = state.treasury;
-  if (!treasury?.enabled) return null;
+  if (!treasury?.enabled) {
+    const unpaid = (state.financeEntries ?? []).filter(e=>e.kind==='expense' && e.stageId===stageId && e.dueDate && e.dueDate<=today)
+      .reduce((a,e)=>a+Math.round(outstandingAmountFor(e,state)*100),0);
+    return unpaid>0 ? 'К оплате ' + rub(unpaid) + '. Остаток не подтверждён.' : null;
+  }
   const plans = (treasury.cashPlans ?? []).filter(p => p.kind === 'expense' && p.dateRule?.stageId === stageId && p.dateRule.kind === 'stage_start');
   const ids = new Set(plans.map(p => p.id));
   const invoices = (state.financeEntries ?? []).filter(e => e.kind === 'expense' && e.stageId === stageId);
@@ -81,6 +92,7 @@ export function validateWorkLog(previous,next,identity,now) {
   const rows = next.project.workLog ?? [];
   if (!Array.isArray(rows) || rows.length < old.length || rows.length > old.length+1 ||
       old.some((r,i)=>JSON.stringify(rows[i])!==JSON.stringify(r))) return 'Нельзя перезаписать журнал работ.';
+  if (old.some(e=>!next.stages?.some(s=>s.id===e.stageId))) return 'Нельзя удалять этап с записями журнала.';
   if (rows.length === old.length) return '';
   const row = rows.at(-1), stage = previous?.stages?.find(s=>s.id===row?.stageId);
   if (!row || !stage || stage.schedule?.kind==='summary' || identity.role!=='management' ||

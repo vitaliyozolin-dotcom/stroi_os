@@ -94,7 +94,7 @@ export function PreparationWizard({ state, actor, role, onChange, defaultExpande
         const notApplicable = item.status === 'not_applicable';
         const owner = stepOwner(state, item.key);
         const blockers = item.key === 'escrow' && !done && !notApplicable ? escrowFundingBlockers(state) : [];
-        const changed = assignee.trim() !== (item.owner || '') || comment.trim() !== (item.basis || '') ||
+        const changed = (item.key==='customer_acceptance' && !!act && !item.documentIds.includes(act)) || assignee.trim() !== (item.owner || '') || comment.trim() !== (item.basis || '') ||
           (item.key === 'estimate' && (primary.trim() !== (lifecycle.primaryFunding || '') || reserve.trim() !== (lifecycle.reserveFunding || '')));
         const complete = <button type="button" className="button button--primary" aria-label={`Готово: ${def.title}`} onClick={() => mark(item, 'done')}>Отметить выполненным</button>;
         return <li ref={initialStep === item.key ? selectedRow : undefined} key={item.key} className={focused ? 'preparation-step step-card' : 'preparation-step'} data-current={initialStep === item.key && !done}>

@@ -141,6 +141,12 @@ function DetailedFinance({ state, actor, role, userId, focusId, onChange, onNavi
     }
   }, [focusId, state.financeEntries]);
 
+  const possiblePlans = formKind==='expense' && state.treasury?.enabled && Number(form.amount)>0
+    ? (state.treasury.cashPlans??[]).filter(p=>p.kind==='expense'
+      && (!p.dateRule?.stageId || p.dateRule.stageId===form.stageId)
+      && (!p.budgetLineId || p.budgetLineId===form.budgetLineId)
+      && (p.budgetLineId || p.dateRule?.stageId)
+      && p.amountCents>(p.coverage??[]).reduce((a,c)=>a+c.amountCents,0)) : [];
   const addOperation = (event: FormEvent) => {
     event.preventDefault();
     const result = finance.createCommitment({
@@ -302,7 +308,13 @@ function DetailedFinance({ state, actor, role, userId, focusId, onChange, onNavi
             </div>
             </>}
             {formKind === 'income' && <div className="form-grid"><Field label="Сумма, ₽"><input required min="0.01" step="0.01" inputMode="decimal" type="number" value={form.amount} onChange={(event) => setForm({ ...form, amount: event.target.value })} placeholder="1400000" /></Field><Field label="Статус"><div className="locked-field"><LockKeyhole size={15} /> Запланировано</div></Field></div>}
-            <Field label="За что" hint="Короткое название покупки или поступления"><textarea required maxLength={500} rows={3} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder="За что платим или какое поступление ожидаем" /></Field>
+            {possiblePlans.length>0 && <div className="form-warning" role="status">
+              <strong>Проверьте план до добавления счёта</strong>
+              <p>{possiblePlans.map(p=>p.name).join(' · ')}</p>
+              <label className="stage-check" key={JSON.stringify([form.stageId,form.budgetLineId,form.amount,form.description,possiblePlans.map(p=>p.id)])}>
+                <input type="checkbox" required/>Проверил. Если это тот же расход, после сохранения свяжу счёт с планом в разделе «Деньги проекта».</label>
+            </div>}
+            <Field label="За что"  hint="Короткое название покупки или поступления"><textarea required maxLength={500} rows={3} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder="За что платим или какое поступление ожидаем" /></Field>
             <div className="form-grid"><Field label={formKind === 'expense' ? 'Контрагент' : 'Плательщик'} hint="Выбор из единого справочника"><select required value={form.counterpartyId} onChange={(event) => setForm({ ...form, counterpartyId: event.target.value })}><option value="">Выберите контрагента</option>{state.counterparties.filter((item) => item.status !== 'blocked').map((item) => <option value={item.id} key={item.id}>{item.name}{item.specialty ? ` · ${item.specialty}` : ''}</option>)}</select></Field><Field label="Дата"><input type="date" value={form.date} onChange={(event) => setForm({ ...form, date: event.target.value })} /></Field></div>
             {formKind === 'expense' && <div className="form-warning"><ReceiptText size={18} /><span>После сохранения откройте расход: там доступны утверждение, приёмка и запись оплаты.</span></div>}
             <div className="modal__actions"><button className="button button--ghost" type="button" onClick={() => setShowForm(false)}>Отмена</button><button className="button button--primary" type="submit" disabled={!state.counterparties.length}><CircleDollarSign size={18} /> Сохранить договорённость</button></div>

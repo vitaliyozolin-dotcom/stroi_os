@@ -93,3 +93,13 @@ test('partial inspection neither unlocks dependent work nor deletes earlier volu
   assert.equal(validateLifecycleChanges(x,legacy,manager,now),'');
   assert.deepEqual(legacy.project.workLog,x.project.workLog);
 });
+test('direct sale with missing receipts is not reconciled by an empty register',()=>{
+  const s=sample();
+  s.project.lifecycle=createLifecycle(now);
+  s.project.lifecycle.usesEscrow='no';
+  s.project.contractValue=7000000;
+  s.project.unknownFields=[];
+  assert.match(settlementIssues(s)[0],/цене договора/);
+  s.financeEntries=[{...expense,kind:'income',amount:7000000,status:'paid',paidAmount:7000000}];
+  assert.deepEqual(settlementIssues(s),[]);
+});

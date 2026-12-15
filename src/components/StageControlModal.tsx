@@ -44,7 +44,7 @@ function StageForm({ state, stageId, action, actor, role, userId, onChange, onCl
     if (stageCommandSnapshot(state, stageId) !== openedState) throw new Error('Этап обновился, пока форма была открыта. Откройте его заново перед сохранением.');
     if (action === 'start') { const launch = constructionLaunchBlockers(state); if (launch.length) throw new Error(`Сначала завершите подготовку: ${launch.join('; ')}`); }
     if (risk && decision.trim().length<3) throw new Error('Укажите основание старта или отложите работу.');
-    const result = commands.control({ stageId, action, input: { date, note: risk ? 'Решение руководителя — '+decision.trim().replace(/\s+/g,' ')+' · '+note : note, reviewedObservationOn, tasks: unknownDate ? [] : tasks, completionDateUnknown: unknownDate, blockerResolved: resolved, ...(hasRemaining ? { remainingDays: Number(remaining), readyOn, nextAction, issueOwner } : {}) }, expected: openedState });
+    const result = commands.control({ stageId, action, input: { date, note: risk ? 'Решение руководителя — '+decision.trim().replace(/\s+/g,' ')+(note.trim()?' · '+note:'') : note, reviewedObservationOn, tasks: unknownDate ? [] : tasks, completionDateUnknown: unknownDate, blockerResolved: resolved, ...(hasRemaining ? { remainingDays: Number(remaining), readyOn, nextAction, issueOwner } : {}) }, expected: openedState });
     if (!result.ok) throw new Error(result.error);
     onClose();
   } catch (e) { setError(e instanceof Error ? e.message : 'Не удалось сохранить'); } };
@@ -52,7 +52,11 @@ function StageForm({ state, stageId, action, actor, role, userId, onChange, onCl
   return <Modal title={labels[action]} subtitle={stage.name} onClose={onClose}><form className="modal-form stage-control-form" onSubmit={submit}>
     {action === 'start' && !stageCanStart(state, stage) && <p className="blocker-note">Начало заблокировано: сначала выполните обязательные условия предыдущих работ.</p>}
     {risk && <div className="form-warning" role="alert"><strong>Проверить финансирование</strong><p>{risk}</p>
-      <Field label="Основание старта без покрытия"><input required minLength={3} maxLength={240} placeholder="Например, согласована отсрочка" value={decision} onChange={e=>setDecision(e.target.value)}/></Field>
+      <Field label="Основание старта без покрытия"><select required value={decision} onChange={e=>setDecision(e.target.value)}>
+        <option value="">Выберите основание</option>
+        <option>Согласована отсрочка</option><option>Материалы уже на объекте</option>
+        <option>Есть резервный источник</option><option>Разрешаю старт под свою ответственность</option>
+      </select></Field>
       <small>Решение попадёт в историю этапа. Для переноса нажмите «Отмена».</small></div>}
     {action === 'not_started' && <p className="muted">Дата ниже — дата наблюдения, а не начало работ. Ожидаемый старт и остаток укажите в сверке. Факты выполнения и расходы не создаются.</p>}
     {['complete', 'accept'].includes(action) && <p className="stage-confirm-question">{stage.name}</p>}
@@ -64,7 +68,7 @@ function StageForm({ state, stageId, action, actor, role, userId, onChange, onCl
     {hasRemaining && <><Field label="Осталось рабочих дней"><input required type="number" min={1} max={730} step={1} value={remaining} onChange={event => setRemaining(event.target.value)} /><small>Остаток на конец сегодня. Общий прогноз учитывает связи и бригады.</small></Field>
       {action === 'delay' && <><Field label="С какого дня можем продолжить"><input required type="date" min={planToday()} value={readyOn} onChange={event => setReadyOn(event.target.value)} /></Field><Field label="Ближайшее действие"><input required maxLength={1000} value={nextAction} onChange={event => setNextAction(event.target.value)} /></Field><Field label="Кто решает"><input required maxLength={120} value={issueOwner} onChange={event => setIssueOwner(event.target.value)} /></Field></>}
     </>}
-    <Field label={action === 'delay' ? 'Причина · кто решает · ближайшее действие' : 'Результат / основание'}><textarea required rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Что сделано или что мешает; акт, замер, ссылка на подтверждение" /></Field>
+    <Field label={risk ? 'Уточнение (без финансовых данных)' : action === 'delay' ? 'Причина · кто решает · ближайшее действие' : 'Результат / основание'}><textarea required={!risk} rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Что сделано или что мешает; акт, замер, ссылка на подтверждение" /></Field>
     </details>
     {stage.blocker && ['start', 'complete', 'accept'].includes(action) && <label className="stage-check"><input type="checkbox" checked={resolved} onChange={(e) => setResolved(e.target.checked)} /><span>Препятствие устранено: {stage.blocker}</span></label>}
     {['complete', 'accept'].includes(action) && <>
