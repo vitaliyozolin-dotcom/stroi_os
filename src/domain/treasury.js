@@ -141,6 +141,21 @@ function resolveRuleDetails(state, rule, today, schedule) {
     if (rule.kind === 'stage_start' && derived.source === 'fact') return unknown('Этап выполнен, но фактическая дата начала неизвестна.');
     return resolved(rule.kind === 'stage_start' ? derived.start : derived.end, derived.source === 'fact' ? 'actual' : 'forecast');
   }
+  if (today && rule.kind === 'stage_start' && !stage.schedule && (stage.dependencyId || stage.dependency)) {
+    const seen = new Set();
+    let current = stage;
+    while (current.dependencyId || current.dependency) {
+      if (seen.has(current.id)) return unknown('Проверьте связи работ в ППР.');
+      seen.add(current.id);
+      const prior = (state.stages ?? []).find(s=>current.dependencyId ? s.id===current.dependencyId : [s.name,s.shortName].includes(current.dependency));
+      if (!prior || prior.status==='blocked' || prior.status==='rework' || prior.blocker)
+        return unknown('Начало зависит от приостановленной или неподтверждённой работы. Уточните дату финансирования.');
+      if (prior.status==='accepted') break;
+      if (prior.forecastEnd && prior.forecastEnd > prior.planEnd && prior.forecastEnd > stage.planStart)
+        return unknown('Предшествующая работа выходит за дату старта. Уточните срок приёмки и платежа.');
+      current = prior;
+    }
+  }
   const recorded = rule.kind === 'stage_start' ? datePart(stage.siteUpdate?.readyOn) ?? datePart(stage.planStart) : datePart(stage.forecastEnd);
   return recorded ? resolved(recorded, 'recorded_plan', 'Используется записанная дата этапа; зависимости и актуальность ППР не подтверждены.')
     : unknown(rule.kind === 'stage_start' ? 'У этапа не задана дата начала.' : 'У этапа не задана дата окончания.');
@@ -610,3 +625,4 @@ export function validateTreasuryChanges(previous, next, identity, now) {
   }
   return '';
 }
+

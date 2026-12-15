@@ -1,4 +1,5 @@
 import { ScheduleComparison } from '../components/ScheduleComparison';
+import { WorkJournal } from '../components/ProjectControls';
 import { setStageIllustration, StageIllustration } from '../components/StageIllustration';
 import { useModuleRepository } from '../useModuleRepository';
 import { createConstructionRepository } from '../infrastructure/module-project';
@@ -235,6 +236,7 @@ function ScheduleWithStages({ state, role, actor, userId, focusId, onChange, emb
             {selected.ownerAcceptance && <p className="muted">Принято владельцем: {selected.ownerAcceptance.by || selected.acceptedBy}{selected.ownerAcceptance.at ? ' · ' + formatDate(planToday(new Date(selected.ownerAcceptance.at))) : ''}.{!selected.completedOn && ' Точная дата выполнения неизвестна.'}</p>}
             {(openStageTasks.length > 0 || unacceptedCheckpoints.length > 0) && !['not_ready', 'ready', 'accepted'].includes(selected.status) && <div className="blocker-note"><LockKeyhole size={19} /><div><strong>Этап ещё нельзя закрыть</strong><p>{[openStageTasks.length ? `${openStageTasks.length} задач не завершено` : '', unacceptedCheckpoints.length ? `${unacceptedCheckpoints.length} контрольных точек не принято` : ''].filter(Boolean).join(' · ')}</p></div></div>}
             {dependencyIssue && selected.status !== 'accepted' && <div className="dependency-note"><LockKeyhole size={18} /><span><small>Условие перехода</small><strong>{dependencyIssue}</strong></span></div>}
+            {role==='management' && <WorkJournal key={state.project.id+selected.id} state={state} stage={selected} onChange={onChange}/>}
             <div className="stage-detail__actions">{renderActions()}</div>
             {selected.schedule && (role === 'management' || role === 'foreman' && Boolean(userId && selected.schedule.reporterId === userId)) && !['accepted', 'awaiting_inspection'].includes(selected.status) && <button type="button" className="button button--secondary stage-date-edit" onClick={() => setReviewing(true)}>Уточнить остаток и прогноз</button>}
             {role === 'management' && <button type="button" className="button button--secondary stage-date-edit" onClick={openDateEdit}><Pencil size={16} /> Изменить сроки</button>}

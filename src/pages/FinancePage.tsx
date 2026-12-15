@@ -1,3 +1,4 @@
+import { CoverageReview } from '../components/ProjectControls';
 import { SimpleCash } from '../components/SimpleCash';
 import { FinanceInitialEstimate } from '../components/FinanceInitialEstimate';
 import { budgetLineSnapshot } from '../domain/finance/index.js';
@@ -54,9 +55,10 @@ export function FinancePage(props: FinancePageProps) {
   const focus = props.focusId !== dismissedFocus ? props.focusId : null;
   if (advanced || (focus && focus !== 'escrow-funding')) return <>
     <button className="text-button" type="button" onClick={() => { setAdvanced(false); setDismissedFocus(props.focusId ?? null); if (props.focusId) props.onNavigate('finance'); }}>← Деньги проекта</button>
+    {props.role==='management' && <CoverageReview {...props}/>}
     <DetailedFinance {...props} />
   </>;
-  return <SimpleCash key={props.state.project.id} {...props} escrowOpen={focus === 'escrow-funding'} onCloseEscrow={() => { setDismissedFocus(props.focusId ?? null); if (props.focusId) props.onNavigate('finance'); }} onAdvanced={() => setAdvanced(true)} onCalendar={()=>props.onNavigate('finance','funding-calendar')}/>;
+  return <>{props.role==='management' && <CoverageReview {...props}/>}<SimpleCash key={props.state.project.id} {...props} escrowOpen={focus === 'escrow-funding'} onCloseEscrow={() => { setDismissedFocus(props.focusId ?? null); if (props.focusId) props.onNavigate('finance'); }} onAdvanced={() => setAdvanced(true)} onCalendar={()=>props.onNavigate('finance','funding-calendar')}/></>;
 }
 
 function DetailedFinance({ state, actor, role, userId, focusId, onChange, onNavigate, onOpenQuestions, onServerSnapshot }: FinancePageProps) {

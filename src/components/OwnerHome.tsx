@@ -1,3 +1,4 @@
+import { DecisionList } from './ProjectControls';
 import { costArea } from '../domain/contract-area';
 import { useState } from 'react';
 import { CalendarRange, ChevronDown, ChevronRight, ListTodo } from 'lucide-react';
@@ -63,6 +64,7 @@ export function OwnerHome({state,today,onNavigate,onOpenProjects}:{
       {forecast.unmappedWork.length>0 && <small>Прогноз неполный</small>}
     </div>
     <div className="oa-cash"><FundingBrief state={state} today={today} summary={summary} onOpen={calendar}/></div>
+    <DecisionList state={state} result={summary.forecastResultCents} onNavigate={onNavigate}/>
     <div className="oa-tasks">
       <button onClick={()=>onNavigate('tasks')}><strong>Текущие задачи</strong><small>Открыто {tasks.length}{tasks.some(t=>isTaskOverdue(t,today)) && <span className="risk"> · Просрочено {tasks.filter(t=>isTaskOverdue(t,today)).length}</span>}</small><ChevronRight size={15}/></button>
       {tasks.slice(0,2).map(t=><button key={t.id} onClick={()=>onNavigate('tasks',t.id)}>

@@ -1,3 +1,4 @@
+import { stageFunding } from '../domain/project-controls.js';
 import { useModuleRepository } from '../useModuleRepository';
 import { createConstructionRepository } from '../infrastructure/module-project';
 import { systemClock, runtimeIdGenerator } from '../infrastructure/runtime';
@@ -25,6 +26,8 @@ function StageForm({ state, stageId, action, actor, role, userId, onChange, onCl
   const stage = state.stages.find((s) => s.id === stageId)!;
   const [date, setDate] = useState(action === 'delay' ? (stage.forecastEnd >= planToday() ? stage.forecastEnd : '') : action === 'complete' ? stage.completedOn || planToday() : action === 'start' ? stage.actualStart || planToday() : planToday());
   const [note, setNote] = useState(action === 'accept' ? stage.completionNote || 'Результат проверен и принят.' : action === 'complete' ? 'Исполнитель подтвердил выполнение работы.' : '');
+  const risk = action==='start' && role==='management' ? stageFunding(state, stageId, planToday()) : null;
+  const [decision,setDecision] = useState('');
   const [unknownDate, setUnknownDate] = useState(false);
   const [tasks, setTasks] = useState<string[]>([]), [error, setError] = useState(''), [resolved, setResolved] = useState(false);
   const [remaining, setRemaining] = useState('');
@@ -40,13 +43,17 @@ function StageForm({ state, stageId, action, actor, role, userId, onChange, onCl
   const submit = (event: FormEvent) => { event.preventDefault(); try {
     if (stageCommandSnapshot(state, stageId) !== openedState) throw new Error('Этап обновился, пока форма была открыта. Откройте его заново перед сохранением.');
     if (action === 'start') { const launch = constructionLaunchBlockers(state); if (launch.length) throw new Error(`Сначала завершите подготовку: ${launch.join('; ')}`); }
-    const result = commands.control({ stageId, action, input: { date, note, reviewedObservationOn, tasks: unknownDate ? [] : tasks, completionDateUnknown: unknownDate, blockerResolved: resolved, ...(hasRemaining ? { remainingDays: Number(remaining), readyOn, nextAction, issueOwner } : {}) }, expected: openedState });
+    if (risk && decision.trim().length<3) throw new Error('Укажите основание старта или отложите работу.');
+    const result = commands.control({ stageId, action, input: { date, note: risk ? 'Решение руководителя — '+decision.trim().replace(/\s+/g,' ')+' · '+note : note, reviewedObservationOn, tasks: unknownDate ? [] : tasks, completionDateUnknown: unknownDate, blockerResolved: resolved, ...(hasRemaining ? { remainingDays: Number(remaining), readyOn, nextAction, issueOwner } : {}) }, expected: openedState });
     if (!result.ok) throw new Error(result.error);
     onClose();
   } catch (e) { setError(e instanceof Error ? e.message : 'Не удалось сохранить'); } };
   const open = (p: PageId) => { onClose(); onNavigate?.(p); };
   return <Modal title={labels[action]} subtitle={stage.name} onClose={onClose}><form className="modal-form stage-control-form" onSubmit={submit}>
     {action === 'start' && !stageCanStart(state, stage) && <p className="blocker-note">Начало заблокировано: сначала выполните обязательные условия предыдущих работ.</p>}
+    {risk && <div className="form-warning" role="alert"><strong>Проверить финансирование</strong><p>{risk}</p>
+      <Field label="Основание старта без покрытия"><input required minLength={3} maxLength={240} placeholder="Например, согласована отсрочка" value={decision} onChange={e=>setDecision(e.target.value)}/></Field>
+      <small>Решение попадёт в историю этапа. Для переноса нажмите «Отмена».</small></div>}
     {action === 'not_started' && <p className="muted">Дата ниже — дата наблюдения, а не начало работ. Ожидаемый старт и остаток укажите в сверке. Факты выполнения и расходы не создаются.</p>}
     {['complete', 'accept'].includes(action) && <p className="stage-confirm-question">{stage.name}</p>}
     {reviewedObservationOn && <p className="muted">Выполнение уже подтверждено к {reviewedObservationOn.split('-').reverse().join('.')}. Точная дата окончания неизвестна. Приёмку запишем отдельно.</p>}

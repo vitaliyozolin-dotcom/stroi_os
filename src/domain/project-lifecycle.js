@@ -1,3 +1,4 @@
+import { settlementIssues, stageFunding, validateWorkLog, openDefects } from './project-controls.js';
 import { qualificationBlockers, escrowFundingBlockers } from './sales-workflow.js';
 import { projectDisplayName } from './project-naming.js';
 import { emptyOrderRelations } from './order-relations.js';
@@ -98,6 +99,7 @@ export const lifecycleItemBlockers = (state, key) => {
   if (key === 'escrow') result.push(...escrowFundingBlockers(state));
   if (key === 'bank_release' && !state.project.funding?.escrow?.released?.documentId) result.push('Нужно подтверждение раскрытия эскроу в финансах.');
   if (key === 'settlement' && lifecycle.usesEscrow === 'yes' && !state.project.funding?.escrow?.received?.documentId) result.push('Нужно подтверждение получения средств эскроу в финансах.');
+  if (key === 'settlement') result.push(...settlementIssues(state));
   if (key === 'customer_acceptance' && !(item.documentIds ?? []).some(id => state.documents?.some(doc => doc.id === id && doc.fileKey && doc.status === 'signed' && doc.category === 'act'))) result.push('Укажите подписанный акт передачи.');
   return result;
 };
@@ -123,6 +125,15 @@ export const constructionLaunchBlockers = (state, enteringConstruction = false) 
 };
 export const validateLifecycleChanges = (previous, next, identity, now = new Date().toISOString()) => {
   const before = previous?.project?.lifecycle, after = next?.project?.lifecycle;
+  const logError = validateWorkLog(previous,next,identity,now);
+  if (logError) return logError;
+  for (const stage of next.stages ?? []) {
+    const old = previous?.stages?.find(s => s.id === stage.id);
+    if (!old || stage.status !== 'in_progress' || old.status === 'in_progress') continue;
+    const risk = stageFunding(previous, stage.id, planToday(new Date(now))) || stageFunding(next, stage.id, planToday(new Date(now)));
+    if (risk && (identity.role !== 'management' || !/^Решение руководителя — .{3,}/u.test(stage.statusNote || '')))
+      return identity.role === 'management' ? risk + ' Подтвердите основание старта.' : 'Старт требует решения руководителя по финансированию.';
+  }
   if (after && (!Array.isArray(after.items) || after.items.some(item => !item || typeof item.key !== 'string' || !Array.isArray(item.documentIds)))) return 'Некорректный маршрут проекта.';
   if (after && !after.legacyReview) {
     const starts = (next.stages ?? []).some(stage => { const old = previous?.stages?.find(row => row.id === stage.id); return (!old?.actualStart && stage.actualStart) || (!old?.completedOn && stage.completedOn) || (['in_progress', 'awaiting_inspection', 'accepted', 'rework'].includes(stage.status) && stage.status !== old?.status); });
@@ -137,6 +148,14 @@ export const validateLifecycleChanges = (previous, next, identity, now = new Dat
     if (after.usesEscrow === 'no' || escrowFundingBlockers(next).length) return 'Сначала верните наполнение эскроу в работу или подтвердите все поступления.';
   }
   if (after.items.find(row => row.key === 'estimate')?.status === 'done' && (!clean(after.primaryFunding) || !clean(after.reserveFunding))) return 'Укажите основной и резервный источники финансирования. Если резерва нет, укажите это явно.';
+  const closing = after.phase === 'closed' && before?.phase === 'handover' ||
+    previous?.project.status !== 'completed' && next.project.status === 'completed';
+  if (closing) {
+    if (openDefects(next.project).length) return 'Сначала устраните открытые замечания по принятым работам.';
+    const issues = ['customer_acceptance','settlement', ...(after.usesEscrow === 'yes' ? ['bank_release'] : [])]
+      .flatMap(key => lifecycleItemBlockers(next, key));
+    if (issues.length) return issues.join(' ');
+  }
   if (same(before, after)) return '';
   if (identity.role !== 'management') return 'Подготовку и завершение проекта изменяет управление.';
   if (after.version !== 2 || !Object.hasOwn(lifecyclePhaseLabels, after.phase) || !['unknown', 'yes', 'no'].includes(after.usesEscrow) || !['unknown', 'warm_shell', 'engineering', 'turnkey', 'custom'].includes(after.scope) || !Array.isArray(after.items) || after.items.length !== lifecycleDefinitions.length) return 'Некорректный маршрут проекта.';
@@ -171,6 +190,10 @@ export const validateLifecycleChanges = (previous, next, identity, now = new Dat
       if (after.sourceLeadId && def.group === 'preparation') {
         const prior = lifecycleDefinitions.slice(0, lifecycleDefinitions.indexOf(def)).find(row => !(row.escrow && after.usesEscrow === 'no') && after.items.find(i => i.key === row.key)?.status !== 'done');
         if (prior) return `Сначала завершите подэтап ${prior.number}.`;
+      }
+      if (def.group === 'handover') {
+        const blockers = lifecycleItemBlockers(next, def.key);
+        if (blockers.length) return blockers.join(' ');
       }
       if (def.group === 'handover' && !['handover', 'closed', 'warranty'].includes(after.phase) && !after.legacyReview) return 'Результаты сдачи подтверждаются после завершения строительства.';
       item.confirmedAt = now; item.confirmedBy = identity.name;
@@ -243,3 +266,4 @@ export const createLeadProjectState = (base, lead, identity, actor, now) => {
     activity: [{ id: `created:${identity.id}`, timestamp: now, actor, text: `Проект ${identity.code} создан из обращения. Начат этап 0.`, tone: 'positive' }],
   };
 };
+
