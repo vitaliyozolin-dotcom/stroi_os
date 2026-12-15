@@ -3,6 +3,7 @@ import type { ProjectLifecycle } from './project-lifecycle';
 import type { PlanBaseline, PlanChange } from './baseline';
 
 export interface HouseProject {
+  workLog?: { id:string; stageId:string; kind:'partial'|'inspect'|'defect'|'resolve'; ref?:string; note:string; at?:string; by?:string }[];
   funding?: ProjectFunding;
   lifecycle?: ProjectLifecycle;
   siteProgressHistory?: { id: string; asOf: string; completed: string[]; observedStageIds?: string[]; remaining: string[]; source: string; recordedAt?: string; recordedBy?: string }[];

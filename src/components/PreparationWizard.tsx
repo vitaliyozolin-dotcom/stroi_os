@@ -1,3 +1,4 @@
+import { unplannedWorks } from '../domain/project-controls.js';
 import { Link } from 'react-router';
 import { workspacePath } from '../presentation/navigation';
 import { PersonField } from './ProjectAssignments';
@@ -25,6 +26,7 @@ export function PreparationWizard({ state, actor, role, onChange, defaultExpande
   useEffect(() => {
     if (embedded && initialStep) selectedRow.current?.scrollIntoView({ block: 'nearest' });
   }, [embedded, initialStep]);
+  const [act, setAct] = useState('');
   const [error, setError] = useState('');
   if (role !== 'management') return null;
 
@@ -46,6 +48,8 @@ export function PreparationWizard({ state, actor, role, onChange, defaultExpande
   </section>;
 
   const { phase } = lifecycle;
+  const uncovered = unplannedWorks(state);
+  const acts = state.documents.filter(d=>d.category==='act' && d.status==='signed' && d.fileKey);
   const group = ['handover', 'closed', 'warranty'].includes(phase) ? 'handover' : 'preparation';
   const progress = lifecycleGroupProgress(state, group);
   const definitions = lifecycleDefinitions.filter(def => def.group === group && (!embedded || !initialStep || def.key === initialStep) && !(def.escrow && lifecycle.usesEscrow === 'no'));
@@ -57,13 +61,16 @@ export function PreparationWizard({ state, actor, role, onChange, defaultExpande
   const canReopen = phase === 'preparation' || phase === 'handover';
   const people = state.settings.users.filter(user => user.status === 'active' && user.role !== 'client').map(user => user.name);
   const open = (item: LifecycleItem) => {
-    setError(''); setOpenStep(item.key);
+    setError(''); setAct(''); setOpenStep(item.key);
     setAssignee(item.owner || ''); setComment(item.basis);
     setPrimary(lifecycle.primaryFunding || ''); setReserve(lifecycle.reserveFunding || '');
   };
   const mark = (item: LifecycleItem, status = item.status) => {
     const editing = openStep === item.key;
-    const nextItem = { ...item, status, ...(editing ? { basis: comment.trim(), owner: assignee.trim() } : {}) };
+    if (item.key === 'customer_acceptance' && status === 'done' && !act && lifecycleItemBlockers(state,item.key).length) {
+      open(item); setError('Выберите подписанный акт передачи.'); return;
+    }
+    const nextItem = { ...item, status, ...(item.key==='customer_acceptance' && act ? {documentIds:[...new Set([...item.documentIds,act])]} : {}), ...(editing ? { basis: comment.trim(), owner: assignee.trim() } : {}) };
     const usesEscrow = item.key === 'escrow' && status === 'done' && lifecycle.usesEscrow === 'unknown' ? 'yes' : lifecycle.usesEscrow;
     if (!editing && status === 'done' && (item.key === 'estimate' && (!lifecycle.primaryFunding || !lifecycle.reserveFunding) || item.key === 'escrow' && escrowFundingBlockers(state).length || item.key === 'contract' && lifecycle.sourceLeadId && lifecycleItemBlockers(state, 'contract').length)) {
       open(item); return;
@@ -87,7 +94,7 @@ export function PreparationWizard({ state, actor, role, onChange, defaultExpande
         const notApplicable = item.status === 'not_applicable';
         const owner = stepOwner(state, item.key);
         const blockers = item.key === 'escrow' && !done && !notApplicable ? escrowFundingBlockers(state) : [];
-        const changed = assignee.trim() !== (item.owner || '') || comment.trim() !== (item.basis || '') ||
+        const changed = (item.key==='customer_acceptance' && !!act && !item.documentIds.includes(act)) || assignee.trim() !== (item.owner || '') || comment.trim() !== (item.basis || '') ||
           (item.key === 'estimate' && (primary.trim() !== (lifecycle.primaryFunding || '') || reserve.trim() !== (lifecycle.reserveFunding || '')));
         const complete = <button type="button" className="button button--primary" aria-label={`Готово: ${def.title}`} onClick={() => mark(item, 'done')}>Отметить выполненным</button>;
         return <li ref={initialStep === item.key ? selectedRow : undefined} key={item.key} className={focused ? 'preparation-step step-card' : 'preparation-step'} data-current={initialStep === item.key && !done}>
@@ -103,6 +110,11 @@ export function PreparationWizard({ state, actor, role, onChange, defaultExpande
           </div>}
           {editing && <div className="preparation-step__details modal-form">
             {(!blockers.length || !focused) && <p className="step-card__result">{focused || !done || def.key === 'ppr' ? def.result : def.title}</p>}
+            {item.key === 'customer_acceptance' && <><label className="field">Акт передачи
+              <select value={act || acts.find(d=>item.documentIds.includes(d.id))?.id || ''} onChange={e=>{setAct(e.target.value); setError('')}}>
+                <option value="">Выберите подписанный акт</option>{acts.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}
+              </select></label><Link className="text-button" to={workspacePath(state.project.id,'project')+'#project-documents'}>Открыть документы</Link></>}
+            {item.key === 'settlement' && <Link className="text-button" to={workspacePath(state.project.id,'finance')}>Сверить расчёты</Link>}
             {item.key === 'estimate' && <Link className="text-button" to={workspacePath(state.project.id, 'finance', 'internal-budget')}>Открыть смету</Link>}
             {item.key === 'estimate' && <div className="form-grid">
               <label className="field">Основные источники финансирования<input maxLength={1000} value={primary} onChange={event => setPrimary(event.target.value)} /></label>
@@ -135,6 +147,7 @@ export function PreparationWizard({ state, actor, role, onChange, defaultExpande
     </details>}
     {!embedded && phase === 'preparation' && progress.pending.length === 0 && pendingReasons.length > 0 &&
       <p className="form-warning" role="alert">{pendingReasons.join(' ')}</p>}
+    {phase==='preparation' && uncovered.length>0 && (!embedded || initialStep==='ppr') && <details className="form-warning"><summary>Без привязанного плана расходов · {uncovered.length}</summary><p>{uncovered.map(s=>s.name).join(' · ')}</p><Link to={workspacePath(state.project.id,'finance','funding-calendar')}>Проверить финансирование</Link></details>}
     {!embedded && nextPhase && canAdvance && <button type="button" className="button button--primary" onClick={() => commit({ ...lifecycle, phase: nextPhase })}>{phaseButton[phase as keyof typeof phaseButton]} <ArrowRight size={16} /></button>}
   </section>;
 }

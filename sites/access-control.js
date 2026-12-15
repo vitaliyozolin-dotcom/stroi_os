@@ -140,6 +140,7 @@ export const stateForRole = (state, identity) => {
   // Shared identities, contract terms and financing applications are management-only.
   delete safe.orderRelations;
   delete safe.project.lifecycle;
+  delete safe.project.workLog;
   delete safe.project.leadOwner;
   delete safe.project.funding;
   safe.documents = (safe.documents ?? []).filter(documentVisibilityForRole(state, identity));
@@ -264,3 +265,4 @@ export const mergeStateForRole = (previous, incoming, identity, { serverManagedR
       .slice(0, 300),
   };
 };
+
