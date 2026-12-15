@@ -3,12 +3,12 @@ import type { ConstructionSnapshot, ConstructionPatch } from '../domain/contexts
 import { moduleChange, executeModule, type ModuleRepository } from './module-repository.ts';
 import { stageControlFingerprint } from '../domain/construction/index.js';
 import type { ActivityEvent, UserRole } from '../entities/index';
-import { planToday, validPlanDate } from '../domain/construction/index.js';
+import { hasSavedObservation, planToday, validPlanDate } from '../domain/construction/index.js';
 import { stageCanStart, stageGaps, stageDependencyIssue } from '../domain/construction/index.js';
 import { addScheduleDays } from '../domain/construction/index.js';
 
 export type StageAction = 'start' | 'not_started' | 'complete' | 'accept' | 'owner_accept' | 'delay' | 'rework';
-export function applyStageControl(state: ConstructionSnapshot, id: string, action: StageAction, input: { date: string; note: string; tasks: string[]; completionDateUnknown?: boolean; blockerResolved?: boolean; remainingDays?: number; readyOn?: string; nextAction?: string; issueOwner?: string }, actor: string, role: UserRole, userId?: string, runtime?: { clock: Clock; ids: IdGenerator }): { snapshot: ConstructionSnapshot; event: ActivityEvent } {
+export function applyStageControl(state: ConstructionSnapshot, id: string, action: StageAction, input: { date: string; note: string; tasks: string[]; completionDateUnknown?: boolean; reviewedObservationOn?: string; blockerResolved?: boolean; remainingDays?: number; readyOn?: string; nextAction?: string; issueOwner?: string }, actor: string, role: UserRole, userId?: string, runtime?: { clock: Clock; ids: IdGenerator }): { snapshot: ConstructionSnapshot; event: ActivityEvent } {
   const timestamp = runtime?.clock.now() ?? new Date().toISOString();
   const todayKey = planToday(new Date(timestamp));
   const nextId = (prefix: string) => runtime?.ids.next(prefix) ?? crypto.randomUUID();
@@ -51,11 +51,12 @@ export function applyStageControl(state: ConstructionSnapshot, id: string, actio
   if (stage.blocker && ['start', 'complete', 'accept'].includes(action) && !input.blockerResolved) throw new Error('Подтвердите, что препятствие устранено.');
   if (!validPlanDate(input.date)) throw new Error('Укажите дату.');
   if (input.completionDateUnknown && (action !== 'complete' || role !== 'management' || stage.completedOn || input.tasks.length || stage.schedule?.kind === 'summary')) throw new Error('Наблюдение без точной даты фиксирует управление отдельно от закрытия задач и сводных этапов.');
-  if (action === 'accept' && !validPlanDate(stage.completedOn || stage.actualEnd)) throw new Error('Сначала подтвердите или уточните фактическую дату выполнения. Дата приёмки её не заменяет.');
+  const observed = action === 'accept' && hasSavedObservation(stage, todayKey) && input.reviewedObservationOn === stage.completionObservedOn;
+  if (action === 'accept' && !observed && !validPlanDate(stage.completedOn || stage.actualEnd)) throw new Error('Сначала подтвердите или уточните фактическую дату выполнения. Дата приёмки её не заменяет.');
   const today = todayKey, now = timestamp;
   if (action !== 'delay' && input.date > today) throw new Error('Дата факта не может быть в будущем.');
   if (action === 'delay' && (input.date < today || input.date < stage.planStart)) throw new Error('Ожидаемое окончание должно быть сегодня или позже начала этапа.');
-  stage.statusNote = input.note.trim();
+  stage.statusNote = observed ? `Принято по готовности к ${stage.completionObservedOn}. ${input.note.trim()}` : input.note.trim();
   if (action === 'not_started') {
     if (stage.actualStart || stage.completedOn || !['not_ready', 'ready', 'blocked'].includes(stage.status)) throw new Error('Начатую или выполненную работу нельзя отметить как не начатую.');
     stage.status = 'not_ready'; stage.blocker = input.note.trim();
@@ -78,12 +79,16 @@ export function applyStageControl(state: ConstructionSnapshot, id: string, actio
     }
     if (input.completionDateUnknown) stage.completionObservedOn = input.date;
     else stage.completedOn = action === 'accept' ? stage.completedOn || stage.actualEnd! : input.date;
-    stage.completionNote = input.note.trim(); stage.blocker = undefined;
+    if (action !== 'accept' || !stage.completionNote) stage.completionNote = input.note.trim();
+    stage.blocker = undefined;
     if (stage.actualStart && (stage.completedOn || stage.completionObservedOn || '') < stage.actualStart) throw new Error('Выполнение не может быть раньше фактического начала.');
     if (action === 'accept') {
       const gaps = stageGaps(next, id);
-      if (role !== 'management' || gaps.tasks.length || gaps.checkpoints.length) throw new Error('Для приёмки управление завершает задачи и принимает контрольные точки.');
-      if (input.date < stage.completedOn!) throw new Error('Приёмка не может быть раньше выполнения.');
+      if (role !== 'management') throw new Error('Этап принимает управление.');
+      if (gaps.checkpoints.length) throw new Error('Сначала примите контрольные точки в разделе «Качество» — ' + gaps.checkpoints.map(point => point.title).join(', '));
+      if (gaps.tasks.length) throw new Error('Сначала завершите задачи этапа.');
+      if (observed && input.date < stage.completionObservedOn!) throw new Error('Приёмка не может быть раньше подтверждения готовности.');
+      if (!observed && input.date < stage.completedOn!) throw new Error('Приёмка не может быть раньше выполнения.');
       stage.status = 'accepted'; stage.actualEnd = stage.completedOn; stage.acceptedAt = `${input.date}T12:00:00+03:00`; stage.acceptedBy = actor;
       const tracking = next.tasks.find((t) => t.id === `auto-stage-${id}`);
       if (tracking) { tracking.status = 'done'; tracking.completedAt = now; tracking.completionNote = input.note.trim(); }

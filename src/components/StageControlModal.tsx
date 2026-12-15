@@ -5,7 +5,7 @@ import { useState, type FormEvent } from 'react';
 import type { AppState, UserRole } from '../entities/index';
 import type { PageId } from '../presentation/navigation';
 import { createStageControlUseCases, stageCommandSnapshot, type StageAction } from '../application/stage-control';
-import { planToday } from '../domain/construction/index.js';
+import { hasSavedObservation, planToday } from '../domain/construction/index.js';
 import { stageCanStart, stageGaps } from '../domain/construction/index.js';
 import { Field, Modal } from './Ui';
 import { SchedulePaymentImpact } from './SchedulePaymentImpact';
@@ -34,12 +34,13 @@ function StageForm({ state, stageId, action, actor, role, userId, onChange, onCl
   const [openedState] = useState(() => stageCommandSnapshot(state, stageId));
   const hasRemaining = Boolean(stage.schedule && ['start', 'delay'].includes(action));
   const gaps = stageGaps(state, stageId);
-  const preview = role === 'management' && state.treasury?.enabled ? previewStageControl(state, { stageId, action, input: { date, note, tasks: unknownDate ? [] : tasks, completionDateUnknown: unknownDate, blockerResolved: resolved, ...(hasRemaining ? { remainingDays: Number(remaining), readyOn, nextAction, issueOwner } : {}) }, expected: openedState }, { name: actor, role, id: userId }, systemClock.now()) : null;
+  const reviewedObservationOn = action === 'accept' && hasSavedObservation(stage) ? stage.completionObservedOn : undefined;
+  const preview = role === 'management' && state.treasury?.enabled ? previewStageControl(state, { stageId, action, input: { date, note, reviewedObservationOn, tasks: unknownDate ? [] : tasks, completionDateUnknown: unknownDate, blockerResolved: resolved, ...(hasRemaining ? { remainingDays: Number(remaining), readyOn, nextAction, issueOwner } : {}) }, expected: openedState }, { name: actor, role, id: userId }, systemClock.now()) : null;
   const labels = { start: 'Работы начались', not_started: 'Работы ещё не начались', complete: 'Подтверждаешь выполнение?', accept: 'Подтверждаешь приёмку?', owner_accept: 'Подтвердить выполнение', delay: 'Что задерживает этап?', rework: 'Вернуть на доработку' };
   const submit = (event: FormEvent) => { event.preventDefault(); try {
     if (stageCommandSnapshot(state, stageId) !== openedState) throw new Error('Этап обновился, пока форма была открыта. Откройте его заново перед сохранением.');
     if (action === 'start') { const launch = constructionLaunchBlockers(state); if (launch.length) throw new Error(`Сначала завершите подготовку: ${launch.join('; ')}`); }
-    const result = commands.control({ stageId, action, input: { date, note, tasks: unknownDate ? [] : tasks, completionDateUnknown: unknownDate, blockerResolved: resolved, ...(hasRemaining ? { remainingDays: Number(remaining), readyOn, nextAction, issueOwner } : {}) }, expected: openedState });
+    const result = commands.control({ stageId, action, input: { date, note, reviewedObservationOn, tasks: unknownDate ? [] : tasks, completionDateUnknown: unknownDate, blockerResolved: resolved, ...(hasRemaining ? { remainingDays: Number(remaining), readyOn, nextAction, issueOwner } : {}) }, expected: openedState });
     if (!result.ok) throw new Error(result.error);
     onClose();
   } catch (e) { setError(e instanceof Error ? e.message : 'Не удалось сохранить'); } };
@@ -48,6 +49,7 @@ function StageForm({ state, stageId, action, actor, role, userId, onChange, onCl
     {action === 'start' && !stageCanStart(state, stage) && <p className="blocker-note">Начало заблокировано: сначала выполните обязательные условия предыдущих работ.</p>}
     {action === 'not_started' && <p className="muted">Дата ниже — дата наблюдения, а не начало работ. Ожидаемый старт и остаток укажите в сверке. Факты выполнения и расходы не создаются.</p>}
     {['complete', 'accept'].includes(action) && <p className="stage-confirm-question">{stage.name}</p>}
+    {reviewedObservationOn && <p className="muted">Выполнение уже подтверждено к {reviewedObservationOn.split('-').reverse().join('.')}. Точная дата окончания неизвестна. Приёмку запишем отдельно.</p>}
     <details className="stage-confirm-details" open={!['complete', 'accept'].includes(action)}><summary>{unknownDate ? 'Дата наблюдения' : action === 'accept' ? 'Дата приёмки' : 'Дата факта'}: {date || 'не указана'} · изменить</summary>
     {action === 'complete' && role === 'management' && !stage.completedOn && stage.schedule?.kind !== 'summary' && <label className="stage-check"><input type="checkbox" checked={unknownDate} onChange={e => setUnknownDate(e.target.checked)} /><span>Работа выполнена, точная дата окончания неизвестна</span></label>}
     <Field label={unknownDate ? 'Дата наблюдения — к этому дню уже сделано' : action === 'delay' ? 'Ожидаемое окончание этапа' : action === 'accept' ? 'Дата приёмки' : action === 'start' ? 'Фактическое начало' : 'Дата факта'}><input required type="date" min={action === 'delay' ? planToday() : undefined} max={action !== 'delay' ? planToday() : undefined} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
@@ -67,6 +69,6 @@ function StageForm({ state, stageId, action, actor, role, userId, onChange, onCl
     </>}
     <SchedulePaymentImpact before={state} preview={preview} role={role} />
     {error && <p className="danger-text" role="alert">{error}</p>}
-    <div className="modal__actions"><button type="button" className="button button--ghost" onClick={onClose}>{action === 'complete' ? 'Не выполнено' : 'Отмена'}</button><button className="button button--primary" type="submit">{['complete', 'accept'].includes(action) ? 'Подтверждаю' : 'Сохранить'}</button></div>
+    <div className="modal__actions"><button type="button" className="button button--ghost" onClick={onClose}>{action === 'complete' ? 'Не выполнено' : 'Отмена'}</button><button className="button button--primary" type="submit">{reviewedObservationOn ? 'Принять без точной даты' : ['complete', 'accept'].includes(action) ? 'Подтверждаю' : 'Сохранить'}</button></div>
   </form></Modal>;
 }
