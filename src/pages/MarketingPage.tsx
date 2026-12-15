@@ -4,6 +4,8 @@ import { PersonField } from '../components/ProjectAssignments';
 import type { RemoteProjectSnapshot } from '../application';
 import { Link } from 'react-router';
 import { LeadQualificationForm } from '../components/LeadQualificationForm';
+import { LeadWebsiteConfiguration } from '../components/LeadWebsiteConfiguration';
+import { readVelaLeadConfiguration } from '../domain/vela-lead-configuration';
 import { leadHandoffBlockers, lifecycleItemBlockers, milestoneKeys } from '../domain/project-lifecycle.js';
 import type { LeadQualification } from '../domain/marketing';
 import { workspacePath } from '../presentation/navigation';
@@ -224,10 +226,11 @@ export function MarketingPage({ state, actor, role, focusId, onChange, onServerS
             <section className="entity-detail-card entity-detail-card--editable"><small>Земельный участок</small><select aria-label="Статус земельного участка" value={selected.landStatus ?? 'unknown'} onChange={(event) => updateLead(selected.id, { landStatus: event.target.value as NonNullable<Lead['landStatus']> })}>{Object.entries(landLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select><span>Можно уточнить прямо в карточке</span></section>
             <section className="entity-detail-card entity-detail-card--editable"><small>Ипотека</small><select aria-label="Статус ипотеки" value={selected.mortgageStatus ?? 'unknown'} onChange={(event) => updateLead(selected.id, { mortgageStatus: event.target.value as NonNullable<Lead['mortgageStatus']> })}>{Object.entries(mortgageLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select><span>Нужна ли помощь с одобрением</span></section>
           </div>
+          <LeadWebsiteConfiguration configuration={readVelaLeadConfiguration(selected.notes)} notes={selected.notes} />
           <LeadQualificationForm people={people} objects={state.orderRelations?.objects} key={selected.id} lead={selected} onSave={patch => updateLead(selected.id, { ...patch, qualification: { ...patch.qualification, updatedAt: new Date().toISOString(), updatedBy: actor } })} />
           {(selected.projectId || handoffTarget) && <div className="entity-detail-section"><strong>Связанный проект</strong><p><Link to={workspacePath(selected.projectId || handoffTarget!.id, 'project')}>{handoffTarget?.code || 'Открыть'} · {handoffTarget?.name || 'Подготовка объекта'}</Link></p></div>}
           <div className="entity-detail-section"><span className="eyebrow">Статус заявки</span><h3>{stageLabels[selected.stage]}</h3>{selected.stageEnteredAt && <small>В этом статусе с {formatDateTime(selected.stageEnteredAt)}</small>}{selected.previousStage === 'site_visit' && <small>Прежний этап · Выезд</small>}{selected.stage === 'new' && <p>Через календарный месяц без смены статуса заявка перейдёт в отложенный спрос.</p>}<div className="stage-choice">{stageOrder.map((stage) => <button type="button" key={stage} disabled={handoffBusy} className={selected.stage === stage ? 'active' : ''} onClick={() => updateLead(selected.id, { stage })}>{stageLabels[stage]}</button>)}</div></div>
-          <div className="entity-detail-section"><span className="eyebrow">Следующий шаг</span><h3>{selected.nextAction}</h3><p>{selected.nextActionAt ? formatDateTime(selected.nextActionAt) : 'Срок не задан'} · {selected.notes ?? 'Комментариев пока нет'}</p></div>
+          <div className="entity-detail-section"><span className="eyebrow">Следующий шаг</span><h3>{selected.nextAction}</h3><p>{selected.nextActionAt ? formatDateTime(selected.nextActionAt) : 'Срок не задан'}</p></div>
           <div className="modal__actions"><button type="button" className="button button--secondary" onClick={() => window.location.href = `tel:${selected.phone.replace(/\s/g, '')}`}><Phone size={17} /> Позвонить</button>{!['escrow_funded', 'lost', 'deferred'].includes(selected.stage) && <button type="button" className="button button--primary" disabled={handoffBusy} onClick={() => updateLead(selected.id, { stage: nextSalesStage(selected.stage) })}>{handoffBusy ? 'Проверяем…' : selected.stage === 'qualified' ? 'Передать в расчёт' : 'Следующий статус'} <ArrowRight size={17} /></button>}</div>
         </Modal>
       )}
