@@ -122,3 +122,32 @@ test('a save acknowledgement keeps a concurrent stage edit while accepting serve
   assert.equal(model.state.stages[0].statusNote, undefined);
   assert.equal(validateStageControl(remote, structuredClone(model.state), owner, now), null);
 });
+
+test('saved readiness survives acceptance without fabricating a finish or replacing evidence', () => {
+  const base = fixture();
+  const ready = applyStageControl(base, 'a', 'complete', { ...input, completionDateUnknown: true }, owner.name, 'management');
+  assert.equal(validateStageControl(base, ready, owner, now), null);
+  const saved = structuredClone(ready);
+  const accepted = applyStageControl(ready, 'a', 'accept', { ...input, date: '2026-08-20', note: 'Осмотрено' }, owner.name, 'management');
+  assert.equal(validateStageControl(ready, accepted, owner, now), null);
+  assert.deepEqual(ready, saved);
+  const stage = accepted.stages[0];
+  assert.equal(stage.status, 'accepted');
+  assert.equal(stage.completionObservedOn, input.date);
+  assert.equal(stage.completionNote, input.note);
+  assert.equal(stage.completedOn, undefined);
+  assert.equal(stage.actualEnd, undefined);
+  assert.equal(stage.acceptedAt?.slice(0, 10), '2026-08-20');
+  assert.deepEqual(stage.statusHistory?.slice(0, -1), ready.stages[0].statusHistory);
+  assert.deepEqual(accepted.financeEntries, base.financeEntries);
+  assert.throws(() => applyStageControl(accepted, 'a', 'accept', input, owner.name, 'management'));
+  assert.throws(() => applyStageControl(ready, 'a', 'accept', { ...input, date: '2026-08-14' }, owner.name, 'management'));
+  assert.ok(validateStageControl(base, structuredClone(accepted), owner, now));
+  assert.ok(validateStageControl(ready, structuredClone(accepted), foreman, now));
+  const pending = structuredClone(ready);
+  pending.checkpoints = [{ id: 'cp', stageId: 'a', title: 'Фотофиксация', zone: 'Объект', status: 'pending', requiredShots: [], photos: [], assignee: 'Прораб', reviewer: 'Виталий', clientVisible: false }];
+  assert.throws(() => applyStageControl(pending, 'a', 'accept', input, owner.name, 'management'), /Фотофиксация/);
+  const bypass = structuredClone(accepted);
+  bypass.checkpoints = structuredClone(pending.checkpoints);
+  assert.ok(validateStageControl(pending, bypass, owner, now));
+});

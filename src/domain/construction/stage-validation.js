@@ -3,6 +3,13 @@ import { stageGaps, stageCanStart, stageDependencyIssue } from './stage-control.
 import { validateScheduleReview } from './schedule-validation.js';
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const text = (v) => typeof v === 'string' ? v.trim() : '';
+// Only a previously saved inspection record can establish readiness without a precise finish.
+export function hasSavedObservation(stage, today = planToday()) {
+  return stage.status === 'awaiting_inspection' && stage.schedule?.kind !== 'summary'
+    && !stage.completedOn && !stage.actualEnd && validPlanDate(stage.completionObservedOn)
+    && stage.completionObservedOn <= today && (!stage.actualStart || stage.actualStart <= stage.completionObservedOn)
+    && Boolean(text(stage.completionNote));
+}
 export function validateStageControl(previous, next, identity, now = new Date().toISOString()) {
   const reviewError = validateScheduleReview(previous, next, identity, now);
   if (reviewError) return reviewError;
@@ -52,6 +59,10 @@ export function validateStageControl(previous, next, identity, now = new Date().
     if (!before) { if (!manager || !['ready', 'not_ready'].includes(stage.status) || stage.actualStart || stage.completedOn || stage.ownerAcceptance) return 'Новый этап добавляет управление без подстановки приёмки.'; continue; }
     const statusChanged = stage.status !== before.status;
     const ownerAccepts = Boolean(stage.ownerAcceptance && !before.ownerAcceptance);
+    const acceptsObservation = manager && statusChanged && stage.status === 'accepted'
+      && hasSavedObservation(before, today) && !stage.completedOn && !stage.actualEnd
+      && stage.schedule?.kind !== 'summary' && stage.completionObservedOn === before.completionObservedOn
+      && stage.completionNote === before.completionNote;
     const starting = (!before.actualStart && stage.actualStart) || statusChanged && stage.status === 'in_progress';
     const finishing = statusChanged && ['awaiting_inspection', 'accepted'].includes(stage.status);
     if ((starting || finishing) && (stage.dependencyId !== before.dependencyId || stage.dependency !== before.dependency || !same(stage.schedule?.dependencies, before.schedule?.dependencies))) return 'Сначала отдельно сохраните изменения зависимостей, затем подтвердите работу.';
@@ -115,7 +126,7 @@ export function validateStageControl(previous, next, identity, now = new Date().
     if (stage.actualStart && stage.completedOn && stage.completedOn < stage.actualStart) return 'Выполнение не может быть раньше начала.';
     if (statusChanged && !(stage.status === 'ready' && stageCanStart(next, stage)) && !text(stage.statusNote)) return 'Укажите результат или причину изменения этапа.';
     if (statusChanged && !['not_ready', 'ready', 'in_progress', 'blocked', 'awaiting_inspection', 'accepted', 'rework'].includes(stage.status)) return 'Неизвестный статус этапа.';
-    if (statusChanged && ['awaiting_inspection', 'accepted'].includes(stage.status) && (!(validPlanDate(stage.completedOn) || (stage.status === 'awaiting_inspection' || ownerAccepts) && manager && validPlanDate(stage.completionObservedOn)) || !text(stage.completionNote))) return 'Для завершения нужны фактическая дата или наблюдение управления и подтверждённый результат.';
+    if (statusChanged && ['awaiting_inspection', 'accepted'].includes(stage.status) && (!(validPlanDate(stage.completedOn) || (stage.status === 'awaiting_inspection' || ownerAccepts || acceptsObservation) && manager && validPlanDate(stage.completionObservedOn)) || !text(stage.completionNote))) return 'Для завершения нужны фактическая дата или наблюдение управления и подтверждённый результат.';
     if ((statusChanged || recovering) && ['awaiting_inspection', 'accepted'].includes(stage.status) && stage.schedule?.kind === 'summary') {
       if (stage.schedule.summaryOf.some((id) => {
         const child = (next.stages ?? []).find((s) => s.id === id), end = child?.completedOn || child?.actualEnd;
@@ -127,7 +138,7 @@ export function validateStageControl(previous, next, identity, now = new Date().
       stage.forecastUpdatedAt = now; stage.forecastUpdatedBy = identity.name;
     } else { stage.forecastUpdatedAt = before.forecastUpdatedAt; stage.forecastUpdatedBy = before.forecastUpdatedBy; }
     if (statusChanged && stage.status === 'accepted') {
-      if (!ownerAccepts && !validPlanDate(before.completedOn || before.actualEnd)) return 'До приёмки должна быть отдельно подтверждена фактическая дата выполнения.';
+      if (!ownerAccepts && !acceptsObservation && !validPlanDate(before.completedOn || before.actualEnd)) return 'До приёмки должна быть отдельно подтверждена фактическая дата выполнения.';
       const gaps = stageGaps(next, stage.id);
       if (!manager || gaps.tasks.length || gaps.checkpoints.length || stage.blocker) return 'Принять этап можно после завершения задач и приёмки всех контрольных точек. Личное подтверждение не отменяет обязательные проверки.';
       for (const collection of ['tasks', 'checkpoints']) if ((previous[collection] ?? []).some((item) => item.stageId === stage.id && !(next[collection] ?? []).some((n) => n.id === item.id && n.stageId === stage.id))) return 'Нельзя убрать условия приёмки из этапа при его закрытии.';

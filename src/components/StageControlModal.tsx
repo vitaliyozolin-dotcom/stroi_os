@@ -5,7 +5,7 @@ import { useState, type FormEvent } from 'react';
 import type { AppState, UserRole } from '../entities/index';
 import type { PageId } from '../presentation/navigation';
 import { createStageControlUseCases, stageCommandSnapshot, type StageAction } from '../application/stage-control';
-import { planToday } from '../domain/construction/index.js';
+import { hasSavedObservation, planToday } from '../domain/construction/index.js';
 import { stageCanStart, stageGaps } from '../domain/construction/index.js';
 import { Field, Modal } from './Ui';
 import { SchedulePaymentImpact } from './SchedulePaymentImpact';
@@ -48,6 +48,7 @@ function StageForm({ state, stageId, action, actor, role, userId, onChange, onCl
     {action === 'start' && !stageCanStart(state, stage) && <p className="blocker-note">Начало заблокировано: сначала выполните обязательные условия предыдущих работ.</p>}
     {action === 'not_started' && <p className="muted">Дата ниже — дата наблюдения, а не начало работ. Ожидаемый старт и остаток укажите в сверке. Факты выполнения и расходы не создаются.</p>}
     {['complete', 'accept'].includes(action) && <p className="stage-confirm-question">{stage.name}</p>}
+    {action === 'accept' && hasSavedObservation(stage) && <p className="muted">Выполнение уже подтверждено к {stage.completionObservedOn!.split('-').reverse().join('.')}. Точная дата окончания неизвестна. Приёмку запишем отдельно.</p>}
     <details className="stage-confirm-details" open={!['complete', 'accept'].includes(action)}><summary>{unknownDate ? 'Дата наблюдения' : action === 'accept' ? 'Дата приёмки' : 'Дата факта'}: {date || 'не указана'} · изменить</summary>
     {action === 'complete' && role === 'management' && !stage.completedOn && stage.schedule?.kind !== 'summary' && <label className="stage-check"><input type="checkbox" checked={unknownDate} onChange={e => setUnknownDate(e.target.checked)} /><span>Работа выполнена, точная дата окончания неизвестна</span></label>}
     <Field label={unknownDate ? 'Дата наблюдения — к этому дню уже сделано' : action === 'delay' ? 'Ожидаемое окончание этапа' : action === 'accept' ? 'Дата приёмки' : action === 'start' ? 'Фактическое начало' : 'Дата факта'}><input required type="date" min={action === 'delay' ? planToday() : undefined} max={action !== 'delay' ? planToday() : undefined} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
