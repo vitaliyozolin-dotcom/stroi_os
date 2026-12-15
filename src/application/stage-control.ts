@@ -8,7 +8,7 @@ import { stageCanStart, stageGaps, stageDependencyIssue } from '../domain/constr
 import { addScheduleDays } from '../domain/construction/index.js';
 
 export type StageAction = 'start' | 'not_started' | 'complete' | 'accept' | 'owner_accept' | 'delay' | 'rework';
-export function applyStageControl(state: ConstructionSnapshot, id: string, action: StageAction, input: { date: string; note: string; tasks: string[]; completionDateUnknown?: boolean; blockerResolved?: boolean; remainingDays?: number; readyOn?: string; nextAction?: string; issueOwner?: string }, actor: string, role: UserRole, userId?: string, runtime?: { clock: Clock; ids: IdGenerator }): { snapshot: ConstructionSnapshot; event: ActivityEvent } {
+export function applyStageControl(state: ConstructionSnapshot, id: string, action: StageAction, input: { date: string; note: string; tasks: string[]; completionDateUnknown?: boolean; reviewedObservationOn?: string; blockerResolved?: boolean; remainingDays?: number; readyOn?: string; nextAction?: string; issueOwner?: string }, actor: string, role: UserRole, userId?: string, runtime?: { clock: Clock; ids: IdGenerator }): { snapshot: ConstructionSnapshot; event: ActivityEvent } {
   const timestamp = runtime?.clock.now() ?? new Date().toISOString();
   const todayKey = planToday(new Date(timestamp));
   const nextId = (prefix: string) => runtime?.ids.next(prefix) ?? crypto.randomUUID();
@@ -51,12 +51,12 @@ export function applyStageControl(state: ConstructionSnapshot, id: string, actio
   if (stage.blocker && ['start', 'complete', 'accept'].includes(action) && !input.blockerResolved) throw new Error('Подтвердите, что препятствие устранено.');
   if (!validPlanDate(input.date)) throw new Error('Укажите дату.');
   if (input.completionDateUnknown && (action !== 'complete' || role !== 'management' || stage.completedOn || input.tasks.length || stage.schedule?.kind === 'summary')) throw new Error('Наблюдение без точной даты фиксирует управление отдельно от закрытия задач и сводных этапов.');
-  const observed = action === 'accept' && hasSavedObservation(stage, todayKey);
+  const observed = action === 'accept' && hasSavedObservation(stage, todayKey) && input.reviewedObservationOn === stage.completionObservedOn;
   if (action === 'accept' && !observed && !validPlanDate(stage.completedOn || stage.actualEnd)) throw new Error('Сначала подтвердите или уточните фактическую дату выполнения. Дата приёмки её не заменяет.');
   const today = todayKey, now = timestamp;
   if (action !== 'delay' && input.date > today) throw new Error('Дата факта не может быть в будущем.');
   if (action === 'delay' && (input.date < today || input.date < stage.planStart)) throw new Error('Ожидаемое окончание должно быть сегодня или позже начала этапа.');
-  stage.statusNote = input.note.trim();
+  stage.statusNote = observed ? `Принято по готовности к ${stage.completionObservedOn}. ${input.note.trim()}` : input.note.trim();
   if (action === 'not_started') {
     if (stage.actualStart || stage.completedOn || !['not_ready', 'ready', 'blocked'].includes(stage.status)) throw new Error('Начатую или выполненную работу нельзя отметить как не начатую.');
     stage.status = 'not_ready'; stage.blocker = input.note.trim();

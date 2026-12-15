@@ -62,7 +62,8 @@ export function validateStageControl(previous, next, identity, now = new Date().
     const acceptsObservation = manager && statusChanged && stage.status === 'accepted'
       && hasSavedObservation(before, today) && !stage.completedOn && !stage.actualEnd
       && stage.schedule?.kind !== 'summary' && stage.completionObservedOn === before.completionObservedOn
-      && stage.completionNote === before.completionNote;
+      && stage.completionNote === before.completionNote
+      && text(stage.statusNote).startsWith(`Принято по готовности к ${before.completionObservedOn}. `);
     const starting = (!before.actualStart && stage.actualStart) || statusChanged && stage.status === 'in_progress';
     const finishing = statusChanged && ['awaiting_inspection', 'accepted'].includes(stage.status);
     if ((starting || finishing) && (stage.dependencyId !== before.dependencyId || stage.dependency !== before.dependency || !same(stage.schedule?.dependencies, before.schedule?.dependencies))) return 'Сначала отдельно сохраните изменения зависимостей, затем подтвердите работу.';
