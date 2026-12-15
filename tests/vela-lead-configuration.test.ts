@@ -48,3 +48,12 @@ test('new version includes exact new prices and descriptions without modifying o
   assert.match(items.find(item => item.id === 'delivery')?.description ?? '', /До 50 км/);
   assert.equal(readVelaLeadConfiguration(example)?.groups.flatMap(g => g.items).find(item => item.id === 'door')?.price, null);
 });
+
+test('heating from the draft catalog includes all three floor zones and the exact price', () => {
+  const note = example.replace('2\u00a0443\u00a0000', '2\u00a0015\u00a0000').replace('2026-11-13.1', '2026-12-15.1').replace('door, foundation, roof.', 'heating.').replace('Без цены: 1.', 'Без цены: 0.');
+  const result = readVelaLeadConfiguration(note)!;
+  assert.ok(result.verified);
+  const heating = result.groups.flatMap(group => group.items).find(item => item.id === 'heating');
+  assert.equal(heating?.price, 290000);
+  assert.match(heating?.description ?? '', /в кухне-гостиной, прихожей и санузле/);
+});
