@@ -76,3 +76,20 @@ test('defect resolution is append-only, private and separate from acceptance',()
   assert.equal(x.stages[0].status,'accepted');
   assert.ok(validateLifecycleChanges(x,n,manager,now));
 });
+test('partial inspection neither unlocks dependent work nor deletes earlier volume',()=>{
+  const s=sample();s.stages[0].status='in_progress';
+  const n=structuredClone(s);
+  n.project.workLog=[{id:'p',stageId:'a',kind:'partial',note:'8 из 10 окон'}];
+  assert.equal(validateLifecycleChanges(s,n,manager,now),'');
+  const x=structuredClone(n);
+  x.project.workLog.push({id:'i',stageId:'a',kind:'inspect',ref:'p',note:'Осмотрены 8 окон'});
+  assert.equal(validateLifecycleChanges(n,x,manager,now),'');
+  assert.deepEqual(x.stages,s.stages);
+  const retry=structuredClone(x);
+  retry.project.workLog.push({...x.project.workLog[1],id:'repeat'});
+  assert.ok(validateLifecycleChanges(x,retry,manager,now));
+  const legacy=structuredClone(x);
+  delete legacy.project.workLog;
+  assert.equal(validateLifecycleChanges(x,legacy,manager,now),'');
+  assert.deepEqual(legacy.project.workLog,x.project.workLog);
+});
