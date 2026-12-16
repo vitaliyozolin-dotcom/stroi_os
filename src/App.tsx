@@ -85,7 +85,7 @@ function App() {
   const todayKey = useScheduleToday();
   const location = useLocation();
   const changeLocation = useNavigate();
-  const { session, role, sessionError } = useSession();
+  const { session, role, sessionError, unavailable } = useSession();
   const { state, updateState, sync, localCache, conflict, retry, useServerVersion, keepLocalVersion, applyServerSnapshot, reconcileServerSnapshot, projects, refreshAccess, createProject, route, page } = useWorkspaceProject(session, role);
   const focusEntityId = route.entityId;
   const [mobileMenu, setMobileMenu] = useState(false);
@@ -162,7 +162,7 @@ function App() {
 
 
   if (!session) {
-    return <div className="session-gate"><span><ShieldCheck size={28} /></span><h1>{sessionError ? 'Доступ не назначен' : 'Проверяем рабочий доступ'}</h1><p>{sessionError || 'ИКИОМА ОС определяет ваш аккаунт и роль в проектах.'}</p>{sessionError && <button type="button" className="button button--primary" onClick={() => window.location.reload()}>Повторить</button>}</div>;
+    return <div className="session-gate"><span><ShieldCheck size={28} /></span><h1>{unavailable ? 'Нет связи с сервером' : sessionError ? 'Доступ не назначен' : 'Проверяем рабочий доступ'}</h1><p>{sessionError || 'ИКИОМА ОС определяет ваш аккаунт и роль в проектах.'}</p>{sessionError && <button type="button" className="button button--primary" onClick={() => window.location.reload()}>Повторить</button>}</div>;
   }
 
   if (!projects.some(project => project.id === state.project.id)) {

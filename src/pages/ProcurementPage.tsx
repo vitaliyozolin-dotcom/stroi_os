@@ -3,6 +3,7 @@ import './operations-pages.css';
 import { planToday } from '../domain/construction/index.js';
 import { useModuleRepository } from '../useModuleRepository';
 import { createSupplyRepository } from '../infrastructure/module-project';
+import { outstandingAmountFor, paidAmountFor } from '../domain/finance-totals.js';
 import { procurementSnapshot } from '../domain/procurement-workflow';
 import { createProcurementUseCases } from '../application';
 import { runtimeIdGenerator, systemClock } from '../infrastructure/runtime';
@@ -220,6 +221,8 @@ export function ProcurementPage({ state, role, actor, focusId, onChange }: { sta
             <section className="entity-detail-card"><small>Поставщик</small><button type="button" className="entity-link" disabled={!selected.supplierId} onClick={() => { setSelectedId(null); setCounterpartyId(selected.supplierId ?? null); }}>{selected.supplier}</button><span>{selected.budgetKnown === false || selected.budget === 0 && selected.budgetKnown !== true ? 'Стоимость уточняется' : money(selected.budget)}</span></section>
             <section className="entity-detail-card"><small>Ответственный</small><strong>{selected.owner}</strong><span>{selected.deliveryAddress ?? `Объект ${state.project.code}`}</span></section>
           </div>
+          {role === 'management' && state.financeEntries.filter(entry => entry.kind === 'expense' && entry.procurementItemId === selected.id).map(entry =>
+            <div className="supply-next-action" key={entry.id}>{entry.description} · Оплачено {money(paidAmountFor(entry, state))} · Остаток {money(outstandingAmountFor(entry, state))}</div>)}
           {selected.receivedQuantity !== undefined && <div className="supply-next-action">Получено {selected.receivedQuantity} из {selected.quantityKnown === false ? 'Количество уточняется' : `${selected.quantity} ${selected.unit}`} · принято {selected.acceptedQuantity ?? 0}{selected.expectedDeliveryDate ? ` · ожидаем ${formatDate(selected.expectedDeliveryDate)}` : ''}{selected.receiptNote ? ` · ${selected.receiptNote}` : ''}</div>}
           {role !== 'client' && ['ordered', 'in_transit', 'delivered', 'accepted'].includes(selected.status) && <button type="button" className="button button--secondary" onClick={() => { setReceiptId(selected.id); setReceiptForm({ received: String(selected.receivedQuantity ?? 0), accepted: String(selected.acceptedQuantity ?? 0), expected: selected.expectedDeliveryDate ?? '', note: selected.receiptNote ?? '' }); setSelectedId(null); }}>Уточнить получение и приёмку</button>}
           {selected.risk && <div className="entity-alert"><AlertTriangle size={18} /><span><strong>Риск поставки</strong>{selected.risk}</span></div>}

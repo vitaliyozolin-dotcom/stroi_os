@@ -72,6 +72,8 @@ function StageForm({ state, stageId, action, actor, role, userId, onChange, onCl
     </details>
     {stage.blocker && ['start', 'complete', 'accept'].includes(action) && <label className="stage-check"><input type="checkbox" checked={resolved} onChange={(e) => setResolved(e.target.checked)} /><span>Препятствие устранено: {stage.blocker}</span></label>}
     {['complete', 'accept'].includes(action) && <>
+      {role === 'management' && state.procurement.filter(item => item.stageId === stageId && !['accepted','issued'].includes(item.status)).map(item =>
+        <p className="muted" key={item.id}>Поставка без приёмки · {item.item} · {item.owner}</p>)}
       {!unknownDate && gaps.tasks.length > 0 && <div className="stage-control-list"><strong>Отметьте действительно выполненные задачи</strong>{gaps.tasks.map((t) => <label className="stage-check" key={t.id}><input type="checkbox" disabled={role !== 'management' && t.assigneeId !== userId} checked={tasks.includes(t.id)} onChange={(e) => setTasks(e.target.checked ? [...tasks, t.id] : tasks.filter((id) => id !== t.id))} /><span>{t.title}<small>{t.assigneeName}{t.reviewerId ? ' · с отдельной проверкой' : ''}</small></span></label>)}</div>}
       {gaps.checkpoints.length > 0 && <div className="stage-control-list"><strong>Осталось принять контрольные точки</strong>{gaps.checkpoints.map((p) => <p key={p.id}>{p.title}</p>)}{onNavigate && <button type="button" className="text-button" onClick={() => open('quality')}>Открыть качество</button>}</div>}
       {role === 'foreman' && <p className="muted">Здесь показаны доступные вам задачи. Полную готовность этапа проверяет сервер; принимает управление.</p>}

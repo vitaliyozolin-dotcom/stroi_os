@@ -353,3 +353,12 @@ body .app-shell .page-container .supply-pipeline__step strong{font-weight:450;li
   .user-list .user-row__avatar {grid-column:1;grid-row:1 / span 7}
   .user-list .user-row>:not(.user-row__avatar) {grid-column:2;justify-self:start;max-width:100%}
 }
+
+dialog.modal-backdrop[data-keyboard] {
+  top:var(--visible-top);bottom:auto;height:var(--visible-height);max-height:var(--visible-height);margin-block:0
+}
+dialog.modal-backdrop[data-keyboard] .modal {min-height:0;max-height:100%}
+dialog.modal-backdrop[data-keyboard] .modal__header>div {max-height:calc(var(--visible-height)*.25);overflow-y:auto}
+.cash-escrow {flex-wrap:wrap}
+.cash-escrow>div {min-width:0;overflow-wrap:anywhere}
+details.task-form-links>summary {cursor:pointer}

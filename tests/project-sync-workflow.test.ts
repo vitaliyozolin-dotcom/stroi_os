@@ -297,3 +297,46 @@ test('route retries stop after a failed write and resume only after the draft is
   assert.equal(pauseProjectSwitch('saving', false), true);
   assert.equal(pauseProjectSwitch('conflict', false), true);
 });
+
+test('a late local edit survives a rejected write and an unrelated remote change', async () => {
+  const base = structuredClone(seedState);
+  const local = structuredClone(base);
+  local.project.name = 'Первая правка';
+  const server = structuredClone(base);
+  server.procurement.push({ id: 'delivery', stageId: 's', item: 'Бетон', quantity: 1, unit: 'м³', neededBy: '2026-12-20', status: 'need', budget: 0, supplier: '', owner: 'Прораб' });
+  let saves = 0;
+  const setup = harness({
+    list: async () => [], load: async () => null,
+    save: async input => {
+      if (++saves === 1) {
+        const newer = structuredClone(input.state);
+        newer.project.name = 'Последняя правка';
+        setup.workflow.writeModel(applyLocalChange(setup.model(), newer));
+        throw new ProjectRevisionConflict(remote(server, 2));
+      }
+      return remote(input.state, 3);
+    },
+  }, applyLocalChange(createSyncModel({ state: base, revision: 1 }, false, true), local));
+  await flushProjectChanges(setup.workflow);
+  assert.equal(saves, 2);
+  assert.equal(setup.model().state.project.name, 'Последняя правка');
+  assert.ok(setup.model().state.procurement.some(row => row.id === 'delivery'));
+});
+
+test('switching back to a cached draft never silently takes a newer server version', async () => {
+  const state = structuredClone(seedState);
+  state.project.id = 'other';
+  const draft = structuredClone(state);
+  draft.project.name = 'Локальная правка';
+  const setup = harness({
+    list: async () => [], load: async () => remote(state, 3),
+    save: async () => { throw new Error('unexpected_save'); },
+  }, undefined, {
+    load: async () => ({ state: draft, revision: 2, dirty: true }),
+    flush: async () => undefined, schedule: () => undefined,
+  });
+  await switchProjectWorkflow(setup.workflow, 'other');
+  assert.equal(setup.model().state.project.name, draft.project.name);
+  assert.equal(setup.conflict()?.revision, 3);
+  assert.equal(setup.events.at(-1)?.phase, 'conflict');
+});

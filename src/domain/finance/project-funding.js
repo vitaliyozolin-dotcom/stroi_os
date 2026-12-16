@@ -27,6 +27,12 @@ export function validateProjectFundingChanges(previous, state, identity, now) {
   for (const [earlier, later] of [['deposited', 'released'], ['released', 'received']]) {
     if (events[earlier] && events[later] && (events[later].date < events[earlier].date || events[later].amountCents > events[earlier].amountCents)) return 'Проверьте порядок дат и накопленные суммы наполнения, раскрытия и получения эскроу.';
   }
+  // Never rewrite old evidence. Enforce the chain when its actual events change.
+  const changed = key => !equal(old?.escrow?.[key], events[key]);
+  if ((changed('deposited') || changed('released') || changed('received')) && events.received && !events.released)
+    return 'Сначала подтвердите раскрытие эскроу банком.';
+  if ((changed('deposited') || changed('released') || changed('received')) && events.released && !events.deposited)
+    return 'Сначала подтвердите поступление на эскроу.';
   const contractor = next.contractor;
   if (contractor) {
     if (!['unknown', 'own', 'loan', 'partner', 'customer_direct', 'mixed'].includes(contractor.kind) || typeof contractor.confirmed !== 'boolean' || contractor.amountCents !== undefined && !amount(contractor.amountCents) || contractor.date && !validDate(contractor.date) || !documentValid(contractor.documentId)) return 'Проверьте источник денег подрядчика.';

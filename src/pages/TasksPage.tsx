@@ -381,8 +381,8 @@ export function TasksPage({
               <Field label="Плановое начало"><input type="date" max={form.dueDate} value={form.plannedStart} onChange={(event) => setForm({ ...form, plannedStart: event.target.value })} /></Field><Field label="Действующий срок"><input required type="date" value={form.dueDate} onChange={(event) => setForm({ ...form, dueDate: event.target.value })} /></Field>
               <Field label="Приоритет"><select value={form.priority} onChange={(event) => setForm({ ...form, priority: event.target.value as TaskPriority })}><option value="low">Низкий</option><option value="normal">Обычный</option><option value="high">Высокий</option><option value="critical">Критичный</option></select></Field>
             </div>
-            <div className="task-form-links">
-              <strong><Link2 size={16} /> Связать с работой</strong>
+            <details className="task-form-links" open={Boolean(editingTask || form.stageId || form.counterpartyId || form.procurementItemId || form.checkpointId) || undefined}>
+              <summary><strong><Link2 size={16} /> Связать с работой</strong></summary>
               <div className="form-grid">
                 {editingTask && <><Field label="План 0 · исходный срок"><input disabled={Boolean(taskBaselineEnd(editingTask))} type="date" value={form.baselineEnd} onChange={(event) => setForm({ ...form, baselineEnd: event.target.value })} /></Field>{!taskBaselineEnd(editingTask) && form.baselineEnd && <Field label="Источник первоначального срока"><input required value={form.baselineNote} onChange={(event) => setForm({ ...form, baselineNote: event.target.value })} /></Field>}<Field label="Причина изменения действующего плана"><input required={editingTask.dueDate !== form.dueDate || (editingTask.plannedStart || '') !== form.plannedStart} value={form.reason} onChange={(event) => setForm({ ...form, reason: event.target.value })} /></Field></>}
               <Field label="Этап"><select value={form.stageId} onChange={(event) => setForm({ ...form, stageId: event.target.value, procurementItemId: '', checkpointId: '' })}><option value="">Без этапа</option>{state.stages.map((stage) => <option value={stage.id} key={stage.id}>{stage.order}. {stage.name}</option>)}</select></Field>
@@ -390,7 +390,7 @@ export function TasksPage({
                 <Field label="Закупка"><select value={form.procurementItemId} onChange={(event) => setForm({ ...form, procurementItemId: event.target.value })}><option value="">Без закупки</option>{state.procurement.filter((item) => !form.stageId || item.stageId === form.stageId).map((item) => <option value={item.id} key={item.id}>{item.item}</option>)}</select></Field>
                 <Field label="Проверка качества"><select value={form.checkpointId} onChange={(event) => setForm({ ...form, checkpointId: event.target.value })}><option value="">Без проверки</option>{state.checkpoints.filter((item) => !form.stageId || item.stageId === form.stageId).map((item) => <option value={item.id} key={item.id}>{item.title}</option>)}</select></Field>
               </div>
-            </div>
+            </details>
             {savePaymentPreview && <SchedulePaymentImpact before={state} preview={savePaymentPreview} role={role} today={todayKey} />}
             {formError && <p role="alert" className="danger-text">{formError}</p>}
             <div className="modal__actions"><button type="button" className="button button--ghost" onClick={() => setShowForm(false)}>Отмена</button><button type="submit" className="button button--primary">{editingId ? 'Сохранить изменения' : 'Создать задачу'}</button></div>

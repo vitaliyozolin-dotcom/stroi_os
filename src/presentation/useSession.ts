@@ -7,13 +7,24 @@ export function useSession() {
   const [session, setSession] = useState<AuthenticatedUser | null>(null);
   const [role, setRole] = useState<UserRole>('client');
   const [sessionError, setSessionError] = useState('');
+  const [unavailable, setUnavailable] = useState(false);
   useEffect(() => {
-    let active = true;
-    void requestApi('/api/session', { headers: { Accept: 'application/json' }, cache: 'no-store' })
+    let active = true, busy = false, recovering = false, delay = 2000;
+    let timer: number | undefined;
+    const connect = () => {
+      if (!active || busy) return;
+      busy = true;
+      window.clearTimeout(timer);
+      let temporary = true;
+      void requestApi('/api/session', { headers: { Accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout?.(15000) })
       .then(async (response) => {
+        temporary = response.status >= 500 || response.status === 408;
         const body = await response.json() as { user?: AuthenticatedUser; error?: string };
         if (!response.ok || !body.user) throw new Error(body.error ?? 'session_unavailable');
         if (!active) return;
+        recovering = false;
+        setSessionError('');
+        setUnavailable(false);
         setSession(body.user);
         setRole(body.user.role);
       })
@@ -30,11 +41,27 @@ export function useSession() {
           setRole('management');
           return;
         }
+        recovering = temporary;
+        setUnavailable(temporary);
+        if (temporary) {
+          setSessionError('Не удалось связаться с сервером. Повторим подключение автоматически.');
+          timer = window.setTimeout(connect, delay);
+          delay = Math.min(30000, delay * 2);
+          return;
+        }
         setSessionError(error instanceof Error && error.message === 'access_not_assigned'
           ? 'Ваш аккаунт разрешён на сайте, но роль в проекте ещё не назначена.'
           : 'Не удалось подтвердить рабочий доступ. Обновите страницу или обратитесь к владельцу.');
-      });
-    return () => { active = false; };
+      }).finally(() => { busy = false; });
+    };
+    const resume = () => { if (recovering) connect(); };
+    window.addEventListener('online', resume);
+    connect();
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      window.removeEventListener('online', resume);
+    };
   }, []);
 
   useEffect(() => {
@@ -65,5 +92,5 @@ export function useSession() {
     };
   }, [session]);
 
-  return { session, role, sessionError };
+  return { session, role, sessionError, unavailable };
 }

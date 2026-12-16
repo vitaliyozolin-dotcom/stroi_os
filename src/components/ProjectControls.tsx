@@ -63,12 +63,12 @@ export function DecisionList({state,result,onNavigate}:{state:AppState;result:nu
   const due=state.project.lifecycle?.phase==='handover'?settlementIssues(state):[];
   const pending=state.stages.filter(s=>s.status==='awaiting_inspection'||s.status==='blocked');
   const count=Number(!!missing.length)+Number(!!pairs.length)+defects.length+pending.length+due.length;
-  return <details className="oa-tasks"><summary>Решения руководителя · {count}</summary>
-    <p>Прогноз результата по договору · {result===null || pairs.length?'Нужна сверка':money(result/100)}</p>
+  return <details className="oa-tasks"><summary>Решения руководителя · {count}{result !== null && !pairs.length && ' · Прогноз ' + money(result/100)}</summary>
+    <p>{result===null || pairs.length?'Прогноз результата по договору · Нужна сверка':'Прогноз по договору — стоимость договора за вычетом ожидаемых затрат по проекту.'}</p>
     {pairs.length>0 && <button type="button" onClick={()=>onNavigate('finance')}>Возможные повторы расходов · {pairs.length}</button>}
     {missing.length>0 && <button type="button" onClick={()=>onNavigate('finance','funding-calendar')}>Работы без привязанного плана · {missing.length}</button>}
     {due.map(d=><button type="button" key={d} onClick={()=>onNavigate('finance')}>{d}</button>)}
     {defects.map(d=><button type="button" key={d.id} onClick={()=>onNavigate('schedule',d.stageId)}>Устранить · {d.note}</button>)}
-    {pending.map(s=><button type="button" key={s.id} onClick={()=>onNavigate('schedule',s.id)}>{s.status==='blocked'?'Снять препятствие':'Проверить результат'} · {s.name}</button>)}
+    {pending.map(s=><button type="button" key={s.id} onClick={()=>onNavigate('schedule',s.id)}>{s.status==='blocked'?'Снять препятствие':'Проверить результат'} · {s.name}{s.blocker && ' · ' + s.blocker}{s.responsible && ' · ' + s.responsible}</button>)}
   </details>;
 }

@@ -52,6 +52,7 @@ export function useProjectState(role: UserRole, actor: string, storageIdentity: 
   const [projects, setProjects] = useState<ProjectListItem[]>([]);
 
   const stateRef = useRef(state);
+  const restoredDraftRef = useRef(false);
   const baseRef = useRef(initial.current.state);
   const roleRef = useRef(role);
   const actorRef = useRef(actor);
@@ -73,6 +74,7 @@ export function useProjectState(role: UserRole, actor: string, storageIdentity: 
   const readModel = useCallback((): SyncModel => ({
     state: stateRef.current,
     base: baseRef.current,
+    restoredDraft: restoredDraftRef.current,
     revision: revisionRef.current,
     updatedAt: updatedAtRef.current,
     dirty: dirtyRef.current,
@@ -84,6 +86,7 @@ export function useProjectState(role: UserRole, actor: string, storageIdentity: 
   const writeModel = useCallback((model: SyncModel, render = true) => {
     stateRef.current = model.state;
     baseRef.current = model.base;
+    restoredDraftRef.current = Boolean(model.restoredDraft);
     revisionRef.current = model.revision;
     updatedAtRef.current = model.updatedAt;
     dirtyRef.current = model.dirty;
@@ -203,7 +206,7 @@ export function useProjectState(role: UserRole, actor: string, storageIdentity: 
       }
       if (!active) return;
       const cachedModel = createSyncModel(cached, cached.dirty, false);
-      writeModel(cachedModel);
+      writeModel({ ...cachedModel, restoredDraft: cached.dirty });
       const normalizedCached = cachedModel.state;
       setProjects(cached.revision > 0 && normalizedCached.project.status !== 'workspace' ? [{
         id: normalizedCached.project.id,
@@ -250,12 +253,32 @@ export function useProjectState(role: UserRole, actor: string, storageIdentity: 
   const hasPendingChanges = useCallback(() => dirtyRef.current, []);
 
   const retry = useCallback(() => {
+    if (!lastOfflineEvent.current) return;
     const current = workflowRef.current;
     if (!current) return;
     if (current.saving() || current.conflict()) return;
     if (current.readModel().ready && current.readModel().dirty) void flushProjectChanges(current);
     else void hydrateRef.current();
   }, []);
+
+  const retryDelay = useRef(2000);
+  useEffect(() => {
+    if (sync.phase === 'saved') retryDelay.current = 2000;
+    const failure = lastOfflineEvent.current;
+    if (!storageIdentity || sync.phase !== 'offline' || !failure || failure.context === 'switch_missing') return;
+    if (!(failure.error instanceof Error && /^(network_error|http_(408|50[0234]))$/.test(failure.error.message))) return;
+    const reconnect = () => {
+      if (lastOfflineEvent.current !== failure || navigator.onLine === false) return;
+      retryDelay.current = Math.min(30000, retryDelay.current * 2);
+      retry();
+    };
+    const timer = window.setTimeout(reconnect, retryDelay.current);
+    window.addEventListener('online', reconnect);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('online', reconnect);
+    };
+  }, [storageIdentity, sync, retry]);
 
   const refreshAccess = useCallback(async () => {
     const current = workflowRef.current;

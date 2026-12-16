@@ -46,7 +46,7 @@ export const isAppState = (value: unknown): value is AppState => {
 export const fetchRemoteProjects = async (): Promise<ProjectListItem[]> => {
   let response: Response;
   try {
-    response = await fetch('/api/projects', { headers: { Accept: 'application/json' }, cache: 'no-store' });
+    response = await fetch('/api/projects', { signal: AbortSignal.timeout?.(20000), headers: { Accept: 'application/json' }, cache: 'no-store' });
   } catch {
     throw new StorageRequestError('network_error');
   }
@@ -71,6 +71,7 @@ export const fetchRemoteProject = async (projectId: string): Promise<RemoteSnaps
   let response: Response;
   try {
     response = await fetch(`/api/state?projectId=${encodeURIComponent(projectId)}`, {
+      signal: AbortSignal.timeout?.(20000),
       method: 'GET',
       headers: { Accept: 'application/json' },
       cache: 'no-store',
@@ -129,6 +130,7 @@ export const saveRemoteProject = async ({
   try {
     response = await fetch(`/api/state?projectId=${encodeURIComponent(state.project.id)}`, {
       method: 'PUT',
+      signal: AbortSignal.timeout?.(60000),
       headers: {
         Accept: 'application/json',
         'Content-Type': 'application/json',

@@ -120,11 +120,13 @@ export function PreparationWizard({ state, actor, role, onChange, defaultExpande
               <label className="field">Основные источники финансирования<input maxLength={1000} value={primary} onChange={event => setPrimary(event.target.value)} /></label>
               <label className="field">Резервные источники финансирования<input maxLength={1000} value={reserve} onChange={event => setReserve(event.target.value)} /></label>
             </div>}
+            {item.key === 'contract' && !done && !notApplicable && state.documents?.some(doc => doc.fileKey && doc.status === 'signed' && doc.category === 'contract') && <p className="muted">Подписанный договор уже в документах проекта.</p>}
             {item.key === 'contract' && lifecycle.sourceLeadId && <Link className="text-button" to={workspacePath(state.project.id, 'project') + '#project-documents'}>Документы и подписанный договор</Link>}
             {item.key === 'ppr' && <div className="stage-quick__actions"><Link className="text-button" to={workspacePath(state.project.id, 'schedule')}>Открыть ППР</Link><Link className="text-button" to={workspacePath(state.project.id, 'finance', 'funding-calendar')}>Открыть график финансирования</Link></div>}
             {item.key === 'escrow' && <div className="step-card__funding">
+              {!done && !notApplicable && !blockers.length && state.project.funding?.escrow?.deposited && <p className="muted">Наполнение подтверждено в финансах. Повторный ввод не нужен.</p>}
               {blockers.length > 0 && <ul>{blockers.map(text => <li key={text}>{text}</li>)}</ul>}
-              <Link className={blockers.length ? 'button button--primary' : 'text-button'} to={workspacePath(state.project.id, 'finance', 'escrow-funding')}>{blockers.length ? 'Указать поступление на эскроу' : 'Открыть данные эскроу'} <ArrowRight size={16} aria-hidden="true" /></Link>
+              <Link className={blockers.length ? 'button button--primary' : 'text-button'} to={workspacePath(state.project.id, 'finance', 'escrow-funding')}>{blockers.length ? state.project.funding?.escrow?.deposited ? 'Уточнить данные эскроу' : 'Указать поступление на эскроу' : 'Открыть данные эскроу'} <ArrowRight size={16} aria-hidden="true" /></Link>
             </div>}
             {focused && !done && !notApplicable && !blockers.length && complete}
             <div className="step-card__fields">
