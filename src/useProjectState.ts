@@ -110,7 +110,14 @@ export function useProjectState(role: UserRole, actor: string, storageIdentity: 
     actorRef.current = actor;
   }, [actor, role]);
 
+  const lastOfflineEvent = useRef<Extract<ProjectSyncEvent, { phase: 'offline' }> | null>(null);
   const emitSync = useCallback((event: ProjectSyncEvent) => {
+    lastOfflineEvent.current = event.phase === 'offline' ? event : null;
+    // A route switch may flush a pending edit before its debounce expires.
+    if (event.phase === 'saving' && saveTimerRef.current !== null) {
+      window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
     if (event.phase === 'loading') setSync({ phase: 'loading', revision: event.revision, updatedAt: event.updatedAt });
     else if (event.phase === 'saving') setSync({ phase: 'saving', revision: event.revision, updatedAt: event.updatedAt });
     else if (event.phase === 'saved') setSync({ phase: event.dirty ? 'saving' : 'saved', revision: event.revision, updatedAt: event.updatedAt });
@@ -176,8 +183,9 @@ export function useProjectState(role: UserRole, actor: string, storageIdentity: 
       if (!active || projectId !== stateRef.current.project.id) return;
       cachePhaseRef.current = phase;
       setLocalCache({ phase, message: phase === 'failed' ? cacheErrorMessage(error) : undefined });
-      setSync((current) => current.phase === 'offline'
-        ? { ...current, message: syncErrorMessage(new Error('network_error'), phase) }
+      const failure = lastOfflineEvent.current;
+      setSync((current) => current.phase === 'offline' && failure && !failure.context
+        ? { ...current, message: syncErrorMessage(failure.error, phase) }
         : current);
     });
     cacheSessionRef.current = cache;
@@ -239,10 +247,13 @@ export function useProjectState(role: UserRole, actor: string, storageIdentity: 
     saveTimerRef.current = window.setTimeout(() => void flushRef.current(), 650);
   }, [queueCache, readModel, writeModel]);
 
+  const hasPendingChanges = useCallback(() => dirtyRef.current, []);
+
   const retry = useCallback(() => {
     const current = workflowRef.current;
     if (!current) return;
-    if (current.readModel().ready) void flushProjectChanges(current);
+    if (current.saving() || current.conflict()) return;
+    if (current.readModel().ready && current.readModel().dirty) void flushProjectChanges(current);
     else void hydrateRef.current();
   }, []);
 
@@ -296,6 +307,7 @@ export function useProjectState(role: UserRole, actor: string, storageIdentity: 
     localCache,
     conflict,
     retry,
+    hasPendingChanges,
     useServerVersion,
     keepLocalVersion,
     applyServerSnapshot: applyRemote,

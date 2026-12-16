@@ -70,7 +70,7 @@ const syncLabels: Record<SyncPhase, string> = {
   loading: 'Подключаем базу',
   saved: 'Сохранено',
   saving: 'Сохраняем',
-  offline: 'Нет связи',
+  offline: 'Нет синхронизации',
   conflict: 'Есть конфликт',
 };
 
@@ -258,6 +258,19 @@ function App() {
             </div>
           </div>
         </header>
+        {sync.phase === 'offline' && !conflict && (
+          <section className="sync-conflict" role="alert">
+            <span><AlertTriangle size={20} /></span>
+            <div>
+              <strong>Синхронизация приостановлена</strong>
+              <p>{sync.message}</p>
+              {localCache.phase === 'failed' && <p>Не закрывайте вкладку. {localCache.message}</p>}
+            </div>
+            <div className="sync-conflict__actions">
+              <button type="button" className="button button--secondary" onClick={retry}>Повторить</button>
+            </div>
+          </section>
+        )}
         {conflict && (
           <section className="sync-conflict" role="alert">
             <span><AlertTriangle size={20} /></span>
@@ -274,7 +287,14 @@ function App() {
         <main className="page-container" id="workspace-page" tabIndex={-1}>
           {!route.valid ? <div className="task-empty" role="alert"><strong>Раздел не найден</strong><button type="button" className="button button--primary" onClick={() => navigate(role === 'client' ? 'client' : 'overview')}>На главную</button></div>
             : !allowedPages(role).includes(page) ? <div role="status">Открываем доступный раздел…</div>
-            : route.projectId && route.projectId !== state.project.id ? <div className="task-empty" role="status" aria-live="polite"><strong>{sync.phase === 'loading' ? 'Загружаем проект…' : 'Не удалось открыть проект'}</strong>{sync.phase !== 'loading' && <><p>{sync.message || 'Проверьте доступ к проекту или подключение к сети.'}</p><button type="button" className="button button--primary" onClick={() => navigate(role === 'client' ? 'client' : 'overview')}>К текущему проекту</button></>}</div>
+            : route.projectId && route.projectId !== state.project.id ? <div className="task-empty" role="status" aria-live="polite">
+              <strong>{sync.phase === 'saving' ? 'Сохраняем изменения перед переходом…'
+                : sync.phase === 'conflict' ? 'Сначала разрешите конфликт версий'
+                : sync.phase === 'offline' ? 'Переход приостановлен'
+                : 'Загружаем проект…'}</strong>
+              {(sync.phase === 'offline' || sync.phase === 'conflict') &&
+                <button type="button" className="button button--primary" onClick={() => navigate(role === 'client' ? 'client' : 'overview')}>К текущему проекту</button>}
+            </div>
             : location.pathname === '/' ? <div role="status">Открываем раздел…</div>
             : <WorkspacePages key={`${state.project.id}:${page}`} state={state} session={session} role={role} focusEntityId={focusEntityId} updateState={updateState} navigate={navigate} applyServerSnapshot={applyServerSnapshot} reconcileServerSnapshot={reconcileServerSnapshot} openQuestions={() => setQuestionsOpen(true)} openProjects={() => { if (state.project.status !== 'workspace') { setProjectOpen(true); void refreshAccess(); return; } if (session.isOwner) { setNewOrderCustomerId(undefined); setCreateProjectOpen(true); } }} openProject={(projectId, targetPage = 'customers') => { if (allowedPages(role).includes(targetPage)) void changeLocation(workspacePath(projectId, targetPage)); }} createOrder={customerId => { if (session.isOwner) { setNewOrderCustomerId(customerId); setCreateProjectOpen(true); } }} syncPhase={sync.phase} />}
         </main>
