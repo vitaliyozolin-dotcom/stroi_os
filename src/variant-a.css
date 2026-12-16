@@ -297,3 +297,59 @@ body .app-shell .page-container .supply-pipeline__step strong{font-weight:450;li
  .oa .oa-split{grid-template-columns:repeat(3,minmax(0,1fr))}
  .oa .oa-split svg{display:none}
 }
+
+/* Keep the dialog controls reachable at every orientation and zoom level. */
+.modal-backdrop {grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.modal-backdrop--side {justify-items:end}
+.modal-backdrop .modal {min-width:0;scroll-padding-block:clamp(72px,24dvh,120px) 16px}
+.modal-backdrop:not(.modal-backdrop--side) .modal:not(.modal--wide) {max-height:100%}
+.modal-backdrop .modal__header {position:sticky;top:0;z-index:3;background:var(--surface-card)}
+.modal-backdrop:not(.modal-backdrop--side) .modal {padding-top:0}
+.modal-backdrop:not(.modal-backdrop--side) .modal__header {padding-block:22px 10px;margin-bottom:9px}
+.modal-backdrop .modal__header>div {min-width:0;overflow-wrap:anywhere}
+.modal-backdrop .modal__header .icon-button {flex:none}
+.modal-backdrop .modal__actions {flex-wrap:wrap}
+.modal-backdrop .modal__actions .button {max-width:100%;white-space:normal;overflow-wrap:anywhere}
+:is(.modal,.schedule-drawer,.finance-drawer) :is(.field,.form-grid,.modal-form) {min-width:0;max-width:100%}
+:is(.modal,.schedule-drawer,.finance-drawer) .field :is(input,textarea,select) {min-width:0;max-width:100%}
+@media(min-width:768px) {
+  .modal-backdrop:not(.modal-backdrop--side) .modal--wide {max-height:100%}
+}
+@media(max-width:767px) {
+  .modal-backdrop:has(.modal--wide),.modal-backdrop--side {padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+  .modal-backdrop .modal--wide,.modal-backdrop--side .modal {height:100%;max-height:100%}
+}
+@media(max-height:500px) {
+  .modal-backdrop:not(.modal-backdrop--side) .modal__header {padding-top:12px}
+  .modal-backdrop .modal__header>div {max-height:max(56px,28dvh);overflow-y:auto}
+}
+.app-shell .profile-menu__dropdown {
+  max-width:calc(100vw - 32px);max-height:calc(100dvh - 84px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow-y:auto;overflow-wrap:anywhere
+}
+@media(max-width:345px) {
+  .app-shell .topbar .topbar__right {gap:0}
+  .app-shell .mobile-app-title {padding-right:0}
+}
+
+/* Retain the existing card layout while allowing long values to wrap. */
+.app-shell .page-container .finance-commercial-strip>button {
+  min-width:0;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere
+}
+.app-shell .page-container :is(.finance-commercial-strip,.finance-money)>button>:is(span,strong,small) {
+  min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal
+}
+@media(max-width:1100px) {
+  .app-shell .page-container .finance-commercial-strip>button {padding:clamp(12px,3vw,20px)}
+  .app-shell .page-container .finance-commercial-strip>button strong {font-size:clamp(18px,4vw,24px)}
+}
+@media(max-width:370px) {
+  .app-shell .page-container :is(.finance-commercial-strip,.finance-money--lifecycle) {grid-template-columns:minmax(0,1fr)}
+}
+.user-list {container-type:inline-size}
+@container (max-width:710px) {
+  .user-list .user-list__head {display:none}
+  .user-list .user-row {grid-template-columns:35px minmax(0,1fr);align-items:start;gap:6px 10px}
+  .user-list .user-row__avatar {grid-column:1;grid-row:1 / span 7}
+  .user-list .user-row>:not(.user-row__avatar) {grid-column:2;justify-self:start;max-width:100%}
+}
