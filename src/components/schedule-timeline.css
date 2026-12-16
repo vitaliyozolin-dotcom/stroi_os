@@ -103,3 +103,7 @@
 @media (prefers-reduced-motion: reduce) {
   .schedule-board .schedule-board__row { transition: none; }
 }
+.schedule-board__bar-label:not(.schedule-board__bar-label--outside) {
+  min-width:0;max-width:100%;padding-inline:6px;white-space:normal;overflow-wrap:anywhere;line-height:1.25;
+}
+.schedule-board__bar .schedule-board__bar-label--before {left:auto;right:100%}
