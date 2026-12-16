@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import type { AuthenticatedUser, UserRole } from '../entities/index';
 import { allowedPages, readWorkspaceRoute, workspacePath } from './navigation';
+import { pauseProjectSwitch } from './sync-status';
 import { useProjectState } from '../useProjectState';
 import { normalizeAppState, projectRepository } from '../infrastructure/project-http';
 import { projectCacheFactory } from '../infrastructure/project-cache';
@@ -20,7 +21,8 @@ export function useWorkspaceProject(session: AuthenticatedUser | null, role: Use
     sync,
     localCache,
     conflict,
-    retry,
+    retry: retrySync,
+    hasPendingChanges,
     useServerVersion,
     keepLocalVersion,
     applyServerSnapshot,
@@ -32,7 +34,7 @@ export function useWorkspaceProject(session: AuthenticatedUser | null, role: Use
   } = useProjectState(role, session?.name ?? 'Виталий Озолин', session ? `${session.email}|${session.role}` : '', projectStateDependencies, session?.isOwner === true);
   useEffect(() => {
     if (!session || !route.valid) return;
-    if (sync.phase === 'saving' || sync.phase === 'conflict') {
+    if (pauseProjectSwitch(sync.phase, hasPendingChanges())) {
       attemptedProject.current = null;
       return;
     }
@@ -55,7 +57,18 @@ export function useWorkspaceProject(session: AuthenticatedUser | null, role: Use
     if (location.pathname === '/') {
       void changeLocation(workspacePath(state.project.id, page, route.entityId), { replace: true });
     }
-  }, [session, role, page, route, projects, state.project.id, sync.phase, switchProject, changeLocation, location.pathname]);
+  }, [session, role, page, route, projects, state.project.id, sync.phase, hasPendingChanges, switchProject, changeLocation, location.pathname]);
+
+  const retry = () => {
+    const target = route.projectId;
+    if (sync.phase === 'offline' && !hasPendingChanges() && target && target !== state.project.id &&
+        projects.some(project => project.id === target) && allowedPages(role).includes(page)) {
+      attemptedProject.current = target;
+      void switchProject(target);
+      return;
+    }
+    retrySync();
+  };
 
   return { state, updateState, sync, localCache, conflict, retry, useServerVersion, keepLocalVersion, applyServerSnapshot, reconcileServerSnapshot, projects, refreshAccess, switchProject, createProject, route, page };
 }

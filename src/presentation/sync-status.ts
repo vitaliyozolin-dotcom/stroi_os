@@ -9,6 +9,10 @@ export interface SyncView {
   message?: string;
 }
 
+// A failed save must not re-enter switchProjectWorkflow from the route effect.
+export const pauseProjectSwitch = (phase: SyncPhase, dirty: boolean) =>
+  phase === 'saving' || phase === 'conflict' || (phase === 'offline' && dirty);
+
 export interface LocalCacheView {
   phase: 'idle' | 'saving' | 'saved' | 'failed';
   message?: string;
@@ -22,9 +26,12 @@ export const syncErrorMessage = (error: unknown, cachePhase: LocalCacheView['pha
   if (error instanceof Error && error.message.startsWith('invalid_finance_transition')) return `Сервер не сохранил финансовую операцию. ${error.message.split(': ').slice(1).join(': ') || 'Проверьте утверждение, основание приёмки и суммы.'} Исправьте запись перед повторной синхронизацией.`;
   if (error instanceof Error && /^(invalid_order_relations|invalid_order_references|invalid_shared_payment|financial_transaction_unavailable):/.test(error.message)) return `Сервер не сохранил изменение. ${error.message.split(': ').slice(1).join(': ')} Исправьте запись или загрузите сохранённую версию.`;
   if (error instanceof Error && error.message === 'payload_too_large') return 'Данные слишком велики для сохранения. Проверьте вложения.';
+  if (error instanceof Error && /^http_\d{3}$/.test(error.message)) return `Сервер отклонил запрос (HTTP ${error.message.slice(5)}). Синхронизация не завершена.`;
+  if (error instanceof Error && /^(invalid_|revision_conflict|project_access_denied|authentication_required)/.test(error.message)) return 'Сервер отклонил запрос. Проверьте данные и доступ к проекту.';
   if (cachePhase === 'failed') return 'Сервер недоступен, локальная копия тоже не сохранена. Не закрывайте вкладку.';
   if (cachePhase === 'saving') return 'Нет связи с сервером. Локальная копия ещё сохраняется на этом устройстве.';
-  return 'Нет связи с сервером. Изменения сохранены на этом устройстве и ждут синхронизации.';
+  if (cachePhase === 'idle') return 'Не удалось связаться с сервером. Сохранение на устройстве не подтверждено.';
+  return 'Синхронизация не завершена. Локальная копия сохранена на этом устройстве.';
 };
 
 export const cacheErrorMessage = (error?: ProjectCacheError) => error?.code === 'quota_exceeded'

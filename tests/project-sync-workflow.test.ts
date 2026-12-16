@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { pauseProjectSwitch } from '../src/presentation/sync-status.ts';
 
 import { applyLocalChange, createSyncModel } from '../src/application/project-sync.ts';
 import { hydrateProject, flushProjectChanges, switchProjectWorkflow, createProjectWorkflow, type ProjectSyncEvent, type ProjectSyncWorkflow } from '../src/application/project-sync-workflow.ts';
@@ -260,4 +261,39 @@ test('an empty or temporarily unavailable employee directory never creates a pro
     assert.equal(setup.model().ready, false);
     assert.equal(setup.events.at(-1)?.phase, 'offline');
   }
+});
+
+test('route retries stop after a failed write and resume only after the draft is saved', async () => {
+  let writes = 0;
+  let loads = 0;
+  const target = structuredClone(seedState);
+  target.project.id = 'project-2';
+  const setup = harness({
+    list: async () => [],
+    load: async () => { loads++; return remote(target, 3); },
+    save: async ({ state }) => {
+      if (++writes === 1) throw new Error('network_error');
+      return remote(state, 2);
+    },
+  }, createSyncModel({ state: structuredClone(seedState), revision: 1 }, true, true));
+  const route = async () => {
+    const event = setup.events.at(-1);
+    if (!pauseProjectSwitch(event?.phase ?? 'saved', setup.model().dirty)) {
+      await switchProjectWorkflow(setup.workflow, target.project.id);
+    }
+  };
+  await route();
+  for (let i = 0; i < 5; i++) await route();
+  assert.equal(writes, 1);
+  assert.equal(loads, 0);
+  assert.equal(setup.model().dirty, true);
+  assert.equal(setup.model().state.project.id, seedState.project.id);
+  await flushProjectChanges(setup.workflow);
+  await route();
+  assert.equal(writes, 2);
+  assert.equal(loads, 1);
+  assert.equal(setup.model().state.project.id, target.project.id);
+  assert.equal(pauseProjectSwitch('offline', false), false);
+  assert.equal(pauseProjectSwitch('saving', false), true);
+  assert.equal(pauseProjectSwitch('conflict', false), true);
 });
