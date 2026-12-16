@@ -1,4 +1,4 @@
-import { synchronizeDerivedProgress } from '../domain/index.ts';
+import { mergeProjectStates, synchronizeDerivedProgress } from '../domain/index.ts';
 import type { AppState, UserRole } from '../entities/index.ts';
 import { ProjectRevisionConflict } from './ports.ts';
 import type { CachedProject, ProjectCacheSession, ProjectListItem, ProjectRepository, RemoteProjectSnapshot } from './ports.ts';
@@ -15,7 +15,7 @@ export type ProjectSyncEvent =
   | { phase: 'loading'; revision: number; updatedAt?: string }
   | { phase: 'saving'; revision: number; updatedAt?: string }
   | { phase: 'saved'; revision: number; updatedAt?: string; dirty: boolean }
-  | { phase: 'offline'; revision: number; updatedAt?: string; error: unknown; context?: 'switch_cache' | 'switch_missing' | 'switch_cached' }
+  | { phase: 'offline'; revision: number; updatedAt?: string; error: unknown; targetId?: string; context?: 'switch_retry' | 'switch_cache' | 'switch_missing' | 'switch_cached' }
   | { phase: 'conflict'; revision: number; updatedAt?: string; conflicts: string[] };
 
 export interface ProjectSyncWorkflow {
@@ -37,8 +37,14 @@ const cached = (model: SyncModel): CachedProject => ({
   state: model.state,
   revision: model.revision,
   dirty: model.dirty,
+  ...(model.dirty && !model.restoredDraft ? {base: model.base} : {}),
   updatedAt: model.updatedAt,
 });
+
+const restoreDraft = (local: CachedProject, ready: boolean) => {
+  const model = createSyncModel(local, local.dirty, ready);
+  return { ...model, deferredDrafts: local.deferredDrafts, base: local.base ?? model.base, restoredDraft: local.dirty && !local.base };
+};
 
 export const applyProjectRemote = (workflow: ProjectSyncWorkflow, remote: RemoteProjectSnapshot) => {
   const model = applyRemoteSnapshot(workflow.readModel(), remote);
@@ -143,7 +149,7 @@ export const hydrateProject = async (
         applyProjectRemote(workflow, remote);
         return;
       }
-      current = { ...createSyncModel(local, true, true), restoredDraft: true };
+      current = restoreDraft(local, true);
     }
     current = { ...current, ready: true };
     workflow.writeModel(current, current.dirty);
@@ -178,9 +184,12 @@ export const useProjectServerVersion = (workflow: ProjectSyncWorkflow) => {
 export const keepProjectLocalVersion = async (workflow: ProjectSyncWorkflow) => {
   const remote = workflow.conflict();
   if (!remote) return;
-  const model = { ...workflow.readModel(), base: remote.state, restoredDraft: false, revision: remote.revision, updatedAt: remote.updatedAt, dirty: true, pendingSummary: 'Конфликт разрешён: сохранена локальная версия' };
+  const current = workflow.readModel();
+  // Choosing local resolves overlapping records only; retain unrelated server edits.
+  const state = current.restoredDraft ? current.state : mergeProjectStates(current.base, current.state, remote.state).state;
+  const model = { ...current, state, deferredDrafts: undefined, base: remote.state, restoredDraft: false, revision: remote.revision, updatedAt: remote.updatedAt, dirty: true, pendingSummary: 'Конфликт разрешён: сохранена локальная версия' };
   workflow.setConflict(null);
-  workflow.writeModel(model, false);
+  workflow.writeModel(model);
   workflow.queueCache(cached(model));
   await flushProjectChanges(workflow);
 };
@@ -202,7 +211,7 @@ export const switchProjectWorkflow = async (workflow: ProjectSyncWorkflow, proje
     const latest = workflow.readModel();
     if (latest.state.project.id !== before.state.project.id || latest.dirty || workflow.saving() || workflow.conflict()) return;
     if (local?.dirty && local.state.project.id === projectId) {
-      const draft = { ...createSyncModel(local, true, true), restoredDraft: true };
+      const draft = restoreDraft(local, true);
       const resolution = reconcileRemoteSnapshot(draft, remote);
       if (resolution.kind !== 'remote') {
         workflow.writeModel(resolution.model);
@@ -226,15 +235,16 @@ export const switchProjectWorkflow = async (workflow: ProjectSyncWorkflow, proje
       if (!local) throw new Error('cache_unavailable');
       const project = await local.load(projectId);
       if (project.state.project.id !== projectId) {
-        workflow.emit({ phase: 'offline', revision: workflow.readModel().revision, updatedAt: workflow.readModel().updatedAt, error: new Error('not_found'), context: 'switch_missing' });
+        workflow.emit({ phase: 'offline', revision: workflow.readModel().revision, updatedAt: workflow.readModel().updatedAt, error, targetId: projectId, context: 'switch_retry' });
         return;
       }
       if (workflow.readModel().dirty || workflow.saving() || workflow.conflict() || workflow.readModel().state.project.id !== before.state.project.id) return;
-      const model = { ...createSyncModel(project, project.dirty, false), restoredDraft: project.dirty };
+      const model = restoreDraft(project, false);
       workflow.writeModel(model);
       workflow.emit({ phase: 'offline', revision: project.revision, updatedAt: project.updatedAt, error: new Error('network_error'), context: 'switch_cached' });
-    } catch (error) {
-      workflow.emit({ phase: 'offline', revision: workflow.readModel().revision, updatedAt: workflow.readModel().updatedAt, error, context: 'switch_cache' });
+    } catch (cacheError) {
+      workflow.emit({ phase: 'offline', revision: workflow.readModel().revision, updatedAt: workflow.readModel().updatedAt,
+        error: cacheError, targetId: projectId, context: 'switch_cache' });
     }
   }
 };

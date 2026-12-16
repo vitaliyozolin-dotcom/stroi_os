@@ -12,6 +12,7 @@ export interface SyncSnapshot {
 export interface SyncModel extends SyncSnapshot {
   base: AppState;
   restoredDraft?: boolean;
+  deferredDrafts?: number;
   dirty: boolean;
   ready: boolean;
   pendingAction: string;
@@ -55,12 +56,13 @@ export const applyLocalChange = (model: SyncModel, next: AppState, metadata?: Ch
 
 export const applyRemoteSnapshot = (model: SyncModel, remote: SyncSnapshot): SyncModel => {
   const state = synchronizeDerivedProgress(remote.state);
-  return { ...model, state, base: state, restoredDraft: false, revision: remote.revision, updatedAt: remote.updatedAt, dirty: false, ready: true };
+  return { ...model, deferredDrafts: undefined, state, base: state, restoredDraft: false, revision: remote.revision, updatedAt: remote.updatedAt, dirty: false, ready: true };
 };
 
 export const reconcileRemoteSnapshot = (model: SyncModel, remote: SyncSnapshot): RemoteReconciliation => {
   if (!model.dirty) return { kind: 'remote', model: applyRemoteSnapshot(model, remote) };
   if (JSON.stringify(model.state) === JSON.stringify(remote.state)) return { kind: 'remote', model: applyRemoteSnapshot(model, remote) };
+  if (model.deferredDrafts) return { kind: 'conflict', model: { ...model, ready: true }, conflicts: ['разные локальные черновики'] };
   if (model.revision === remote.revision) return { kind: 'save', model: { ...model, base: synchronizeDerivedProgress(remote.state), restoredDraft: false, ready: true } };
   // A restored draft does not contain its original server baseline.
   if (model.restoredDraft) return { kind: 'conflict', model: { ...model, ready: true }, conflicts: ['локальный черновик'] };

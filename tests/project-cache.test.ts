@@ -151,3 +151,45 @@ test('coalesces rapid writes per project and preserves writes across project swi
   assert.ok(statuses.includes('saved:project-1'));
   assert.ok(statuses.includes('saved:project-2'));
 });
+
+test('two offline tabs recover independent edits, and stale acknowledgements preserve later writes', async () => {
+  const environment = browser();
+  const open = () => createProjectCache('offline@example.com|management', state => state, environment);
+  const a = open(), b = open();
+  const initial = snapshot('house');
+  const draft = (id: string) => {
+    const next = structuredClone(initial);
+    next.state.procurement.push({ id, stageId: 's1', item: id, quantity: 1, unit: 'шт', neededBy: '2026-12-17', status: 'need', budget: 0, supplier: '', owner: 'Тест' });
+    return { ...next, base: initial.state };
+  };
+  await a.save(draft('A'));
+  await b.save(draft('B'));
+  const restored = open();
+  const both = await restored.load('house');
+  assert.deepEqual(both.state.procurement.filter(x => ['A', 'B'].includes(x.id)).map(x=>x.id).sort(), ['A', 'B']);
+  await a.save(draft('C'));
+  await restored.save({state:both.state, dirty:false, revision:2});
+  const retained = await open().load('house');
+  assert.ok(retained.dirty);
+  assert.ok(retained.state.procurement.some(x => x.id === 'C'));
+  assert.equal((await createProjectCache('other@example.com|management', s=>s, environment).load('house')).dirty, false);
+});
+
+test('overlapping edits stay separate through explicit resolution and reopening', async () => {
+  const environment = browser();
+  const open = () => createProjectCache('review@example.com|management', s=>s, environment);
+  const base = snapshot('house');
+  for (const name of ['First', 'Second']) {
+    const draft = structuredClone(base);
+    draft.state.project.name = name;
+    await open().save({ ...draft, base: base.state });
+  }
+  const session = open();
+  const selected = await session.load('house');
+  assert.equal(selected.deferredDrafts, 1);
+  assert.equal(selected.state.project.name, 'Second');
+  await session.save({state:selected.state, dirty:false, revision:2});
+  const remaining = await open().load('house');
+  assert.equal(remaining.dirty, true);
+  assert.equal(remaining.state.project.name, 'First');
+});

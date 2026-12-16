@@ -37,7 +37,7 @@ export interface ProjectStateDependencies {
 
 const cloneSeedProject = (): CachedProject => ({ state: structuredClone(seedState), revision: 0, dirty: false });
 
-export function useProjectState(role: UserRole, actor: string, storageIdentity: string, dependencies: ProjectStateDependencies, isOwner: boolean) {
+export function useProjectState(role: UserRole, actor: string, storageIdentity: string, dependencies: ProjectStateDependencies, isOwner: boolean, requestedId?: string | null) {
   const { repository, cacheFactory, normalizeState } = dependencies;
   const initial = useRef(cloneSeedProject());
   initial.current.state = synchronizeDerivedProgress(initial.current.state);
@@ -53,6 +53,8 @@ export function useProjectState(role: UserRole, actor: string, storageIdentity: 
 
   const stateRef = useRef(state);
   const restoredDraftRef = useRef(false);
+  const deferredRef = useRef<number | undefined>(undefined);
+  const [pendingReview, setPendingReview] = useState<{id:string; count:number} | null>(null);
   const baseRef = useRef(initial.current.state);
   const roleRef = useRef(role);
   const actorRef = useRef(actor);
@@ -75,6 +77,7 @@ export function useProjectState(role: UserRole, actor: string, storageIdentity: 
     state: stateRef.current,
     base: baseRef.current,
     restoredDraft: restoredDraftRef.current,
+    deferredDrafts: deferredRef.current,
     revision: revisionRef.current,
     updatedAt: updatedAtRef.current,
     dirty: dirtyRef.current,
@@ -84,6 +87,9 @@ export function useProjectState(role: UserRole, actor: string, storageIdentity: 
   }), []);
 
   const writeModel = useCallback((model: SyncModel, render = true) => {
+    if (model.deferredDrafts) setPendingReview({ id: model.state.project.id, count: model.deferredDrafts });
+    else if (model.state.project.id !== stateRef.current.project.id) setPendingReview(null);
+    deferredRef.current = model.deferredDrafts;
     stateRef.current = model.state;
     baseRef.current = model.base;
     restoredDraftRef.current = Boolean(model.restoredDraft);
@@ -134,7 +140,7 @@ export function useProjectState(role: UserRole, actor: string, storageIdentity: 
       phase: 'offline',
       revision: event.revision,
       updatedAt: event.updatedAt,
-      message: event.context === 'switch_missing' ? 'Не удалось загрузить выбранный проект.' : event.context === 'switch_cached' ? 'Показана локальная копия проекта.' : syncErrorMessage(event.error, cachePhaseRef.current),
+      message: event.context === 'switch_retry' ? 'Нет связи с выбранным проектом. Повторим подключение автоматически.' : event.context === 'switch_missing' ? 'Не удалось загрузить выбранный проект.' : event.context === 'switch_cached' ? 'Показана локальная копия проекта.' : syncErrorMessage(event.error, cachePhaseRef.current),
     });
   }, []);
 
@@ -206,7 +212,7 @@ export function useProjectState(role: UserRole, actor: string, storageIdentity: 
       }
       if (!active) return;
       const cachedModel = createSyncModel(cached, cached.dirty, false);
-      writeModel({ ...cachedModel, restoredDraft: cached.dirty });
+      writeModel({ ...cachedModel, deferredDrafts: cached.deferredDrafts, base: cached.base ?? cachedModel.base, restoredDraft: cached.dirty && !cached.base });
       const normalizedCached = cachedModel.state;
       setProjects(cached.revision > 0 && normalizedCached.project.status !== 'workspace' ? [{
         id: normalizedCached.project.id,
@@ -241,6 +247,7 @@ export function useProjectState(role: UserRole, actor: string, storageIdentity: 
     writeModel(model);
     queueCache({
       state: model.state,
+      base: model.restoredDraft ? undefined : model.base,
       revision: revisionRef.current,
       dirty: true,
       updatedAt: updatedAtRef.current,
@@ -257,16 +264,21 @@ export function useProjectState(role: UserRole, actor: string, storageIdentity: 
     const current = workflowRef.current;
     if (!current) return;
     if (current.saving() || current.conflict()) return;
-    if (current.readModel().ready && current.readModel().dirty) void flushProjectChanges(current);
+    const target = lastOfflineEvent.current.targetId;
+    if (target && target === requestedId && !current.readModel().dirty && projects.some(p => p.id === target)) {
+      lastOfflineEvent.current = null;
+      void switchProjectWorkflow(current, target);
+    } else if (current.readModel().ready && current.readModel().dirty) void flushProjectChanges(current);
     else void hydrateRef.current();
-  }, []);
+  }, [projects, requestedId]);
 
   const retryDelay = useRef(2000);
   useEffect(() => {
     if (sync.phase === 'saved') retryDelay.current = 2000;
     const failure = lastOfflineEvent.current;
     if (!storageIdentity || sync.phase !== 'offline' || !failure || failure.context === 'switch_missing') return;
-    if (!(failure.error instanceof Error && /^(network_error|http_(408|50[0234]))$/.test(failure.error.message))) return;
+    if (failure.targetId && failure.targetId !== requestedId) return;
+    if (failure.context !== 'switch_cache' && !(failure.error instanceof Error && /^(network_error|http_(408|50[0234]))$/.test(failure.error.message))) return;
     const reconnect = () => {
       if (lastOfflineEvent.current !== failure || navigator.onLine === false) return;
       retryDelay.current = Math.min(30000, retryDelay.current * 2);
@@ -278,7 +290,7 @@ export function useProjectState(role: UserRole, actor: string, storageIdentity: 
       window.clearTimeout(timer);
       window.removeEventListener('online', reconnect);
     };
-  }, [storageIdentity, sync, retry]);
+  }, [storageIdentity, sync, retry, requestedId]);
 
   const refreshAccess = useCallback(async () => {
     const current = workflowRef.current;
@@ -327,7 +339,7 @@ export function useProjectState(role: UserRole, actor: string, storageIdentity: 
     state,
     updateState,
     sync,
-    localCache,
+    localCache: { ...localCache, deferred: pendingReview?.id === state.project.id ? pendingReview.count : 0 },
     conflict,
     retry,
     hasPendingChanges,
