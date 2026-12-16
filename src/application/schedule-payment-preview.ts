@@ -36,7 +36,7 @@ export function previewStageControl<S extends ConstructionSnapshot>(state: S, in
   if (input.expected !== stageCommandSnapshot(state, input.stageId)) return { ok: false, error: 'Этап обновился. Откройте форму заново.' };
   try {
     const result = applyStageControl(state, input.stageId, input.action, input.input, identity.name, identity.role, identity.id, runtime(now));
-    return validatePreview(state, { stages: result.snapshot.stages, tasks: result.snapshot.tasks }, identity, now);
+    return validatePreview(state, { stages: result.snapshot.stages, tasks: result.snapshot.tasks, checkpoints: result.snapshot.checkpoints }, identity, now);
   } catch (error) { return { ok: false, error: error instanceof Error ? error.message : 'Заполните сведения об этапе.' }; }
 }
 

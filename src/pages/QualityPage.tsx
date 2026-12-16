@@ -198,10 +198,11 @@ export function QualityPage({ state, role, actor, focusId, onChange }: { state: 
             <span><ShieldCheck size={16} /><small>Проверяет</small><strong>{selected.reviewer || 'Не назначен'}</strong></span>
           </div>
 
+          {selected.photoWaiver && <div className="operations-context"><span>Принято без полного комплекта фото · {selected.photoWaiver.actor} · {formatDateTime(selected.photoWaiver.at)}<br/>{selected.photoWaiver.reason}</span></div>}
           {selected.status === 'rework' && <div className="quality-warning"><AlertTriangle size={19} /><div><strong>Возвращено на доработку</strong><p>{selected.note}</p></div></div>}
           {selected.measurement && <div className="measurement-card"><Ruler size={19} /><div><small>Контрольный замер</small><strong>{selected.measurement}</strong>{selected.status === 'accepted' && <span><Check size={14} /> подтверждено</span>}</div></div>}
 
-          {selected.requiredShots.length === 0 && <div className="quality-warning"><AlertTriangle size={19} /><div><strong>Нужен список проверки</strong><p>Руководитель определяет нужные кадры для этой работы. Пустой список не означает, что контроль пройден.</p></div></div>}
+          {!selected.photoWaiver && selected.requiredShots.length === 0 && <div className="quality-warning"><AlertTriangle size={19} /><div><strong>Нужен список проверки</strong><p>Руководитель определяет нужные кадры для этой работы. Пустой список не означает, что контроль пройден.</p></div></div>}
           {role === 'management' && selected.status !== 'accepted' && selected.photos.length === 0 && <button type="button" className="button button--secondary" onClick={() => { setChecklistText(selected.requiredShots.join('\n')); setChecklistError(''); setChecklistOpen(true); }}>Настроить список кадров</button>}
           {state.tasks.some(task => task.id === `auto-photo-${selected.id}` && !['done', 'canceled'].includes(task.status)) && <div className="operations-context"><Camera size={18} /><span>Задача собрать фото создана для ответственного. Доставка запроса зависит от подключённого канала.</span></div>}
           <div className="evidence-head">

@@ -3,6 +3,18 @@ import { stageGaps, stageCanStart, stageDependencyIssue } from './stage-control.
 import { validateScheduleReview } from './schedule-validation.js';
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const text = (v) => typeof v === 'string' ? v.trim() : '';
+// Legacy records lack a reliable safety flag. Only allow routine, visible
+// operations. Unknown work, inspection points and measurements fail closed.
+export function canWaivePhoto(stage, point) {
+  if (!stage || !point || point.stageId !== stage.id || point.measurement?.trim()
+      || ['summary','control'].includes(stage.schedule?.kind) || point.status === 'rework'
+      || !/^фотофиксация(?:\s|:|$)/i.test(text(point.title))
+      || [stage,point].some(x => x.critical || x.hiddenWork || x.requiresPhoto || x.photoRequired || x.isHidden || x.isCritical)) return false;
+  const scope = [stage.name, stage.shortName, stage.schedule?.phase, point.title, point.zone, ...(point.requiredShots ?? [])].join(' ');
+  if (/скрыт|критич|обязател|до (?:закрытия|зашивки|заливки|засыпки)|акт освид|фундамент|сва[йия]|армир|арматур|бетон|изоляц|утепл|закладн|заземл|электропровод|кабел|опресс|труб|трасс|канализац|дренаж|стяжк|т[её]пл.*пол|несущ|перекрыт|стропил|мембран|гермет|креп[её]ж|узел|каркас|монтаж|испытан|проводк|hidden|critical/i.test(scope)) return false;
+  return /^(?:подготовка (?:участка|площадки|стройплощадки)(?: и временные сети)?|подготовка|организация стройплощадки|расчистка участка|доставка(?: материалов)?|при[её]мка материалов|уборка(?: .*)?|вывоз мусора|благоустройство|озеленение|покраска|окраска стен|чистовая отделка|установка мебели|передача (?:ключей|объекта|дома)|сдача объекта)$/i.test(text(stage.name))
+    || stage.schedule?.kind === 'supply';
+}
 // Only a previously saved inspection record can establish readiness without a precise finish.
 export function hasSavedObservation(stage, today = planToday()) {
   return stage.status === 'awaiting_inspection' && stage.schedule?.kind !== 'summary'
@@ -13,6 +25,7 @@ export function hasSavedObservation(stage, today = planToday()) {
 export function validateStageControl(previous, next, identity, now = new Date().toISOString()) {
   const reviewError = validateScheduleReview(previous, next, identity, now);
   if (reviewError) return reviewError;
+  if (!previous && next.checkpoints?.some(p => p.photoWaiver)) return 'Решение без фото требует существующей контрольной точки.';
   if (!previous) return next.stages?.some(s => s.ownerAcceptance) ? 'Подтверждение владельца записывается в существующий этап.' : null;
   const manager = identity.role === 'management', today = planToday(new Date(now));
   const oldProgress = previous.project.siteProgressHistory ?? [], progress = next.project.siteProgressHistory ?? [];
@@ -148,14 +161,33 @@ export function validateStageControl(previous, next, identity, now = new Date().
       stage.acceptedBy = identity.name; stage.actualEnd = stage.completedOn;
     }
     const recordedChange = statusChanged || ['blocker', 'forecastEnd', 'actualStart', 'actualEnd', 'acceptedAt', 'completedOn', 'completionNote'].some((key) => !same(stage[key], before[key]));
-    stage.statusHistory = [...(before.statusHistory ?? []), ...(recordedChange ? [{ at: now, actor: identity.name, status: stage.status, note: text(stage.statusNote || stage.forecastReason || stage.planChangeReason) || (stage.status === 'ready' ? 'Готов к началу по зависимости' : 'Уточнение этапа'), completedOn: stage.completedOn || before.completedOn || null, ...(stage.completionObservedOn ? { completionObservedOn: stage.completionObservedOn } : {}), ...(ownerAccepts ? { ownerAcceptance: structuredClone(stage.ownerAcceptance) } : {}) }] : [])];
+    stage.statusHistory = [...(before.statusHistory ?? []), ...(recordedChange ? [{ at: now, actor: identity.name, status: stage.status, note: text(stage.statusNote || stage.forecastReason || stage.planChangeReason) || (stage.status === 'ready' ? 'Готов к началу по зависимости' : 'Уточнение этапа'), completedOn: stage.completedOn || before.completedOn || null, ...(stage.completionObservedOn ? { completionObservedOn: stage.completionObservedOn } : {}),
+      ...(statusChanged && stage.status === 'rework' ? { previousCompletionNote: before.completionNote, previousObservation: before.completionObservedOn } : {}), ...(ownerAccepts ? { ownerAcceptance: structuredClone(stage.ownerAcceptance) } : {}) }] : [])];
     delete stage.statusNote;
     delete stage.factRecoveryNote;
   }
   for (const before of oldStages.values()) if (before.status === 'accepted' && !(next.stages ?? []).some((s) => s.id === before.id)) return 'Принятый этап нельзя удалить.';
+  for (const saved of previous.checkpoints ?? []) {
+    if (!saved.photoWaiver) continue;
+    const current = next.checkpoints?.find(p => p.id === saved.id);
+    if (!current || current.status !== 'accepted' || current.stageId !== saved.stageId || !same(saved.photoWaiver, current.photoWaiver))
+      return 'Сохранённое решение о приёмке без фото нельзя переписать.';
+  }
   for (const point of next.checkpoints ?? []) {
     const before = (previous.checkpoints ?? []).find((p) => p.id === point.id);
-    if (point.status === 'accepted' && before?.status !== 'accepted') {
+    if (point.photoWaiver && !before?.photoWaiver) {
+      const stage = next.stages.find(s => s.id === point.stageId);
+      const old = oldStages.get(point.stageId);
+      const reason = text(point.photoWaiver.reason);
+      if (!manager || !before || before.status === 'accepted' || point.status !== 'accepted'
+          || stage?.status !== 'accepted' || old?.status !== 'awaiting_inspection'
+          || !canWaivePhoto(old, before) || !canWaivePhoto(stage, point)
+          || ['stageId','title','zone','requiredShots','photos','measurement','clientVisible'].some(k => !same(before[k],point[k]))
+          || !reason || reason.length > 500 || !text(identity.name))
+        return 'Приёмка без фото недоступна. Проверьте основание и обязательные подтверждения.';
+      point.photoWaiver = { reason, actor: identity.name, at: now };
+      point.acceptedAt = now;
+    } else if (point.status === 'accepted' && before?.status !== 'accepted') {
       if (!manager || (!(before?.requiredShots ?? point.requiredShots ?? []).length && !text(point.measurement)) || (point.photos ?? []).length < (before?.requiredShots ?? point.requiredShots ?? []).length) return 'Контрольную точку принимает управление после получения обязательных подтверждений.';
       point.acceptedAt = now;
     }
