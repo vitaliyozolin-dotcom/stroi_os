@@ -7,8 +7,10 @@ import { hasSavedObservation, planToday, validPlanDate } from '../domain/constru
 import { stageCanStart, stageGaps, stageDependencyIssue } from '../domain/construction/index.js';
 import { addScheduleDays } from '../domain/construction/index.js';
 
+import { canWaivePhoto } from '../domain/construction/stage-validation.js';
+export type InspectionChoice = { id: string; expected: string; mode: 'evidence' | 'waive'; reason?: string };
 export type StageAction = 'start' | 'not_started' | 'complete' | 'accept' | 'owner_accept' | 'delay' | 'rework';
-export function applyStageControl(state: ConstructionSnapshot, id: string, action: StageAction, input: { date: string; note: string; tasks: string[]; completionDateUnknown?: boolean; reviewedObservationOn?: string; blockerResolved?: boolean; remainingDays?: number; readyOn?: string; nextAction?: string; issueOwner?: string }, actor: string, role: UserRole, userId?: string, runtime?: { clock: Clock; ids: IdGenerator }): { snapshot: ConstructionSnapshot; event: ActivityEvent } {
+export function applyStageControl(state: ConstructionSnapshot, id: string, action: StageAction, input: { inspections?: InspectionChoice[]; date: string; note: string; tasks: string[]; completionDateUnknown?: boolean; reviewedObservationOn?: string; blockerResolved?: boolean; remainingDays?: number; readyOn?: string; nextAction?: string; issueOwner?: string }, actor: string, role: UserRole, userId?: string, runtime?: { clock: Clock; ids: IdGenerator }): { snapshot: ConstructionSnapshot; event: ActivityEvent } {
   const timestamp = runtime?.clock.now() ?? new Date().toISOString();
   const todayKey = planToday(new Date(timestamp));
   const nextId = (prefix: string) => runtime?.ids.next(prefix) ?? crypto.randomUUID();
@@ -70,6 +72,35 @@ export function applyStageControl(state: ConstructionSnapshot, id: string, actio
     if (role !== 'management') throw new Error('Возвращает на доработку управление.');
     stage.status = 'rework'; stage.blocker = input.note.trim(); stage.completedOn = undefined; stage.completionObservedOn = undefined;
   } else {
+    if (action === 'accept' && input.inspections?.length) {
+      if (role !== 'management' || stage.status !== 'awaiting_inspection') throw new Error('Проверку выполняет управление при приёмке.');
+      for (const choice of input.inspections) {
+        const point = next.checkpoints.find(p => p.id === choice.id && p.stageId === id);
+        if (!point || point.status === 'accepted' || JSON.stringify(point) !== choice.expected)
+          throw new Error('Контрольная точка изменилась. Проверьте её ещё раз.');
+        const waived = choice.mode === 'waive';
+        if (waived) {
+          const reason = choice.reason?.trim();
+          if (!canWaivePhoto(stage, point) || !reason || reason.length > 500)
+            throw new Error('Для этой работы нужны подтверждения или основание приёмки без фото.');
+          point.photoWaiver = { reason, actor, at: now };
+        } else {
+          if (choice.mode !== 'evidence' || (!point.requiredShots.length && !point.measurement?.trim()) || point.photos.length < point.requiredShots.length)
+            throw new Error('Добавьте обязательные кадры.');
+          point.clientVisible = true;
+        }
+        point.status = 'accepted';
+        point.acceptedAt = now;
+        const request = next.tasks.find(t => t.id === 'auto-photo-' + point.id && t.stageId === id);
+        if (request && !request.reviewerId && !['done','canceled'].includes(request.status)) {
+          request.status = waived ? 'canceled' : 'done';
+          request.updatedAt = now;
+          if (!waived) request.completedAt = now;
+          request.completionNote = waived ? 'Запрос снят решением руководителя без фото' : 'Фото проверены при приёмке';
+        }
+      }
+      stage.statusNote += ' · ' + input.inspections.map(c => c.mode === 'waive' ? 'Без фото: ' + c.reason?.trim() : 'Подтверждения проверены').join(' · ');
+    }
     for (const task of stageGaps(next, id).tasks.filter((t) => input.tasks.includes(t.id))) {
       if (role !== 'management' && task.assigneeId !== userId) throw new Error('Подтверждайте только свои задачи.');
       task.status = role === 'management' || !task.reviewerId ? 'done' : 'review';
@@ -111,7 +142,7 @@ export const createStageControlUseCases = (repository: ModuleRepository<Construc
   try {
    if (command.expected !== stageCommandSnapshot(state, command.stageId)) throw new Error('Этап обновился. Откройте форму заново.');
    const result = applyStageControl(state, command.stageId, command.action, command.input, identity.name, identity.role, identity.id, { clock, ids });
-   const change = moduleChange(state, { stages: result.snapshot.stages, tasks: result.snapshot.tasks }, 'schedule_updated', result.event.text, { identity, clock, ids }, result.event.tone, false);
+   const change = moduleChange(state, { stages: result.snapshot.stages, tasks: result.snapshot.tasks, ...(command.input.inspections?.length ? { checkpoints: result.snapshot.checkpoints } : {}) }, 'schedule_updated', result.event.text, { identity, clock, ids }, result.event.tone, false);
    return { ok: true as const, change: { ...change, event: result.event } };
   } catch (failure) { return { ok: false as const, error: failure instanceof Error ? failure.message : 'Не удалось изменить этап.' }; }
  }),
