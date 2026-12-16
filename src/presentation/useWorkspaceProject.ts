@@ -31,7 +31,7 @@ export function useWorkspaceProject(session: AuthenticatedUser | null, role: Use
     refreshAccess,
     switchProject,
     createProject,
-  } = useProjectState(role, session?.name ?? 'Виталий Озолин', session ? `${session.email}|${session.role}` : '', projectStateDependencies, session?.isOwner === true);
+  } = useProjectState(role, session?.name ?? 'Виталий Озолин', session ? `${session.email}|${session.role}` : '', projectStateDependencies, session?.isOwner === true, route.valid && allowedPages(role).includes(page) ? route.projectId : undefined);
   useEffect(() => {
     if (!session || !route.valid) return;
     if (pauseProjectSwitch(sync.phase, hasPendingChanges())) {

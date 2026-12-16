@@ -15,7 +15,7 @@ export class ProjectRevisionConflict extends Error {
     this.current = current;
   }
 }
-export interface CachedProject extends ProjectSnapshot { dirty: boolean; }
+export interface CachedProject extends ProjectSnapshot { dirty: boolean; base?: AppState; deferredDrafts?: number; }
 export type ProjectCacheErrorCode = 'corrupt' | 'quota_exceeded' | 'unavailable';
 export class ProjectCacheError extends Error {
   readonly code: ProjectCacheErrorCode;

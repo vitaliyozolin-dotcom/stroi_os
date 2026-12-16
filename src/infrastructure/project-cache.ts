@@ -1,4 +1,5 @@
 import { applyKelosiPpr } from '../kelosiPpr.ts';
+import { mergeProjectStates } from '../domain/merge.ts';
 import { seedState } from '../seed.ts';
 import type { AppState } from '../entities/index.ts';
 import type { CacheWriteStatus, CachedProject, ProjectCacheFactory, ProjectCachePort } from '../application/ports.ts';
@@ -36,6 +37,8 @@ export const normalizeCachedProject = (value: unknown, normalizeState: (state: A
     state: applyKelosiPpr(normalizeState(candidate.state)),
     revision: Number.isInteger(candidate.revision) && Number(candidate.revision) >= 0 ? Number(candidate.revision) : 0,
     dirty: candidate.dirty === true,
+    ...(candidate.dirty && isAppState(candidate.base) && candidate.base.project.id === candidate.state.project.id
+      ? { base: applyKelosiPpr(normalizeState(candidate.base)) } : {}),
     updatedAt: typeof candidate.updatedAt === 'string' ? candidate.updatedAt : undefined,
   };
 };
@@ -67,6 +70,22 @@ const openDatabase = (factory: IDBFactory) => new Promise<IDBDatabase>((resolve,
   request.addEventListener('blocked', () => reject(new Error('indexeddb_open_blocked')), { once: true });
 });
 
+type Draft = CachedProject & { token: string };
+type StoredProject = CachedProject & { token?: string; pending?: Draft[] };
+
+// Tokens change on every write. A stale tab can acknowledge only the exact
+// snapshots it read, never another tab's later edits.
+function drafts(record: StoredProject | undefined, id: string): Draft[] {
+  if (!record) return [];
+  const {pending = [], ...primary} = record;
+  const rows = primary.dirty ? [{...primary, token: primary.token ?? 'legacy'}, ...pending] : pending;
+  if (!isAppState(primary.state) || primary.state.project.id !== id ||
+      rows.some(row => !row.dirty || !row.token || !isAppState(row.state) || row.state.project.id !== id)) {
+    throw new ProjectCacheError('corrupt');
+  }
+  return rows;
+}
+
 export const createProjectCache = (identity: string, normalizeState: (state: AppState) => AppState, browser: Pick<Window, 'indexedDB' | 'localStorage'> = window): ProjectCachePort => {
   const scope = scopeHash(identity.trim().toLocaleLowerCase('en-US'));
   const activeProjectKey = `${CACHE_ROOT}${scope}.active-project`;
@@ -74,11 +93,33 @@ export const createProjectCache = (identity: string, normalizeState: (state: App
   const databaseKey = (projectId: string) => `${scope}:${projectId}`;
   let databasePromise: Promise<IDBDatabase> | null = null;
   const database = () => (databasePromise ??= openDatabase(browser.indexedDB));
+  const consumed = new Map<string, Set<string>>();
   const put = async (project: CachedProject) => {
     const db = await database();
     const transaction = db.transaction(PROJECT_STORE, 'readwrite');
-    transaction.objectStore(PROJECT_STORE).put(project, databaseKey(project.state.project.id));
-    await transactionDone(transaction);
+    const store = transaction.objectStore(PROJECT_STORE);
+    const id = project.state.project.id, key = databaseKey(id);
+    const token = project.dirty ? crypto.randomUUID() : undefined;
+    const known = consumed.get(id);
+    const done = transactionDone(transaction);
+    let failure: unknown;
+    // Keep both operations inside one readwrite transaction, including on Safari.
+    const request = store.get(key);
+    request.addEventListener('success', () => {
+      try {
+        const previous = request.result as StoredProject | undefined;
+        const pending = drafts(previous, id).filter(row => !known?.has(row.token));
+        const latest = !project.dirty && previous && !previous.dirty && previous.revision > project.revision
+          ? previous : project;
+        store.put({state: latest.state, revision: latest.revision, updatedAt: latest.updatedAt,
+          dirty: latest.dirty, ...(token ? {token, base: project.base} : {}), pending}, key);
+      } catch (error) {
+        failure = error;
+        transaction.abort();
+      }
+    }, { once: true });
+    await done.catch(error => { throw failure ?? error; });
+    consumed.set(id, new Set(token ? [token] : []));
   };
 
   return {
@@ -90,7 +131,28 @@ export const createProjectCache = (identity: string, normalizeState: (state: App
         const stored = await requestResult(transaction.objectStore(PROJECT_STORE).get(databaseKey(activeProjectId)));
         const cached = stored === undefined ? null : normalizeCachedProject(stored, normalizeState);
         if (stored !== undefined && !cached) throw new ProjectCacheError('corrupt');
-        if (cached) return cached;
+        if (cached) {
+          const rows = drafts(stored, activeProjectId);
+          const used = new Set<string>();
+          let result: CachedProject | undefined;
+          for (const row of rows) {
+            const draft = normalizeCachedProject(row, normalizeState);
+            if (!draft) throw new ProjectCacheError('corrupt');
+            if (!result) result = draft;
+            else {
+              // No common ancestor, or competing edits to one record: leave
+              // this draft in the outbox for separate reconciliation.
+              if (!draft.base || !result.base || draft.revision !== result.revision) continue;
+              const merged = mergeProjectStates(draft.base, draft.state, result.state);
+              if (merged.conflicts.length) continue;
+              result = { ...result, state: merged.state };
+            }
+            used.add(row.token);
+          }
+          consumed.set(activeProjectId, used);
+          if (result && rows.length > used.size) result.deferredDrafts = rows.length - used.size;
+          return result ?? cached;
+        }
         const legacyRaw = browser.localStorage.getItem(legacyProjectKey(activeProjectId));
         if (!legacyRaw) return cloneSeedProject();
         let legacy: CachedProject | null;

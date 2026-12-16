@@ -340,3 +340,27 @@ test('switching back to a cached draft never silently takes a newer server versi
   assert.equal(setup.conflict()?.revision, 3);
   assert.equal(setup.events.at(-1)?.phase, 'conflict');
 });
+
+test('a transient switch failure without a cached copy retains the requested target for retry', async () => {
+  let offline = true;
+  const target = structuredClone(seedState);
+  target.project.id = 'destination';
+  const setup = harness({
+    list: async () => [],
+    load: async () => {
+      if (offline) throw new Error('network_error');
+      return remote(target, 3);
+    },
+    save: async () => { throw new Error('unexpected_save'); },
+  }, undefined, {
+    load: async () => ({state: structuredClone(seedState), revision:0, dirty:false}),
+    schedule: () => undefined, flush: async () => undefined,
+  });
+  await switchProjectWorkflow(setup.workflow, target.project.id);
+  const event = setup.events.at(-1);
+  assert.ok(event?.phase === 'offline' && event.context === 'switch_retry');
+  assert.equal(event.targetId, target.project.id);
+  offline = false;
+  await switchProjectWorkflow(setup.workflow, event.targetId);
+  assert.equal(setup.model().state.project.id, target.project.id);
+});

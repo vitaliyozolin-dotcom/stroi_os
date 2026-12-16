@@ -271,11 +271,17 @@ function App() {
             </div>
           </section>
         )}
+        {localCache.deferred > 0 && <section className="sync-conflict" role="alert">
+          <span><AlertTriangle size={20} /></span>
+          <div><strong>Есть другие черновики этого проекта · {localCache.deferred}</strong>
+            <p>{conflict ? 'Показан один из черновиков. Выбор серверной версии отменит показанные правки. Остальные черновики хранятся отдельно.' : 'После завершения синхронизации обновите страницу для проверки следующего черновика.'}</p>
+          </div>
+        </section>}
         {conflict && (
           <section className="sync-conflict" role="alert">
             <span><AlertTriangle size={20} /></span>
             <div>
-              <strong>Данные изменились на другом устройстве</strong>
+              <strong>{localCache.deferred ? 'Сверьте текущий черновик с сервером' : 'Версии проекта различаются'}</strong>
               <p>Серверная версия: рев. {conflict.revision}, {conflict.updatedBy}, {shortTime(conflict.updatedAt)}. Выберите, какую версию оставить.</p>
             </div>
             <div className="sync-conflict__actions">
