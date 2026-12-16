@@ -44,7 +44,7 @@ export function SimpleCash(props: Props & {escrowOpen: boolean; onCloseEscrow: (
       {limit < cash.rows.length && <button className="text-button" onClick={()=>setLimit(limit+30)}>Показать ещё</button>}
     </section>
     {isEscrow && <section className="cash-escrow"><div><strong>Эскроу заказчика</strong><small>{deposit ? 'Поступило ' + money(deposit.amountCents/100) + ' · ' + formatDate(deposit.date,true) : 'Поступление пока не подтверждено'}</small></div>
-      {role === 'management' && <button type="button" className="text-button" onClick={()=>setEscrow(true)}>Указать сумму</button>}</section>}
+      {role === 'management' && !deposit && <button type="button" className="text-button" onClick={()=>setEscrow(true)}>Указать сумму</button>}</section>}
     <button type="button" className="text-button cash-more" onClick={props.onAdvanced}>Смета и планирование <ArrowUpRight size={15}/></button>
     {kind && <CashEntry {...props} kind={kind} onClose={()=>setKind(null)}/>}
     {(escrow || props.escrowOpen) && role === 'management' && <EscrowDeposit {...props} onClose={()=>{setEscrow(false);props.onCloseEscrow();}}/>}
