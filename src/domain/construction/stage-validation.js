@@ -161,7 +161,8 @@ export function validateStageControl(previous, next, identity, now = new Date().
       stage.acceptedBy = identity.name; stage.actualEnd = stage.completedOn;
     }
     const recordedChange = statusChanged || ['blocker', 'forecastEnd', 'actualStart', 'actualEnd', 'acceptedAt', 'completedOn', 'completionNote'].some((key) => !same(stage[key], before[key]));
-    stage.statusHistory = [...(before.statusHistory ?? []), ...(recordedChange ? [{ at: now, actor: identity.name, status: stage.status, note: text(stage.statusNote || stage.forecastReason || stage.planChangeReason) || (stage.status === 'ready' ? 'Готов к началу по зависимости' : 'Уточнение этапа'), completedOn: stage.completedOn || before.completedOn || null, ...(stage.completionObservedOn ? { completionObservedOn: stage.completionObservedOn } : {}), ...(ownerAccepts ? { ownerAcceptance: structuredClone(stage.ownerAcceptance) } : {}) }] : [])];
+    stage.statusHistory = [...(before.statusHistory ?? []), ...(recordedChange ? [{ at: now, actor: identity.name, status: stage.status, note: text(stage.statusNote || stage.forecastReason || stage.planChangeReason) || (stage.status === 'ready' ? 'Готов к началу по зависимости' : 'Уточнение этапа'), completedOn: stage.completedOn || before.completedOn || null, ...(stage.completionObservedOn ? { completionObservedOn: stage.completionObservedOn } : {}),
+      ...(statusChanged && stage.status === 'rework' ? { previousCompletionNote: before.completionNote, previousObservation: before.completionObservedOn } : {}), ...(ownerAccepts ? { ownerAcceptance: structuredClone(stage.ownerAcceptance) } : {}) }] : [])];
     delete stage.statusNote;
     delete stage.factRecoveryNote;
   }

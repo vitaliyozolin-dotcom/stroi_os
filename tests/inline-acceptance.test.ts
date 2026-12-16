@@ -60,3 +60,13 @@ test('complete photos are retained, returning for corrections does not accept a 
   assert.equal(reopened.stages[0].blocker,'Переделать');
   assert.deepEqual(reopened.checkpoints,s.checkpoints);
 });
+test('a waived request is withdrawn, never reported as a completed photo or another task', () => {
+  const s = fixture();
+  s.tasks.push({id:'auto-photo-p',stageId:'s',status:'open',completionNote:'Исходный текст'} as unknown as ConstructionSnapshot['tasks'][number]);
+  const next = accept(s);
+  assert.equal(validateStageControl(s,next,owner,now),null);
+  assert.equal(next.tasks[0].status,'canceled');
+  assert.match(next.tasks[0].completionNote ?? '',/Исходный текст/);
+  s.tasks[0].id = 'independent';
+  assert.throws(()=>accept(s));
+});

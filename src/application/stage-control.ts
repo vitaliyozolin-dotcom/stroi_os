@@ -85,7 +85,7 @@ export function applyStageControl(state: ConstructionSnapshot, id: string, actio
             throw new Error('Для этой работы нужны подтверждения или основание приёмки без фото.');
           point.photoWaiver = { reason, actor, at: now };
         } else {
-          if (choice.mode !== 'evidence' || (!point.requiredShots.length && !point.measurement?.trim()) || point.photos.length < point.requiredShots.length)
+          if (point.status === 'rework' || choice.mode !== 'evidence' || (!point.requiredShots.length && !point.measurement?.trim()) || point.photos.length < point.requiredShots.length)
             throw new Error('Добавьте обязательные кадры.');
           point.clientVisible = true;
         }
@@ -96,7 +96,7 @@ export function applyStageControl(state: ConstructionSnapshot, id: string, actio
           request.status = waived ? 'canceled' : 'done';
           request.updatedAt = now;
           if (!waived) request.completedAt = now;
-          request.completionNote = waived ? 'Запрос снят решением руководителя без фото' : 'Фото проверены при приёмке';
+          request.completionNote = [request.completionNote, waived ? 'Запрос снят решением руководителя без фото' : 'Фото проверены при приёмке'].filter(Boolean).join(' · ');
         }
       }
       stage.statusNote += ' · ' + input.inspections.map(c => c.mode === 'waive' ? 'Без фото: ' + c.reason?.trim() : 'Подтверждения проверены').join(' · ');

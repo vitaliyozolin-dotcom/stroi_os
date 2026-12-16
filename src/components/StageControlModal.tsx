@@ -44,6 +44,7 @@ function StageForm({ state, stageId, action, actor, role, userId, onChange, onCl
   const hasRemaining = Boolean(stage.schedule && ['start', 'delay'].includes(action));
   const gaps = stageGaps(state, stageId);
   const reviewing = action === 'accept' && role === 'management' && stage.status === 'awaiting_inspection';
+  const [shotLists, setShotLists] = useState<Record<string,string>>({});
   const [choices, setChoices] = useState<InspectionChoice[]>([]);
   const [returnNote, setReturnNote] = useState<string | null>(null);
   const [busy, setBusy] = useState('');
@@ -120,10 +121,11 @@ function StageForm({ state, stageId, action, actor, role, userId, onChange, onCl
           setChoices(prev => [...prev.filter(c => c.id !== point.id), { id: point.id, expected, mode, reason }]);
         };
         const missing = point.requiredShots.length - point.photos.length;
-        const ready = missing <= 0 && (point.requiredShots.length > 0 || Boolean(point.measurement?.trim()));
+        const ready = point.status !== 'rework' && missing <= 0 && (point.requiredShots.length > 0 || Boolean(point.measurement?.trim()));
         const waiver = canWaivePhoto(stage, point) && !ready;
         return <section className="stage-control-list" key={point.id} style={{display:'grid',gap:10,minWidth:0}}>
           <strong>{point.title}</strong>
+          {point.status === 'rework' && <small>Точка на доработке. Проверьте исправления в разделе «Качество».</small>}
           {point.note && <p>{point.note}</p>}
           {point.measurement && <p>Замер · {point.measurement}</p>}
           {point.requiredShots.map((shot, i) => <small key={i}>{point.photos[i] ? '✓' : '○'} {shot}</small>)}
@@ -134,14 +136,18 @@ function StageForm({ state, stageId, action, actor, role, userId, onChange, onCl
           })}</div>}
           {missing > 0 && <label className="button button--secondary">{busy === point.id ? 'Загрузка…' : 'Добавить фото · осталось ' + missing}
             <input hidden disabled={!!busy} type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={e => { void upload(point.id, Array.from(e.target.files ?? [])); e.target.value = ''; }}/></label>}
-          {waiver && !point.requiredShots.length && !point.measurement && !point.photos.length && <button className="button button--secondary" type="button" disabled={!!busy} onClick={() => {
-            const result = quality.update({ checkpointId: point.id, expected: checkpointSnapshot(state, point.id), patch: { requiredShots: ['Общий вид результата работ'] }, summary: 'Добавлен кадр для проверки · ' + point.title });
+          {!point.requiredShots.length && !point.measurement && !point.photos.length && <details>
+            <summary>Задать список кадров</summary>
+            <Field label="Каждый кадр с новой строки"><textarea rows={3} value={shotLists[point.id] ?? (waiver ? 'Общий вид результата работ' : '')} onChange={e => setShotLists({...shotLists, [point.id]:e.target.value})}/></Field>
+            <button className="button button--secondary" type="button" disabled={!!busy} onClick={() => {
+            const result = quality.update({ checkpointId: point.id, expected: checkpointSnapshot(state, point.id), patch: { requiredShots: (shotLists[point.id] ?? (waiver ? 'Общий вид результата работ' : '')).split('\n') }, summary: 'Задан список кадров для проверки · ' + point.title });
             setError(result.ok ? '' : result.error);
-          }}>Задать кадр «Общий вид»</button>}
-          {ready && <label className="stage-check"><input type="checkbox" checked={choice?.mode === 'evidence'} onChange={e => e.target.checked ? choose('evidence') : setChoices(prev => prev.filter(c => c.id !== point.id))}/><span>Проверил, принять {point.photos.length ? 'с фото' : 'по замеру'}</span></label>}
+          }}>Сохранить список</button></details>}
+          {ready && <label className="stage-check"><input type="checkbox" checked={choice?.mode === 'evidence'} onChange={e => e.target.checked ? choose('evidence') : setChoices(prev => prev.filter(c => c.id !== point.id))}/><span>Проверил, принять {point.photos.length ? 'с фото' : 'по замеру'}<small>Результат будет доступен заказчику</small></span></label>}
           {waiver && <><label className="stage-check"><input type="checkbox" checked={choice?.mode === 'waive'} onChange={e => e.target.checked ? choose('waive','') : setChoices(prev => prev.filter(c => c.id !== point.id))}/><span>{point.photos.length ? 'Принять без остальных фото' : 'Принять без фото'} · решение руководителя</span></label>
             {choice?.mode === 'waive' && <Field label="На чём основано решение"><textarea required rows={2} maxLength={500} placeholder="Например, лично осмотрел участок" value={choice.reason ?? ''} onChange={e => choose('waive', e.target.value)}/></Field>}</>}
-          {!ready && !waiver && <small>Нужны обязательные подтверждения. Если список кадров не задан, настройте его в разделе «Качество».</small>}
+          {point.status === 'rework' && onNavigate && <button className="text-button" type="button" onClick={() => open('quality')}>Открыть качество</button>}
+          {!ready && !waiver && point.status !== 'rework' && <small>Нужны обязательные подтверждения. Если список кадров не задан, укажите его выше.</small>}
         </section>;
       })}
       {reviewing && <button type="button" className="button button--danger-soft" disabled={!!busy} onClick={() => { setError(''); setReturnNote(''); }}>Вернуть на доработку</button>}
