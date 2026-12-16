@@ -135,6 +135,7 @@ export const hydrateProject = async (
       return;
     }
     let current = workflow.readModel();
+    if (workflow.saving() || workflow.conflict() || current.revision !== before.revision || current.state.project.id !== previousId) return;
     if (projectId !== current.state.project.id) {
       // An old active-project pointer must never merge edits into a different order.
       const local = await workflow.cache()?.load(projectId).catch(() => undefined);
@@ -142,7 +143,7 @@ export const hydrateProject = async (
         applyProjectRemote(workflow, remote);
         return;
       }
-      current = createSyncModel(local, true, true);
+      current = { ...createSyncModel(local, true, true), restoredDraft: true };
     }
     current = { ...current, ready: true };
     workflow.writeModel(current, current.dirty);
@@ -177,7 +178,7 @@ export const useProjectServerVersion = (workflow: ProjectSyncWorkflow) => {
 export const keepProjectLocalVersion = async (workflow: ProjectSyncWorkflow) => {
   const remote = workflow.conflict();
   if (!remote) return;
-  const model = { ...workflow.readModel(), revision: remote.revision, updatedAt: remote.updatedAt, dirty: true, pendingSummary: 'Конфликт разрешён: сохранена локальная версия' };
+  const model = { ...workflow.readModel(), base: remote.state, restoredDraft: false, revision: remote.revision, updatedAt: remote.updatedAt, dirty: true, pendingSummary: 'Конфликт разрешён: сохранена локальная версия' };
   workflow.setConflict(null);
   workflow.writeModel(model, false);
   workflow.queueCache(cached(model));
@@ -191,12 +192,29 @@ export const switchProjectWorkflow = async (workflow: ProjectSyncWorkflow, proje
   const before = workflow.readModel();
   if (before.dirty && before.ready) await flushProjectChanges(workflow);
   // Keep the source project and its conflict visible if flushing did not succeed.
-  if (workflow.conflict() || workflow.saving() || workflow.readModel().dirty && workflow.readModel().ready) return;
+  if (workflow.conflict() || workflow.saving() || workflow.readModel().dirty) return;
   workflow.setConflict(null);
   workflow.emit({ phase: 'loading', revision: 0 });
   try {
     const remote = await workflow.repository.load(projectId);
     if (!remote) throw new Error('not_found');
+    const local = await workflow.cache()?.load(projectId).catch(() => undefined);
+    const latest = workflow.readModel();
+    if (latest.state.project.id !== before.state.project.id || latest.dirty || workflow.saving() || workflow.conflict()) return;
+    if (local?.dirty && local.state.project.id === projectId) {
+      const draft = { ...createSyncModel(local, true, true), restoredDraft: true };
+      const resolution = reconcileRemoteSnapshot(draft, remote);
+      if (resolution.kind !== 'remote') {
+        workflow.writeModel(resolution.model);
+        workflow.queueCache(cached(resolution.model));
+        if (resolution.kind === 'save') await flushProjectChanges(workflow);
+        else {
+          workflow.setConflict(remote);
+          workflow.emit({ phase: 'conflict', revision: draft.revision, conflicts: resolution.conflicts });
+        }
+        return;
+      }
+    }
     applyProjectRemote(workflow, remote);
   } catch (error) {
     if (error instanceof Error && ['project_access_denied', 'authentication_required', 'not_found'].includes(error.message)) {
@@ -211,7 +229,8 @@ export const switchProjectWorkflow = async (workflow: ProjectSyncWorkflow, proje
         workflow.emit({ phase: 'offline', revision: workflow.readModel().revision, updatedAt: workflow.readModel().updatedAt, error: new Error('not_found'), context: 'switch_missing' });
         return;
       }
-      const model = createSyncModel(project, project.dirty, false);
+      if (workflow.readModel().dirty || workflow.saving() || workflow.conflict() || workflow.readModel().state.project.id !== before.state.project.id) return;
+      const model = { ...createSyncModel(project, project.dirty, false), restoredDraft: project.dirty };
       workflow.writeModel(model);
       workflow.emit({ phase: 'offline', revision: project.revision, updatedAt: project.updatedAt, error: new Error('network_error'), context: 'switch_cached' });
     } catch (error) {

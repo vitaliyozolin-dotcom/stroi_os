@@ -15,7 +15,7 @@ export function FundingBrief({state,today,summary,onOpen}:{state:AppState;today:
     <span>Платёжный календарь · 14 дней <ArrowUpRight size={17}/></span>
     <strong>{summary.needs14Cents===null?'Нет плана':money(summary.needs14Cents/100)}</strong>
     <small>Доступно · {summary.availableCashCents===null?'остаток неизвестен':money(summary.availableCashCents/100)}{!summary.cashComplete && ' · План неполный'}</small>
-    {summary.firstDeficitDate && <small>Риск дефицита · {day(summary.firstDeficitDate)}</small>}
+    {summary.firstDeficitDate && <small>Риск дефицита · {day(summary.firstDeficitDate)}{summary.firstDeficitCents !== null && summary.firstDeficitCents > 0 && ' · ' + money(summary.firstDeficitCents/100)}{summary.firstDeficitDate > summary.horizonEnd && ' · вне 14 дней'}</small>}
     {late.length>0 && <span className="fund-line"><span>{late[0].title.replace(' · весь бюджет до сверки ', ' · сверить ')} · срок прошёл{late.length>1?' (ещё '+(late.length-1)+')':''}</span><b>{money(late[0].remaining)}</b></span>}
     {next && <span className="fund-line"><span>{next.title.replace(/^К старту · /,'')} · к {day(next.dueDate)}{next.dueDate && next.dueDate > summary.horizonEnd?' · вне периода':''}</span><b>{money(next.remaining)}</b></span>}
     <small className="payment-state">{payment ? [payment.group==='overdue'?'Просрочено':'Платёж',day(payment.dueDate),money(payment.remaining),payment.title].join(' · ') : 'Ближайший платёж не подтверждён'}</small>

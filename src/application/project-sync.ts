@@ -11,6 +11,7 @@ export interface SyncSnapshot {
 
 export interface SyncModel extends SyncSnapshot {
   base: AppState;
+  restoredDraft?: boolean;
   dirty: boolean;
   ready: boolean;
   pendingAction: string;
@@ -54,13 +55,15 @@ export const applyLocalChange = (model: SyncModel, next: AppState, metadata?: Ch
 
 export const applyRemoteSnapshot = (model: SyncModel, remote: SyncSnapshot): SyncModel => {
   const state = synchronizeDerivedProgress(remote.state);
-  return { ...model, state, base: state, revision: remote.revision, updatedAt: remote.updatedAt, dirty: false, ready: true };
+  return { ...model, state, base: state, restoredDraft: false, revision: remote.revision, updatedAt: remote.updatedAt, dirty: false, ready: true };
 };
 
 export const reconcileRemoteSnapshot = (model: SyncModel, remote: SyncSnapshot): RemoteReconciliation => {
   if (!model.dirty) return { kind: 'remote', model: applyRemoteSnapshot(model, remote) };
   if (JSON.stringify(model.state) === JSON.stringify(remote.state)) return { kind: 'remote', model: applyRemoteSnapshot(model, remote) };
-  if (model.revision === remote.revision) return { kind: 'save', model: { ...model, ready: true } };
+  if (model.revision === remote.revision) return { kind: 'save', model: { ...model, base: synchronizeDerivedProgress(remote.state), restoredDraft: false, ready: true } };
+  // A restored draft does not contain its original server baseline.
+  if (model.restoredDraft) return { kind: 'conflict', model: { ...model, ready: true }, conflicts: ['локальный черновик'] };
   const merged = mergeProjectStates(model.base, model.state, remote.state);
   if (merged.conflicts.length) return { kind: 'conflict', model: { ...model, ready: true }, conflicts: merged.conflicts };
   const mergedState = synchronizeDerivedProgress(merged.state);
@@ -259,11 +262,16 @@ export const reconcileSavedSnapshot = (model: SyncModel, sent: AppState, remote:
     const merged = mergeProjectStates(accepted.base, accepted.current, serverState);
     state = synchronizeDerivedProgress(merged.conflicts.length ? accepted.current : merged.state);
   }
-  return { ...model, state, base: serverState, revision: remote.revision, updatedAt: remote.updatedAt };
+  return { ...model, state, base: serverState, restoredDraft: false, revision: remote.revision, updatedAt: remote.updatedAt };
 };
 
 export const reconcileRevisionConflict = (model: SyncModel, sent: AppState, remote: SyncSnapshot): SaveReconciliation => {
-  const merged = mergeProjectStates(model.base, sent, remote.state);
+  // Include edits made while the rejected request was in flight.
+  const latest = model.dirty ? model.state : sent;
+  if (model.restoredDraft && remote.revision !== model.revision) {
+    return { kind: 'conflict', model, conflicts: ['локальный черновик'] };
+  }
+  const merged = mergeProjectStates(model.base, latest, remote.state);
   if (merged.conflicts.length) return { kind: 'conflict', model, conflicts: merged.conflicts };
   return {
     kind: 'save',

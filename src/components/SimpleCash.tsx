@@ -5,6 +5,7 @@ import { useState, type FormEvent } from 'react';
 import { ArrowDownLeft, ArrowUpRight, Plus } from 'lucide-react';
 import type { AppState, UserRole } from '../entities/index';
 import type { StateChangeSink } from '../application';
+import { escrowFundingBlockers } from '../domain/sales-workflow.js';
 import { projectCash } from '../domain/project-cash';
 import { emptyTreasury } from '../domain/treasury.js';
 import { useTreasury } from '../useTreasury';
@@ -29,6 +30,9 @@ export function SimpleCash(props: Props & {escrowOpen: boolean; onCloseEscrow: (
   const todayKey=financeToday();
   const deposit = state.project.funding?.escrow?.deposited;
   const isEscrow = state.project.funding?.route === 'escrow' || state.project.lifecycle?.usesEscrow === 'yes' || props.escrowOpen;
+  const target = state.project.funding?.escrow?.planned?.amountCents || Math.round((state.project.contractValue || 0) * 100);
+  const remaining = Math.max(0, target - (deposit?.amountCents ?? 0));
+  const blockers = isEscrow && role === 'management' ? escrowFundingBlockers(state) : [];
   return <section className="simple-cash">
     <header><small>{state.project.name}</small><h1>Деньги проекта</h1></header>
     {props.onCalendar && role==='management' && <FundingBrief state={state} today={todayKey} summary={financeWorkspaceSummary(state,todayKey)} onOpen={props.onCalendar}/>}
@@ -43,8 +47,9 @@ export function SimpleCash(props: Props & {escrowOpen: boolean; onCloseEscrow: (
         <b data-in={row.incoming}>{row.incoming ? '+' : '−'}{money(row.cents/100)}</b></li>)}</ul>
       {limit < cash.rows.length && <button className="text-button" onClick={()=>setLimit(limit+30)}>Показать ещё</button>}
     </section>
-    {isEscrow && <section className="cash-escrow"><div><strong>Эскроу заказчика</strong><small>{deposit ? 'Поступило ' + money(deposit.amountCents/100) + ' · ' + formatDate(deposit.date,true) : 'Поступление пока не подтверждено'}</small></div>
-      {role === 'management' && !deposit && <button type="button" className="text-button" onClick={()=>setEscrow(true)}>Указать сумму</button>}</section>}
+    {isEscrow && <section className="cash-escrow"><div><strong>Эскроу заказчика</strong><small>{deposit ? 'Поступило ' + money(deposit.amountCents/100) + ' · ' + formatDate(deposit.date,true) : target > 0 ? 'Ожидается ' + money(target/100) : 'Поступление пока не подтверждено'}</small>
+      {deposit && role === 'management' && <small>{remaining > 0 ? 'Осталось внести ' + money(remaining/100) : blockers.length ? blockers[0] : 'Эскроу наполнен'}</small>}</div>
+      {role === 'management' && (!deposit || blockers.length > 0) && <button type="button" className="text-button" onClick={()=>setEscrow(true)}>{!deposit ? 'Указать сумму' : remaining > 0 ? 'Обновить итог' : 'Уточнить данные'}</button>}</section>}
     <button type="button" className="text-button cash-more" onClick={props.onAdvanced}>Смета и планирование <ArrowUpRight size={15}/></button>
     {kind && <CashEntry {...props} kind={kind} onClose={()=>setKind(null)}/>}
     {(escrow || props.escrowOpen) && role === 'management' && <EscrowDeposit {...props} onClose={()=>{setEscrow(false);props.onCloseEscrow();}}/>}

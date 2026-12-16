@@ -42,6 +42,7 @@ export function OwnerHome({state,today,onNavigate,onOpenProjects}:{
   const last = stages.map(s=>s.planEnd).filter(Boolean).sort().pop();
   const shift = forecast.kind==='observed' ? null : planDays(forecast.end,last);
   const contract = stages.some(s=>s.baseline?.source==='document' && /договор/i.test(s.baseline.note) && s.baseline.end===project.targetDate);
+  const contractDelay = contract && forecast.kind !== 'observed' && forecast.end && project.targetDate ? planDays(forecast.end, project.targetDate) : null;
   const calendar = ()=>onNavigate('finance','funding-calendar');
   return <section className="oa" aria-label="Сводка проекта">
     <div className="oa-cover">
@@ -61,6 +62,7 @@ export function OwnerHome({state,today,onNavigate,onOpenProjects}:{
     <div className="oa-date">
       <button onClick={()=>onNavigate('schedule')}><strong>Сдача дома</strong>{shift!==null && <span className={shift>0?'risk':''}>{shift===0?'В срок':(shift>0?'+':'')+shift+' дн. к плану'}</span>}<ChevronRight size={16}/></button>
       <button onClick={()=>onNavigate('schedule')}><span><small>Внутр. план</small>{day(last)}</span><span><small>{forecast.kind==='actual'?'Факт':forecast.kind==='observed'?'Готово к':'Прогноз'}</small>{forecast.end?day(forecast.end):'Уточнить'}</span><span><small>{contract?'Договор':'Цель'}</small>{day(project.targetDate)}</span></button>
+      {contractDelay !== null && contractDelay > 0 && <small className="risk">Позже срока по договору на {contractDelay} дн.</small>}
       {forecast.unmappedWork.length>0 && <small>Прогноз неполный</small>}
     </div>
     <div className="oa-cash"><FundingBrief state={state} today={today} summary={summary} onOpen={calendar}/></div>

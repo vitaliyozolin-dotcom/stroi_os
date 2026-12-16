@@ -74,11 +74,39 @@ export function Modal({ title, subtitle, children, onClose, wide = false, side =
     if (!dialog) return;
     const previous = document.activeElement;
     dialog.showModal();
+    const viewport = window.visualViewport;
+    let frame = 0;
+    const fit = () => {
+      if (!viewport) return;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const panel = dialog.querySelector<HTMLElement>('.modal');
+        if (!panel) return;
+        const field = document.activeElement;
+        const compact = viewport.scale === 1 && viewport.height < window.innerHeight - 80;
+        dialog.toggleAttribute('data-keyboard', compact);
+        dialog.style.setProperty('--visible-height', viewport.height + 'px');
+        dialog.style.setProperty('--visible-top', viewport.offsetTop + 'px');
+        if (!compact || !(field instanceof HTMLElement) || !panel.contains(field) || !field.matches('input,textarea,select')) return;
+        const top = panel.querySelector('.modal__header')?.getBoundingClientRect().bottom ?? panel.getBoundingClientRect().top;
+        const bottom = panel.getBoundingClientRect().bottom;
+        const rect = field.getBoundingClientRect();
+        if (rect.top < top || rect.bottom > bottom) panel.scrollTop += rect.top - top - 8;
+      });
+    };
+    viewport?.addEventListener('resize', fit);
+    viewport?.addEventListener('scroll', fit);
+    dialog.addEventListener('focusin', fit);
+    fit();
     if (openModalCount++ === 0) {
       previousBodyOverflow = document.body.style.overflow;
       document.body.style.overflow = 'hidden';
     }
     return () => {
+      viewport?.removeEventListener('resize', fit);
+      viewport?.removeEventListener('scroll', fit);
+      dialog.removeEventListener('focusin', fit);
+      cancelAnimationFrame(frame);
       dialog.close();
       if (--openModalCount === 0) document.body.style.overflow = previousBodyOverflow;
       queueMicrotask(() => {

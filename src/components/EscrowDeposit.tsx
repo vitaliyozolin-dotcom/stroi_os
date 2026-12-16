@@ -37,7 +37,7 @@ export function EscrowDeposit({state, actor, role, onChange, onClose}: {
   }
   const split = escrowFundingBlockers(state).some(text => /кредитных|маткапитала/.test(text)) || Boolean(bankPart || maternity);
   return <Modal title="Поступление на эскроу" onClose={onClose}><form className="modal-form" onSubmit={save}>
-    <Field label="Всего поступило на эскроу, ₽" hint="Итог по выписке с учётом предыдущих поступлений."><input required inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)}/></Field>
+    <Field label="Всего поступило на эскроу, ₽" hint="Укажите общий итог по выписке, включая предыдущие поступления."><input required inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)}/></Field>
     <Field label="Дата выписки"><input required type="date" max={financeToday()} value={date} onChange={e=>setDate(e.target.value)}/></Field>
     <Field label="Чем подтверждено"><input required value={source} placeholder="Например, выписка банка № 12" onChange={e=>setSource(e.target.value)}/></Field>
     <details className="finance-disclosure" open={!original?.bank || !(original.escrowAccountId || original.escrowAccountReference) || undefined}><summary>Банк и счёт</summary>
