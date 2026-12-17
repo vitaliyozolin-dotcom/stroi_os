@@ -18,6 +18,7 @@ export interface FinanceWorkspaceSummary {
   firstDeficitDate: string | null;
   firstDeficitCents: number | null;
   peakFundingCents: number | null;
+  ownerReview?: {reserved:number|null; free:number|null; seven:number; thirty:number; remaining:number|null; needsReview:boolean};
   costWarnings: string[];
 }
 export function financeWorkspaceSummary(state: AppState, today: string): FinanceWorkspaceSummary;

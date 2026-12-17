@@ -1,5 +1,6 @@
 import type { ConstructionSnapshot } from '../contexts';
 import type { ProjectTask, ActivityEvent, Stage } from '../../entities/index';
+export function acceptedObservation(stage: import('../../entities/stage').Stage): string | null;
 export function validPlanDate(value: unknown): value is string;
 export function planDays(current?: string | null, original?: string | null): number | null;
 export function planToday(date?: Date): string;

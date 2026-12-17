@@ -1,4 +1,4 @@
-import { baselineOverview, planDays, planToday, validPlanDate } from './plan-baseline.js';
+import { baselineOverview, planDays, planToday, validPlanDate, acceptedObservation } from './plan-baseline.js';
 
 export const schedulePayload = (value) => value ? {
   kind: value.kind, phase: value.phase, summaryOf: value.summaryOf,
@@ -86,10 +86,15 @@ export function forecastSchedule(state, today = planToday()) {
       const start = children.map((r) => r.start).filter(Boolean).sort()[0] || end;
       if (['accepted', 'awaiting_inspection'].includes(stage.status)) {
         const fact = completedDate(stage);
-        if (!fact || fact < end || fact > today || schedule.summaryOf.some((child) => !completedDate(byId.get(child)) || stage.status === 'accepted' && byId.get(child).status !== 'accepted')) issue(stage, 'summary_fact', 'Факт сводной строки не согласуется с выполнением и приёмкой вложенных работ');
+        if (!fact || fact < end || fact > today || schedule.summaryOf.some((child) => !(completedDate(byId.get(child)) || acceptedObservation(byId.get(child))) || stage.status === 'accepted' && byId.get(child).status !== 'accepted')) issue(stage, 'summary_fact', 'Факт сводной строки не согласуется с выполнением и приёмкой вложенных работ');
         else end = fact;
       }
       return finish({ id, start, end, source: 'summary', workDates: [], drivingIds: children.filter((r) => r.end === end).map((r) => r.id) });
+    }
+    const observed = acceptedObservation(stage);
+    if (observed && observed <= today) {
+      issue(stage, 'fact', 'Известна готовность к дате. Для точного прогноза нужна дата окончания.');
+      return finish({ id, start: stage.actualStart || observed, end: observed, source: 'observed', workDates: [], drivingIds: [] });
     }
     const actual = completedDate(stage);
     if (actual) {
@@ -112,7 +117,7 @@ export function forecastSchedule(state, today = planToday()) {
       const type = dependency.type ?? 'FS';
       let gate = row.end;
       if (type === 'SS') {
-        if (row.source === 'fact' && !validPlanDate(previous.actualStart)) { issue(stage, 'dependency_start', `Уточните фактическое начало: ${previous.name}`); continue; }
+        if (['fact','observed'].includes(row.source) && !validPlanDate(previous.actualStart)) { issue(stage, 'dependency_start', `Уточните фактическое начало: ${previous.name}`); continue; }
         gate = validPlanDate(previous.actualStart) ? previous.actualStart : row.start;
       } else if (dependency.gate === 'accepted') {
         const acceptedOn = Number.isFinite(Date.parse(previous.acceptedAt || '')) ? planToday(new Date(previous.acceptedAt)) : null;

@@ -1,3 +1,4 @@
+import { inspectionCategory } from '../domain/construction/stage-validation.js';
 import { qualityUploader } from '../infrastructure/quality-upload';
 import { createQualityUseCases, checkpointSnapshot } from '../application/quality';
 import { createConstructionRepository } from '../infrastructure/module-project';
@@ -54,6 +55,7 @@ export function QualityPage({ state, role, actor, focusId, onChange }: { state: 
   const defaultCheckpoint = state.checkpoints.find((item) => item.status === 'in_review') ?? state.checkpoints[0];
   const [selectedId, setSelectedId] = useState(defaultCheckpoint?.id ?? '');
   const [filter, setFilter] = useState<'all' | CheckpointStatus>('all');
+  const [requirePhotos, setRequirePhotos] = useState(false);
   const [checklistOpen, setChecklistOpen] = useState(false);
   const [checklistText, setChecklistText] = useState('');
   const [checklistError, setChecklistError] = useState('');
@@ -180,7 +182,7 @@ export function QualityPage({ state, role, actor, focusId, onChange }: { state: 
                   <span className="checkpoint-row__body">
                     <span className="checkpoint-row__title"><strong>{checkpoint.title}</strong><StatusBadge label={checkpointLabels[checkpoint.status]} tone={checkpointTone(checkpoint.status)} /></span>
                     <small>{stage?.shortName} · {checkpoint.zone}</small>
-                    <span className="checkpoint-row__progress">{checkpoint.requiredShots.length > 0 ? <><ProgressBar value={completeness} tone={checkpoint.status === 'rework' ? 'red' : 'green'} /><em>{checkpoint.photos.length}/{checkpoint.requiredShots.length}</em></> : <em>{checkpoint.photos.length ? "Загружено фото · "+checkpoint.photos.length : "Список кадров не задан"}</em>}</span>
+                    <span className="checkpoint-row__progress">{checkpoint.photoWaiver ? <em>Решение руководителя</em> : checkpoint.requiredShots.length > 0 ? <><ProgressBar value={completeness} tone={checkpoint.status === 'rework' ? 'red' : 'green'} /><em>{checkpoint.photos.length}/{checkpoint.requiredShots.length}</em></> : <em>{checkpoint.photos.length ? "Загружено фото · "+checkpoint.photos.length : "Список кадров не задан"}</em>}</span>
                   </span>
                 </button>
               );
@@ -203,11 +205,11 @@ export function QualityPage({ state, role, actor, focusId, onChange }: { state: 
           {selected.measurement && <div className="measurement-card"><Ruler size={19} /><div><small>Контрольный замер</small><strong>{selected.measurement}</strong>{selected.status === 'accepted' && <span><Check size={14} /> подтверждено</span>}</div></div>}
 
           {!selected.photoWaiver && selected.requiredShots.length === 0 && <div className="quality-warning"><AlertTriangle size={19} /><div><strong>Нужен список проверки</strong><p>Руководитель определяет нужные кадры для этой работы. Пустой список не означает, что контроль пройден.</p></div></div>}
-          {role === 'management' && selected.status !== 'accepted' && selected.photos.length === 0 && <button type="button" className="button button--secondary" onClick={() => { setChecklistText(selected.requiredShots.join('\n')); setChecklistError(''); setChecklistOpen(true); }}>Настроить список кадров</button>}
+          {role === 'management' && selected.status !== 'accepted' && selected.photos.length === 0 && <button type="button" className="button button--secondary" onClick={() => { setRequirePhotos(inspectionCategory(selectedStage,selected) === 'required'); setChecklistText(selected.requiredShots.join('\n')); setChecklistError(''); setChecklistOpen(true); }}>Настроить список кадров</button>}
           {state.tasks.some(task => task.id === `auto-photo-${selected.id}` && !['done', 'canceled'].includes(task.status)) && <div className="operations-context"><Camera size={18} /><span>Задача собрать фото создана для ответственного. Доставка запроса зависит от подключённого канала.</span></div>}
           <div className="evidence-head">
             <div><strong>Фотофиксация</strong><span>{selected.requiredShots.length ? completedShots + ' из ' + selected.requiredShots.length + ' обязательных кадров' : 'Список кадров не задан'}</span></div>
-            <strong>{Math.round(completionPercent)}%</strong>
+            {!selected.photoWaiver && <strong>{Math.round(completionPercent)}%</strong>}
           </div>
           <ProgressBar value={completionPercent} tone={selected.status === 'rework' ? 'red' : 'green'} />
 
@@ -242,7 +244,10 @@ export function QualityPage({ state, role, actor, focusId, onChange }: { state: 
       </section>
 
       <div className="operations-context"><ShieldCheck size={18} /><span>Фото, замеры и документы подтверждают результат. Приёмка и оплата учитываются отдельно.</span></div>
-      {checklistOpen && <Modal title="Фото для приёмки" subtitle={selected.title} onClose={() => setChecklistOpen(false)}><form className="modal-form" onSubmit={event => { event.preventDefault(); const result = quality.update({ checkpointId: selected.id, expected: checkpointSnapshot(state, selected.id), patch: { requiredShots: checklistText.split('\n') }, summary: `Уточнены требования фото: ${selected.title}` }); if (!result.ok) { setChecklistError(result.error); return; } setChecklistOpen(false); }}><Field label="Один необходимый кадр — одна строка"><textarea rows={7} value={checklistText} onChange={event => setChecklistText(event.target.value)} placeholder={"Общий вид результата\nУзел крепления\nКонтрольный замер"} /></Field>{checklistError && <p role="alert" className="form-warning">{checklistError}</p>}<div className="modal__actions"><button type="button" className="button button--ghost" onClick={() => setChecklistOpen(false)}>Отмена</button><button type="submit" className="button button--primary">Сохранить</button></div></form></Modal>}
+      {checklistOpen && <Modal title="Фото для приёмки" subtitle={selected.title} onClose={() => setChecklistOpen(false)}><form className="modal-form" onSubmit={event => { event.preventDefault(); const result = quality.update({ checkpointId: selected.id, expected: checkpointSnapshot(state, selected.id), patch: { controlCategory: requirePhotos ? 'required' : 'visual', requiredShots: checklistText.split('\n') }, summary: `Уточнены требования фото: ${selected.title}` }); if (!result.ok) { setChecklistError(result.error); return; } setChecklistOpen(false); }}><Field label="Вид контроля"><select value={requirePhotos ? 'required' : 'visual'} onChange={e => setRequirePhotos(e.target.value === 'required')}>
+        {inspectionCategory(selectedStage,selected)==='visual' && <option value="visual">Визуальный · допускается решение руководителя</option>}
+        <option value="required">Обязательные подтверждения · без отмены</option>
+      </select></Field><Field label="Один необходимый кадр — одна строка"><textarea rows={7} value={checklistText} onChange={event => setChecklistText(event.target.value)} placeholder={"Общий вид результата\nУзел крепления\nКонтрольный замер"} /></Field>{checklistError && <p role="alert" className="form-warning">{checklistError}</p>}<div className="modal__actions"><button type="button" className="button button--ghost" onClick={() => setChecklistOpen(false)}>Отмена</button><button type="submit" className="button button--primary">Сохранить</button></div></form></Modal>}
     </div>
   );
 }

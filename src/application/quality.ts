@@ -5,7 +5,7 @@ import { validateStageControl } from '../domain/construction/index.js';
 import { executeModule, moduleChange, type ModuleContext, type ModuleRepository } from './module-repository.ts';
 export const checkpointSnapshot = (state: Pick<ConstructionSnapshot, 'project' | 'checkpoints'>, id: string) => JSON.stringify([state.project.id, state.checkpoints.find(point => point.id === id)]);
 export interface QualityUploadPort { upload(projectId: string, checkpointId: string, file: File, signal: AbortSignal): Promise<EvidencePhoto> }
-type CheckpointPatch = Partial<Pick<QualityCheckpoint, 'status' | 'note' | 'measurement' | 'submittedAt' | 'acceptedAt' | 'clientVisible' | 'requiredShots' | 'assignee' | 'reviewer'>>;
+type CheckpointPatch = Partial<Pick<QualityCheckpoint, 'status' | 'note' | 'measurement' | 'submittedAt' | 'acceptedAt' | 'clientVisible' | 'requiredShots' | 'controlCategory' | 'assignee' | 'reviewer'>>;
 export const createQualityUseCases = (repository: ModuleRepository<ConstructionSnapshot, ConstructionPatch>, context: ModuleContext) => {
  const current = (state: ConstructionSnapshot, checkpointId: string, expected: string) => {
   if (context.identity.role === 'client') throw new Error('Контроль качества доступен команде проекта.');
@@ -27,8 +27,8 @@ export const createQualityUseCases = (repository: ModuleRepository<ConstructionS
    try {
     const point = current(state, input.checkpointId, input.expected);
     const allowed: CheckpointPatch = {};
-    for (const key of ['status', 'note', 'measurement', 'submittedAt', 'acceptedAt', 'clientVisible', 'requiredShots', 'assignee', 'reviewer'] as const) if (Object.hasOwn(input.patch, key)) Object.assign(allowed, { [key]: input.patch[key] });
-    if (allowed.requiredShots || allowed.assignee !== undefined || allowed.reviewer !== undefined) {
+    for (const key of ['status', 'note', 'measurement', 'submittedAt', 'acceptedAt', 'clientVisible', 'requiredShots', 'controlCategory', 'assignee', 'reviewer'] as const) if (Object.hasOwn(input.patch, key)) Object.assign(allowed, { [key]: input.patch[key] });
+    if (allowed.controlCategory || allowed.requiredShots || allowed.assignee !== undefined || allowed.reviewer !== undefined) {
      if (context.identity.role !== 'management' || point.status === 'accepted') throw new Error('Условия контроля настраивает управление до приёмки.');
      if (allowed.requiredShots) {
       if (point.photos.length) throw new Error('После загрузки фото список кадров сохраняется. Создайте отдельную контрольную точку для новых требований.');

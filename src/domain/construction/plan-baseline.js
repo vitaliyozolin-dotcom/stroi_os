@@ -4,6 +4,15 @@ export const planDays = (current, original) => validPlanDate(current) && validPl
   ? Math.round((Date.parse(`${current}T12:00:00Z`) - Date.parse(`${original}T12:00:00Z`)) / 86400000) : null;
 export const planToday = (date = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Moscow', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
 
+// A bound for dependency checks only. Never write it into completion or payment facts.
+export function acceptedObservation(stage) {
+  const day = stage?.completionObservedOn;
+  if (stage?.status !== 'accepted' || stage.completedOn || stage.actualEnd || stage.schedule?.kind === 'summary'
+      || !validPlanDate(day) || !stage.completionNote?.trim() || (stage.actualStart && stage.actualStart > day)
+      || !Number.isFinite(Date.parse(stage.acceptedAt || ''))) return null;
+  return day <= planToday(new Date(stage.acceptedAt)) ? day : null;
+}
+
 // Dates captured by the exact PPR import of 17 August, not current schedule dates.
 const kelosiDates = {
   'kelosi-ppr-1': ['2026-08-10', '2026-08-10'],

@@ -1,3 +1,4 @@
+import { effectiveLedgerConfirmation, ledgerEntryBalance } from '../domain/finance-ledger.js';
 import { useState } from 'react';
 import { coverageCandidates, unplannedWorks, openDefects, settlementIssues } from '../domain/project-controls.js';
 import { useTreasury } from '../useTreasury';
@@ -10,7 +11,18 @@ export function CoverageReview({state,actor,role,userId,onChange}:{state:AppStat
   const treasury = useTreasury(state,{name:actor,role,id:userId},onChange);
   const [error,setError] = useState('');
   const matches = coverageCandidates(state);
-  if (!matches.length || role!=='management') return null;
+  if (role!=='management') return null;
+  const ledger = state.financeLedger;
+  const claims = ledger?.operations.filter(o=>effectiveLedgerConfirmation(ledger,o)==='claimed') ?? [];
+  const checks = state.financeEntries.flatMap(entry=>{
+    const balance=ledgerEntryBalance(state,entry.id);
+    if (!balance || balance.remainingCents===null) return ['Уточнить расчёты · '+entry.description];
+    if (balance.overpaidCents) return ['Переплата · '+entry.description+' · '+money(balance.overpaidCents/100)];
+    if (balance.remainingCents>0 && !entry.dueDate && !state.treasury?.entryPlans?.some(p=>p.entryId===entry.id && p.tranches?.length))
+      return [(entry.kind==='income'?'Поступление':'Расход')+' без срока · '+entry.description+' · '+money(balance.remainingCents/100)];
+    return [];
+  });
+  if (!matches.length && !checks.length && !claims.length) return null;
   const link = (pair:typeof matches[number]) => {
     const t = state.treasury;
     if (!t) return;
@@ -18,14 +30,18 @@ export function CoverageReview({state,actor,role,userId,onChange}:{state:AppStat
     const result = treasury.save({...t,cashPlans:plans,changeReason:'Связь плана с обязательством '+pair.entryId},treasury.snapshot);
     setError(result.ok?'':result.error || 'Проверьте связь');
   };
-  return <details className="finance-disclosure"><summary>Проверить возможный двойной учёт · {matches.length}</summary>
+  return <>{(checks.length>0 || claims.length>0) && <details className="finance-disclosure"><summary>Сверка расчётов · {checks.length+claims.length}</summary>
+    {claims.map(o=><p key={o.id}>Требует подтверждения · {o.date} · {money(o.amountCents/100)} · {o.id}</p>)}
+    {checks.map((line,i)=><p key={i}>{line}</p>)}
+    <small>Проверка по реестру объекта. Для сверки с банком нужна выписка.</small>
+  </details>}{matches.length>0 && <details className="finance-disclosure"><summary>Проверить возможный двойной учёт · {matches.length}</summary>
     <p>Пока связь не подтверждена, план и счёт учитываются отдельно. Сопоставьте только одну и ту же поставку. Сумма связи включает уже оплаченную часть.</p>
     {matches.map(p=><article key={JSON.stringify([p.planId,p.entryId])}>
       <strong>{p.plan} · {money(p.amountCents/100)}</strong><p>{p.party} · {p.invoice} · № {p.entryId}</p>
       <button type="button" className="button button--secondary" onClick={()=>link(p)}>Связать на {money(p.amountCents/100)}</button>
     </article>)}
     {error && <p role="alert">{error}</p>}
-  </details>;
+  </details>}</>;
 }
 
 type Event = NonNullable<AppState['project']['workLog']>[number];

@@ -1,19 +1,29 @@
-import { planToday, validPlanDate } from './plan-baseline.js';
+import { planToday, validPlanDate, acceptedObservation } from './plan-baseline.js';
 import { stageGaps, stageCanStart, stageDependencyIssue } from './stage-control.js';
 import { validateScheduleReview } from './schedule-validation.js';
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const text = (v) => typeof v === 'string' ? v.trim() : '';
 // Legacy records lack a reliable safety flag. Only allow routine, visible
 // operations. Unknown work, inspection points and measurements fail closed.
-export function canWaivePhoto(stage, point) {
+function safeForException(stage, point) {
   if (!stage || !point || point.stageId !== stage.id || point.measurement?.trim()
-      || ['summary','control'].includes(stage.schedule?.kind) || point.status === 'rework'
-      || !/^фотофиксация(?:\s|:|$)/i.test(text(point.title))
+      || ['summary','control'].includes(stage.schedule?.kind)
+
       || [stage,point].some(x => x.critical || x.hiddenWork || x.requiresPhoto || x.photoRequired || x.isHidden || x.isCritical)) return false;
   const scope = [stage.name, stage.shortName, stage.schedule?.phase, point.title, point.zone, ...(point.requiredShots ?? [])].join(' ');
   if (/скрыт|критич|обязател|до (?:закрытия|зашивки|заливки|засыпки)|акт освид|фундамент|сва[йия]|армир|арматур|бетон|изоляц|утепл|закладн|заземл|электропровод|кабел|опресс|труб|трасс|канализац|дренаж|стяжк|т[её]пл.*пол|несущ|перекрыт|стропил|мембран|гермет|креп[её]ж|узел|каркас|монтаж|испытан|проводк|hidden|critical/i.test(scope)) return false;
-  return /^(?:подготовка (?:участка|площадки|стройплощадки)(?: и временные сети)?|подготовка|организация стройплощадки|расчистка участка|доставка(?: материалов)?|при[её]мка материалов|уборка(?: .*)?|вывоз мусора|благоустройство|озеленение|покраска|окраска стен|чистовая отделка|установка мебели|передача (?:ключей|объекта|дома)|сдача объекта)$/i.test(text(stage.name))
+  return true;
+}
+export function inspectionCategory(stage, point) {
+  if (!safeForException(stage, point)) return 'required';
+  if (point.controlCategory) return point.controlCategory === 'visual' ? 'visual' : 'required';
+  if (!/^фотофиксация(?:\s|:|$)/i.test(text(point.title))) return 'required';
+  const routine = /^(?:подготовка (?:участка|площадки|стройплощадки)(?: и временн(?:ые сети|ых сетей)| под строительство)?|подготовка|организация стройплощадки|расчистка участка|доставка(?: материалов)?|при[её]мка материалов|уборка(?: .*)?|вывоз мусора|благоустройство|озеленение|покраска|окраска стен|чистовая отделка|установка мебели|передача (?:ключей|объекта|дома)|сдача объекта)$/i.test(text(stage.name))
     || stage.schedule?.kind === 'supply';
+  return routine ? 'visual' : 'required';
+}
+export function canWaivePhoto(stage, point) {
+  return point.status !== 'rework' && inspectionCategory(stage,point) === 'visual';
 }
 // Only a previously saved inspection record can establish readiness without a precise finish.
 export function hasSavedObservation(stage, today = planToday()) {
@@ -25,6 +35,10 @@ export function hasSavedObservation(stage, today = planToday()) {
 export function validateStageControl(previous, next, identity, now = new Date().toISOString()) {
   const reviewError = validateScheduleReview(previous, next, identity, now);
   if (reviewError) return reviewError;
+  if (!previous) for (const point of next.checkpoints ?? []) {
+    const stage = next.stages?.find(s => s.id === point.stageId);
+    point.controlCategory = inspectionCategory(stage, {...point, controlCategory: undefined});
+  }
   if (!previous && next.checkpoints?.some(p => p.photoWaiver)) return 'Решение без фото требует существующей контрольной точки.';
   if (!previous) return next.stages?.some(s => s.ownerAcceptance) ? 'Подтверждение владельца записывается в существующий этап.' : null;
   const manager = identity.role === 'management', today = planToday(new Date(now));
@@ -143,7 +157,7 @@ export function validateStageControl(previous, next, identity, now = new Date().
     if (statusChanged && ['awaiting_inspection', 'accepted'].includes(stage.status) && (!(validPlanDate(stage.completedOn) || (stage.status === 'awaiting_inspection' || ownerAccepts || acceptsObservation) && manager && validPlanDate(stage.completionObservedOn)) || !text(stage.completionNote))) return 'Для завершения нужны фактическая дата или наблюдение управления и подтверждённый результат.';
     if ((statusChanged || recovering) && ['awaiting_inspection', 'accepted'].includes(stage.status) && stage.schedule?.kind === 'summary') {
       if (stage.schedule.summaryOf.some((id) => {
-        const child = (next.stages ?? []).find((s) => s.id === id), end = child?.completedOn || child?.actualEnd;
+        const child = (next.stages ?? []).find((s) => s.id === id), end = child?.completedOn || child?.actualEnd || acceptedObservation(child);
         return !child || !['accepted', 'awaiting_inspection'].includes(child.status) || !validPlanDate(end) || end > stage.completedOn || stage.status === 'accepted' && child.status !== 'accepted';
       })) return 'Сначала подтвердите выполнение вложенных работ; для приёмки сводной строки должны быть приняты все вложенные работы.';
     }
@@ -175,6 +189,25 @@ export function validateStageControl(previous, next, identity, now = new Date().
   }
   for (const point of next.checkpoints ?? []) {
     const before = (previous.checkpoints ?? []).find((p) => p.id === point.id);
+    // Pin policy at creation and before renaming legacy work. Never weaken a saved requirement.
+    const host = next.stages?.find(s => s.id === point.stageId);
+    const original = before && oldStages.get(before.stageId);
+    if (!before) {
+      point.controlCategory = inspectionCategory(host, {...point, controlCategory: undefined});
+    } else {
+      const was = inspectionCategory(original, before);
+      const changed = point.controlCategory !== before.controlCategory && point.controlCategory !== undefined;
+      if (changed && (!manager || before.status === 'accepted' || point.status === 'accepted'
+          || !['visual','required'].includes(point.controlCategory) || (point.controlCategory === 'visual' && was !== 'visual')))
+        return 'Нельзя ослабить обязательную проверку или изменить категорию при приёмке.';
+      if (before.controlCategory && !point.controlCategory) point.controlCategory = before.controlCategory;
+      if (before.status !== 'accepted' && (original?.name !== host?.name || point.title !== before.title ||
+          point.stageId !== before.stageId || !same(point.requiredShots, before.requiredShots) || changed)) {
+        const picked = point.controlCategory || was;
+        point.controlCategory = was === 'required' || point.stageId !== before.stageId ? 'required' :
+          inspectionCategory(host, {...point,controlCategory:picked});
+      }
+    }
     if (point.photoWaiver && !before?.photoWaiver) {
       const stage = next.stages.find(s => s.id === point.stageId);
       const old = oldStages.get(point.stageId);

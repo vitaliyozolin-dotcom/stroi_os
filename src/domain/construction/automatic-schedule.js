@@ -145,7 +145,7 @@ export function automaticSchedule(state, today = planToday()) {
   const useStrict = Boolean(strict.end && !issues.length);
   if (useStrict) {
     end = strict.end; kind = strict.kind === 'actual' ? 'actual' : 'confirmed';
-    resultRows = strict.rows.map(row => ({ ...row, source: row.source === 'calculation' ? 'remaining' : row.source, remainingDays: row.workDates.length }));
+    resultRows = strict.rows.map(row => ({ ...row, source: row.source === 'calculation' ? 'remaining' : row.source === 'observed' ? 'observation' : row.source, remainingDays: row.workDates.length }));
   }
   return { end, kind, baselineEnd, baselineShift: planDays(end, baselineEnd), rows: resultRows,
     remainingStages: physical.filter(stage => !finished(stage)).length,

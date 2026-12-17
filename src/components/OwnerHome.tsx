@@ -38,6 +38,8 @@ export function OwnerHome({state,today,onNavigate,onOpenProjects}:{
   const per = (sum:number) => !area ? 'Уточнить' : sum>0 ? money(Math.round(sum/area)) : 'Нет данных';
   const tasks = state.tasks.filter(t=>!isTaskClosed(t.status)).sort((a,b)=>(a.dueDate||'9999').localeCompare(b.dueDate||'9999'));
   const summary = financeWorkspaceSummary(state,today);
+  const review = summary.ownerReview;
+  const amount = (c:number|null) => c===null ? 'Уточнить' : money(c/100);
   const forecast = automaticSchedule(state,today);
   const last = stages.map(s=>s.planEnd).filter(Boolean).sort().pop();
   const shift = forecast.kind==='observed' ? null : planDays(forecast.end,last);
@@ -57,7 +59,7 @@ export function OwnerHome({state,today,onNavigate,onOpenProjects}:{
         route.current?.kind==='work' ? stageStatusLabel[route.current.status as keyof typeof stageStatusLabel] : focus?.status || 'Открыть график'}<ChevronRight size={16}/></button>
       <button className="oa-split" onClick={()=>setDetail(true)}><span><small>Смета за м²</small><b>{per(total)}</b></span>
         <span><small>Принято за м²</small><b>{per(actual())}</b></span>
-        <span><small>Прогноз за м²</small><b>{summary.forecastCents===null || !summary.forecastComplete?'Уточнить':per(summary.forecastCents/100)}</b></span><ChevronRight size={17}/></button>
+        <span><small>Прогноз за м²</small><b>{summary.forecastCents===null || !summary.forecastComplete || review?.needsReview?'Уточнить':per(summary.forecastCents/100)}</b></span><ChevronRight size={17}/></button>
     </div>
     <div className="oa-date">
       <button onClick={()=>onNavigate('schedule')}><strong>Сдача дома</strong>{shift!==null && <span className={shift>0?'risk':''}>{shift===0?'В срок':(shift>0?'+':'')+shift+' дн. к плану'}</span>}<ChevronRight size={16}/></button>
@@ -66,6 +68,16 @@ export function OwnerHome({state,today,onNavigate,onOpenProjects}:{
       {forecast.unmappedWork.length>0 && <small>Прогноз неполный</small>}
     </div>
     <div className="oa-cash"><FundingBrief state={state} today={today} summary={summary} onOpen={calendar}/></div>
+    {review && <details className="oa-tasks"><summary>Деньги объекта · {review.free===null?'уточнить остаток':review.free<0?'дефицит '+amount(-review.free):'свободно '+amount(review.free)}</summary>
+      <button type="button" onClick={calendar}>Под обязательства · {amount(review.reserved)} <ChevronRight size={16}/></button>
+      <small>Учитываются текущие платежи, суммы без дат и старт начатых работ. Ожидаемые поступления не добавляются.</small>
+      <button type="button" onClick={calendar}>Платежи с датами · 7 дней {amount(review.seven)} · 14 дней {amount(summary.scheduled14Cents)} · 30 дней {amount(review.thirty)}</button>
+      {summary.undatedExpenseCents>0 && <small className="risk">Без даты · {amount(summary.undatedExpenseCents)}</small>}
+      <button type="button" onClick={()=>onNavigate('finance')}>Себестоимость к завершению · {amount(review.needsReview || !summary.forecastComplete ? null : summary.forecastCents)}</button>
+      <small>Осталось затрат · {amount(review.remaining)}. Включая использование запасов, отдельно от платежей.</small>
+      <small>Результат по договору · {amount(review.needsReview ? null : summary.forecastResultCents)}</small>
+      {review.needsReview ? <small>Проверьте пересечения планов и счетов в финансах.</small> : !summary.forecastComplete && <small>{summary.costWarnings[0] || 'Нужна оценка оставшихся работ.'}</small>}
+    </details>}
     <DecisionList state={state} result={summary.forecastResultCents} onNavigate={onNavigate}/>
     <div className="oa-tasks">
       <button onClick={()=>onNavigate('tasks')}><strong>Текущие задачи</strong><small>Открыто {tasks.length}{tasks.some(t=>isTaskOverdue(t,today)) && <span className="risk"> · Просрочено {tasks.filter(t=>isTaskOverdue(t,today)).length}</span>}</small><ChevronRight size={15}/></button>

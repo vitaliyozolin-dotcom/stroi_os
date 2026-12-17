@@ -9,7 +9,7 @@ export function confirmedSiteUpdate(stage: Stage, today?: string): boolean;
 export interface ScheduleForecast {
   end: string | null; kind: 'incomplete' | 'actual' | 'calculated'; baselineEnd: string | null; baselineShift: number | null; currentEnd: string | null;
   issues: { stageId: string; code: string; message: string }[];
-  rows: { id: string; start: string; end: string; source: 'fact' | 'calculation' | 'summary'; workDates: string[]; drivingIds: string[];
+  rows: { id: string; start: string; end: string; source: 'observed' | 'fact' | 'calculation' | 'summary'; workDates: string[]; drivingIds: string[];
     latestStart: string | null; latestEnd: string | null; totalFloatDays: number | null; freeFloatDays: number | null }[];
   criticalIds: string[];
   cpmComplete: boolean; floatCalendar: 'calendar';
