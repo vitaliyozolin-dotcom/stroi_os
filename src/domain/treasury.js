@@ -73,7 +73,8 @@ function scheduleIssues(state, schedule, stageId) {
     for (const child of value?.summaryOf ?? []) visit(child);
   };
   visit(stageId);
-  return (schedule?.issues ?? []).filter(issue => included.has(issue.stageId));
+  return (schedule?.issues ?? []).filter(issue => included.has(issue.stageId) &&
+    !(issue.code === 'fact' && issue.stageId !== stageId && schedule.rows.some(row => row.id === issue.stageId && row.source === 'observed')));
 }
 function resolveRuleDetails(state, rule, today, schedule) {
   const stage = (state.stages ?? []).find(item => item.id === rule.stageId);

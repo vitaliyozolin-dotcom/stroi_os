@@ -92,7 +92,10 @@ export function forecastSchedule(state, today = planToday()) {
       return finish({ id, start, end, source: 'summary', workDates: [], drivingIds: children.filter((r) => r.end === end).map((r) => r.id) });
     }
     const observed = acceptedObservation(stage);
-    if (observed && observed <= today) return finish({ id, start: stage.actualStart || observed, end: observed, source: 'observed', workDates: [], drivingIds: [] });
+    if (observed && observed <= today) {
+      issue(stage, 'fact', 'Известна готовность к дате. Для точного прогноза нужна дата окончания.');
+      return finish({ id, start: stage.actualStart || observed, end: observed, source: 'observed', workDates: [], drivingIds: [] });
+    }
     const actual = completedDate(stage);
     if (actual) {
       if (actual > today) { issue(stage, 'future_fact', 'Фактическое выполнение указано в будущем'); return finish(null); }
