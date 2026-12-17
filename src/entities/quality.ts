@@ -15,6 +15,7 @@ export interface QualityCheckpoint {
   measurement?: string;
   note?: string;
   submittedAt?: string;
+  controlCategory?: 'visual' | 'required';
   photoWaiver?: { reason: string; actor: string; at: string };
   acceptedAt?: string;
   clientVisible: boolean;

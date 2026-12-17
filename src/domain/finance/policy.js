@@ -4,6 +4,13 @@ export const financeMoney = (value) => Math.round(value * 100) / 100;
 
 export const needsExpenseApproval = (entry) => entry.kind === 'expense' && !entry.approvedAt && acceptedAmountFor(entry) === 0 && paidAmountFor(entry) === 0;
 
+function evidenceLabel(item) {
+  const name = (item.title || '').replace(/^фотофиксация\s*[:—-]?\s*/i, '') || 'Контрольная точка';
+  if (item.photoWaiver) return 'Решение руководителя · ' + (item.photos?.length ? 'неполный комплект фото' : 'без фото') + ' · ' + name;
+  const evidence = [item.photos?.length && 'Фото', item.measurement?.trim() && 'Замер'].filter(Boolean);
+  return (evidence.join(' и ') || 'Принятая работа') + ': ' + name;
+}
+
 export const expenseAcceptanceSources = (state, entry) => {
   if (!entry.stageId) return [];
   const supplies = (state.procurement ?? []).filter((item) => item.stageId === entry.stageId
@@ -13,8 +20,8 @@ export const expenseAcceptanceSources = (state, entry) => {
     .map((item) => ({ id: `procurement:${item.id}`, label: `Поставка: ${item.item}` }));
   if (entry.procurementItemId) return supplies;
   return [...supplies,
-    ...(state.checkpoints ?? []).filter((item) => item.stageId === entry.stageId && item.status === 'accepted').map((item) => ({ id: `checkpoint:${item.id}`, label: `Работа: ${item.title}` })),
-    ...(state.stages ?? []).filter((item) => item.id === entry.stageId && item.status === 'accepted').map((item) => ({ id: `stage:${item.id}`, label: `Принятый этап: ${item.name}` })),
+    ...(state.checkpoints ?? []).filter((item) => item.stageId === entry.stageId && item.status === 'accepted').map((item) => ({ id: `checkpoint:${item.id}`, label: evidenceLabel(item) })),
+    ...(state.stages ?? []).filter((item) => item.id === entry.stageId && item.status === 'accepted').map((item) => ({ id: `stage:${item.id}`, label: `Принятый этап: ${item.name}` + ((state.checkpoints ?? []).some(p=>p.stageId===item.id && p.photoWaiver) ? " · есть решение без полного комплекта фото" : "") })),
   ];
 };
 

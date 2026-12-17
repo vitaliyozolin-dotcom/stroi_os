@@ -138,7 +138,7 @@ function resolveRuleDetails(state, rule, today, schedule) {
     return resolved(acceptance, 'forecast');
   }
   if (today && stage.schedule) {
-    if (rule.kind === 'stage_start' && derived.source === 'fact') return unknown('Этап выполнен, но фактическая дата начала неизвестна.');
+    if (rule.kind === 'stage_start' && ['fact','observed'].includes(derived.source)) return unknown('Этап выполнен, но фактическая дата начала неизвестна.');
     return resolved(rule.kind === 'stage_start' ? derived.start : derived.end, derived.source === 'fact' ? 'actual' : 'forecast');
   }
   if (today && rule.kind === 'stage_start' && !stage.schedule && (stage.dependencyId || stage.dependency)) {

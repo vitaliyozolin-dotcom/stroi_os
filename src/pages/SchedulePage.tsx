@@ -286,7 +286,7 @@ function ScheduleWithStages({ state, role, actor, userId, focusId, onChange, emb
                 {checkpoints.map((item) => (
                   <div key={item.id}>
                     <span className={`gate-list__icon gate-list__icon--${item.status}`}>{item.status === 'accepted' ? <CheckCircle2 size={17} /> : item.status === 'rework' ? <AlertTriangle size={17} /> : <ShieldCheck size={17} />}</span>
-                    <span><strong>{item.title}</strong><small>{item.zone} · {item.requiredShots.length ? 'Фото · '+item.photos.length+' из '+item.requiredShots.length : item.photos.length ? 'Фото · '+item.photos.length : 'Требования к фото не заданы'}</small></span>
+                    <span><strong>{item.title}</strong><small>{item.zone} · {item.photoWaiver ? 'Решение руководителя · ' + item.photoWaiver.actor : item.requiredShots.length ? 'Фото · '+item.photos.length+' из '+item.requiredShots.length : item.photos.length ? 'Фото · '+item.photos.length : 'Требования к фото не заданы'}</small></span>
                   </div>
                 ))}
               </div>

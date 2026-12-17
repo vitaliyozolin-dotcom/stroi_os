@@ -1,3 +1,4 @@
+import { startCommitments, coverageCandidates } from './project-controls.js';
 import { effectiveBudgetLines, financeTotals, outstandingAmountFor } from './finance-totals.js';
 import { treasuryCostSummary, treasuryProjection, validTreasuryDate } from './treasury.js';
 
@@ -33,11 +34,21 @@ export function financeWorkspaceSummary(state, today) {
   const undatedExpenseCents = enabled
     ? relevantEvents.filter(event => !event.scheduledDate).reduce((sum, event) => sum + event.amountCents, 0)
     : state.financeEntries.filter(entry => entry.kind === 'expense' && !validTreasuryDate(entry.dueDate)).reduce((sum, entry) => sum + Math.round(outstandingAmountFor(entry, state) * 100), 0);
+  const horizon = n => {
+    const limit = addDays(today, enabled ? n : n-1);
+    if (!enabled) return state.financeEntries.filter(e=>e.kind==='expense' && validTreasuryDate(e.dueDate) && e.dueDate<=limit)
+      .reduce((sum,e)=>sum+Math.round(outstandingAmountFor(e,state)*100),0);
+    return relevantEvents.filter(e=>e.date && e.date<=limit).reduce((sum,e)=>sum+e.amountCents,0);
+  };
+  const reserved = enabled ? startCommitments(state,cash.events,today).reserved : null;
+  const needsReview = coverageCandidates(state).length > 0;
   const firstDeficit = cash.days.find(day => day.date === cash.firstDeficitDate);
   const hasExpenseFacts = state.financeEntries.some(entry => entry.kind === 'expense');
   return {
     estimateKind, contractCents, commercialEstimateCents, internalBudgetCents, internalBudgetApproved,
     forecastCents, forecastComplete: cost.complete, forecastResultCents,
+    ownerReview: { reserved, free: reserved!==null && cash.openingKnown ? cash.openingCents-reserved : null,
+      seven:horizon(7), thirty:horizon(30), remaining:cost.complete && !needsReview ? cost.etcCents : null, needsReview },
     availableCashCents: cash.openingKnown ? cash.openingCents : null,
     paidCents: hasExpenseFacts ? cents(totals.paid) : null,
     scheduled14Cents, horizonEnd, undatedExpenseCents,

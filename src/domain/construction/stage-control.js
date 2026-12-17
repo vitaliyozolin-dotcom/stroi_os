@@ -1,4 +1,4 @@
-import { planDays, planToday, taskBaselineEnd, validPlanDate } from './plan-baseline.js';
+import { planDays, planToday, taskBaselineEnd, validPlanDate, acceptedObservation } from './plan-baseline.js';
 import { schedulePayload, sitePayload } from './schedule-forecast.js';
 
 // Compare the facts shown by the form, not server stamps or derived progress.
@@ -42,7 +42,7 @@ const dependencyCompletedOn = (state, stage, seen = new Set()) => {
     return ['accepted', 'awaiting_inspection'].includes(stage.status) ? validPlanDate(fact) && fact >= childrenEnd ? fact : null : childrenEnd;
   }
   const fact = stage.completedOn || stage.actualEnd;
-  return ['accepted', 'awaiting_inspection'].includes(stage.status) && validPlanDate(fact) ? fact : null;
+  return ['accepted', 'awaiting_inspection'].includes(stage.status) && validPlanDate(fact) ? fact : acceptedObservation(stage);
 };
 
 /** Shared by UI commands and every server write path. Forecast dates never unlock a gate. */

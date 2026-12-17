@@ -27,20 +27,38 @@ export function stageFunding(state, stageId, today) {
       .reduce((a,e)=>a+Math.round(outstandingAmountFor(e,state)*100),0);
     return unpaid>0 ? 'К оплате ' + rub(unpaid) + '. Остаток не подтверждён.' : null;
   }
-  const plans = (treasury.cashPlans ?? []).filter(p => p.kind === 'expense' && p.dateRule?.stageId === stageId && p.dateRule.kind === 'stage_start');
-  const ids = new Set(plans.map(p => p.id));
-  const invoices = (state.financeEntries ?? []).filter(e => e.kind === 'expense' && e.stageId === stageId);
-  if (!ids.size && !invoices.length) return null;
   const cash = treasuryProjection(state, { today, horizonDays: 14 });
-  const need = cash.events.filter(e => !e.excluded && e.kind === 'expense' &&
-    (e.sourceType === 'cash_plan' && ids.has(e.sourceId) ||
-      invoices.some(i => i.id === e.entryId) && (!e.scheduledDate || e.scheduledDate <= today)))
-    .reduce((sum,e) => sum + e.amountCents, 0);
+  const { need, reserved } = startCommitments(state, cash.events, today, stageId);
   if (!need) return null;
-  const available = cash.openingKnown ? cash.openingCents : null;
+  const available = cash.openingKnown ? cash.openingCents - reserved : null;
   if (available !== null && available >= need) return null;
   return 'На старт требуется ' + rub(need) + '. ' + (available === null ? 'Остаток не подтверждён.' :
-    'Доступно ' + rub(available) + '. Не хватает ' + rub(need - available) + '.');
+    (reserved ? 'Другие обязательства ' + rub(reserved) + '. ' : '') +
+    'Свободно ' + rub(Math.max(0, available)) + '. Не хватает ' + rub(need - available) + '.');
+}
+
+// One pass over net events, after partial payments, allocations and exclusions.
+// A forecast receipt cannot finance another start before it actually arrives.
+export function startCommitments(state, events, today, stageId) {
+  const starts = new Map((state.treasury?.cashPlans ?? []).filter(p => p.dateRule?.kind === 'stage_start')
+    .map(p => [p.id, p.dateRule.stageId]));
+  const tranches = new Map();
+  for (const plan of state.treasury?.entryPlans ?? [])
+    for (const t of plan.tranches ?? []) if (t.dateRule?.kind === 'stage_start')
+      tranches.set(JSON.stringify([plan.entryId,t.id]), t.dateRule.stageId);
+  const owners = new Map((state.financeEntries ?? []).map(e => [e.id,e.stageId]));
+  const running = new Set((state.stages ?? []).filter(s => s.actualStart || ['in_progress','blocked','rework','awaiting_inspection','accepted'].includes(s.status)).map(s=>s.id));
+  let need = 0, reserved = 0;
+  for (const e of events) {
+    if (e.excluded || e.kind !== 'expense' || !e.amountCents) continue;
+    const start = e.sourceType === 'cash_plan' ? starts.get(e.sourceId) :
+      tranches.get(JSON.stringify([e.entryId,e.trancheId]));
+    const mine = stageId && (start === stageId || (!start && e.sourceType === 'obligation' && owners.get(e.entryId) === stageId));
+    if (!(e.overdue || !e.scheduledDate || e.scheduledDate <= today || (start && (running.has(start) || mine)))) continue;
+    if (mine) need += e.amountCents;
+    else reserved += e.amountCents;
+  }
+  return { need, reserved };
 }
 
 export function unplannedWorks(state) {
