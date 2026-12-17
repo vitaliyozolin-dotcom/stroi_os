@@ -25,7 +25,7 @@ test('domokomplekt-only leads do not invent optional works', () => {
   assert.deepEqual(result.groups.flatMap(group => group.items.map(item => item.id)), ['kit']);
 });
 test('unknown version, unknown item, or mismatching amount never silently reprice an old request', () => {
-  for (const note of [example.replace('2026-11-13.1', '2026-12-15.1'), example.replace('2\u00a0443\u00a0000', '2\u00a0400\u00a0000'), example.replace('roof.', 'roof, new-service.')]) {
+  for (const note of [example.replace('2026-11-13.1', '2026-12-15.2'), example.replace('2\u00a0443\u00a0000', '2\u00a0400\u00a0000'), example.replace('roof.', 'roof, new-service.')]) {
     const result = readVelaLeadConfiguration(note)!;
     assert.equal(result.verified, false);
     assert.ok(result.groups.flatMap(g => g.items).every(item => item.price === undefined));
@@ -34,4 +34,26 @@ test('unknown version, unknown item, or mismatching amount never silently repric
 });
 test('partial data and manual notes remain unchanged rather than inferring a quote', () => {
   for (const note of [undefined, 'ВЕЛА: Хочу построить дом', example.slice(0, -12), 'Поговорили с клиентом, работы: roof.']) assert.equal(readVelaLeadConfiguration(note), null);
+});
+
+test('new version includes exact new prices and descriptions without modifying old applications', () => {
+  const note = example.replace('2\u00a0443\u00a0000', '2\u00a0593\u00a0000').replace('2026-11-13.1', '2026-12-15.1').replace('door, foundation, roof.', 'delivery, door, foundation, roof.').replace('Свой вариант · с дополнениями. Без цены: 1.', 'Свой вариант. Без цены: 0.');
+  const result = readVelaLeadConfiguration(note)!;
+  assert.ok(result.verified);
+  assert.equal(result.total, 2593000);
+  assert.equal(result.pendingCount, 0);
+  const items = result.groups.flatMap(group => group.items);
+  assert.equal(items.find(item => item.id === 'door')?.price, 65000);
+  assert.equal(items.find(item => item.id === 'delivery')?.price, 85000);
+  assert.match(items.find(item => item.id === 'delivery')?.description ?? '', /До 50 км/);
+  assert.equal(readVelaLeadConfiguration(example)?.groups.flatMap(g => g.items).find(item => item.id === 'door')?.price, null);
+});
+
+test('heating from the draft catalog includes all three floor zones and the exact price', () => {
+  const note = example.replace('2\u00a0443\u00a0000', '2\u00a0015\u00a0000').replace('2026-11-13.1', '2026-12-15.1').replace('door, foundation, roof.', 'heating.').replace('Без цены: 1.', 'Без цены: 0.');
+  const result = readVelaLeadConfiguration(note)!;
+  assert.ok(result.verified);
+  const heating = result.groups.flatMap(group => group.items).find(item => item.id === 'heating');
+  assert.equal(heating?.price, 290000);
+  assert.match(heating?.description ?? '', /в кухне-гостиной, прихожей и санузле/);
 });
