@@ -6,6 +6,8 @@ import { ArrowDownLeft, ArrowUpRight, Plus } from 'lucide-react';
 import type { AppState, UserRole } from '../entities/index';
 import type { StateChangeSink } from '../application';
 import { escrowFundingBlockers } from '../domain/sales-workflow.js';
+import { projectDisplayName } from '../domain/project-naming.js';
+import { ledgerEffect } from '../domain/finance-ledger.js';
 import { projectCash } from '../domain/project-cash';
 import { emptyTreasury } from '../domain/treasury.js';
 import { useTreasury } from '../useTreasury';
@@ -28,18 +30,33 @@ export function SimpleCash(props: Props & {escrowOpen: boolean; onCloseEscrow: (
   useQuickEntry(state.project.id,action=>{if(role==='management' && (action==='receipt'||action==='payment')) setKind(action)});
   const cash = projectCash(state);
   const todayKey=financeToday();
+  const reconciliation = role === 'management' ? ledgerEffect(state, {today: todayKey}).warnings : [];
+  const openingMissing = !state.treasury?.enabled || !state.treasury.accounts.length ||
+    state.treasury.accounts.some(account => !account.opening?.confirmed || account.opening.asOf > todayKey);
+  const reviewTasks = state.tasks.filter(t => !['done','canceled'].includes(t.status) && /свести|сверить|сверка|взаимозач[её]т/i.test(t.title));
   const deposit = state.project.funding?.escrow?.deposited;
   const isEscrow = state.project.funding?.route === 'escrow' || state.project.lifecycle?.usesEscrow === 'yes' || props.escrowOpen;
   const target = state.project.funding?.escrow?.planned?.amountCents || Math.round((state.project.contractValue || 0) * 100);
   const remaining = Math.max(0, target - (deposit?.amountCents ?? 0));
   const blockers = isEscrow && role === 'management' ? escrowFundingBlockers(state) : [];
   return <section className="simple-cash">
-    <header><small>{state.project.name}</small><h1>Деньги проекта</h1></header>
+    <header><small>{projectDisplayName(state.project)}</small><h1>Деньги проекта</h1></header>
     {props.onCalendar && role==='management' && <FundingBrief state={state} today={todayKey} summary={financeWorkspaceSummary(state,todayKey)} onOpen={props.onCalendar}/>}
     <div className="cash-totals"><div><span><ArrowDownLeft size={16}/> Пришло</span><strong>{money(cash.received / 100)}</strong></div>
       <div><span><ArrowUpRight size={16}/> Ушло</span><strong>{money(cash.spent / 100)}</strong></div></div>
     {role === 'management' && <div className="cash-actions"><button type="button" className="button button--primary" onClick={()=>setKind('receipt')}><Plus size={16}/>Поступление</button>
       <button type="button" className="button button--secondary" onClick={()=>setKind('payment')}><Plus size={16}/>Расход</button></div>}
+    {role === 'management' && state.financeLedger?.receiptCorrections?.map(item =>
+      <p className="ledger-note" key={item.duplicateId}>{item.reason}</p>)}
+    {role === 'management' && (openingMissing || reconciliation.length > 0 || reviewTasks.length > 0) &&
+      <details className="cash-list" style={{overflowWrap:'anywhere'}}>
+        <summary style={{cursor:'pointer'}}>Сверка денег{openingMissing ? ' · остаток не подтверждён' : ''}{reconciliation.length ? ' · замечаний ' + reconciliation.length : ''}</summary>
+        {openingMissing && <p>«Пришло» и «Ушло» показывают движение денег. Для расчёта остатка подтвердите начальные суммы по счетам в планировании.</p>}
+        {reviewTasks.map(t => <p key={t.id}>{t.title} · {t.assigneeName || 'Ответственный не назначен'}</p>)}
+        {reconciliation.length > 0 && <><p>Перед распределением проверьте, есть ли платёж в реестре. Повторно вносить его не нужно.</p>
+          <ul>{reconciliation.map((warning,i) => <li key={i}>{warning}</li>)}</ul></>}
+        <button type="button" className="text-button" onClick={props.onAdvanced}>Открыть смету и планирование</button>
+      </details>}
     <section className="cash-list"><h2>Платежи</h2>{!cash.rows.length && <p>Платежей пока нет.</p>}
       <ul>{cash.rows.slice(0,limit).map(row=><li key={row.id}><div><strong>{row.incoming?'Поступление':'Списание'}</strong>{row.purpose && <small>Назначение · «{row.purpose}»</small>}
         <span>{row.incoming ? row.party + ' → ' + row.account : row.account + ' → ' + row.party}</span>

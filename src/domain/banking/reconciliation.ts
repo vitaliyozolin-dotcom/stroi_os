@@ -26,6 +26,7 @@ export function operationBankDirection(state: BankReconciliationState, operation
   return ['receipt', 'supplier_refund'].includes(operation.kind) ? 'in' : 'out';
 }
 export function bankOperationMatches(state: BankReconciliationState, operation: LedgerOperation, row: BankStatementRow, accountId: string): boolean {
+  if (state.financeLedger?.receiptCorrections?.some(item => item.duplicateId === operation.id)) return false;
   return operation.date === row.date && operation.amountCents === row.amountCents && operationBankDirection(state, operation, accountId) === row.direction;
 }
 export function bankRowMatches(state: BankReconciliationState, row: BankStatementRow, accountId: string): BankMatch[] {

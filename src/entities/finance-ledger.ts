@@ -43,6 +43,7 @@ export interface LedgerLoan {
 }
 export interface LedgerHistoryEvent { id: string; at: string; by: string; reason: string; changes: { field: string; before: unknown; after: unknown }[] }
 export interface FinanceLedgerState {
+  receiptCorrections?: { duplicateId: string; receiptId: string; loanId: string; reason: string; at: string; taskId: string }[];
   version: 1; operations: LedgerOperation[]; confirmations: LedgerConfirmationEvent[]; allocationEvents?: LedgerAllocationEvent[];
   requests: LedgerPaymentRequest[]; retentions: LedgerRetention[]; loans: LedgerLoan[];
   changeReason?: string; history?: LedgerHistoryEvent[];

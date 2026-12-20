@@ -50,7 +50,7 @@ const legacyReference = (state, link) => {
 };
 const confirmedOperations = state => {
   const ledger = state.financeLedger ?? emptyFinanceLedger();
-  return ledger.operations.filter(operation => confirmationRank[effectiveLedgerConfirmation(ledger, operation)] > 0);
+  return ledger.operations.filter(operation => !ledger.receiptCorrections?.some(row => row.duplicateId === operation.id) && confirmationRank[effectiveLedgerConfirmation(ledger, operation)] > 0);
 };
 function settlementRows(state, { cashOnly = false, today } = {}) {
   const ledger = state.financeLedger ?? emptyFinanceLedger(), rows = [];
@@ -97,6 +97,9 @@ export function ledgerEffect(state, { today } = {}) {
     if (row.trancheId) { const key = `${row.entryId}\0${row.trancheId}`; mapAdd(trancheMap, key, row.amountCents); }
   }
   for (const operation of ledger.operations) {
+    // The corrected receipt funds the recorded opening loan balance once.
+    if (ledger.receiptCorrections?.some(row => row.duplicateId === operation.id)) continue;
+    const openingLoan = ledger.receiptCorrections?.find(row => row.receiptId === operation.id);
     const confirmation = effectiveLedgerConfirmation(ledger, operation);
     if (confirmation === 'claimed') { warnings.push(`Операция «${operation.description}» заявлена, но не подтверждена.`); continue; }
     if (operation.legacyPayment) {
@@ -105,7 +108,7 @@ export function ledgerEffect(state, { today } = {}) {
     }
     const allocations = operationAllocations(ledger, operation);
     const allocated = sum(allocations.filter(row => operation.kind !== 'offset' || (state.financeEntries ?? []).find(entry => entry.id === row.entryId)?.kind === 'expense').map(row => row.amountCents));
-    if (['payment', 'receipt', 'supplier_refund', 'customer_refund'].includes(operation.kind) && allocated < operation.amountCents) warnings.push(`Операция «${operation.description}»: ${((operation.amountCents - allocated) / 100).toLocaleString('ru-RU')} ₽ не распределено по обязательствам.`);
+    if (!openingLoan && ['payment', 'receipt', 'supplier_refund', 'customer_refund'].includes(operation.kind) && allocated < operation.amountCents) warnings.push(`Операция «${operation.description}»: ${((operation.amountCents - allocated) / 100).toLocaleString('ru-RU')} ₽ не распределено по обязательствам.`);
     if (operation.kind === 'offset' || operation.cashTreatment === 'participant_direct') continue;
     let direction = ['receipt', 'supplier_refund'].includes(operation.kind) ? 'in' : 'out';
     const loan = ledger.loans.find(item => item.id === operation.loanId);
@@ -113,7 +116,7 @@ export function ledgerEffect(state, { today } = {}) {
     if (operation.kind === 'loan_repayment' || operation.kind === 'interest') direction = loan?.direction === 'lent' ? 'in' : 'out';
     cashMovements.push({ id: `ledger:${operation.id}`, date: operation.date, accountId: operation.accountId ?? null,
       inflowCents: direction === 'in' ? operation.amountCents : 0, outflowCents: direction === 'out' ? operation.amountCents : 0,
-      kind: operation.kind, sourceOperationId: operation.id });
+      kind: openingLoan ? 'loan_drawdown' : operation.kind, sourceOperationId: operation.id });
     if (operation.kind === 'transfer') cashMovements.push({ id: `ledger:${operation.id}:destination`, date: operation.date, accountId: operation.toAccountId,
       inflowCents: operation.amountCents, outflowCents: 0, kind: 'transfer', sourceOperationId: operation.id });
     if (today && operation.date > today) warnings.push(`Операция «${operation.description}» датирована после среза; проверьте факт.`);
@@ -172,6 +175,15 @@ function validateLedger(previous, next, identity, now) {
   if (!changed && !factsChanged) return '';
   if (!ledger) return old ? 'Нельзя удалить финансовый журнал и его историю.' : '';
   if (changed && identity?.role !== 'management') return 'Финансовый журнал изменяет только управление.';
+  if (!same(old?.receiptCorrections ?? [], ledger.receiptCorrections ?? [])) return 'Исправления поступлений защищены историей сверки.';
+  for (const pair of old?.receiptCorrections ?? []) {
+    const linked = [pair.duplicateId, pair.receiptId];
+    if (!ledger.loans?.some(loan => loan.id === pair.loanId && loan.openingPrincipalCents === old.loans.find(l => l.id === pair.loanId)?.openingPrincipalCents)
+      || ledger.allocationEvents?.some(event => linked.includes(event.operationId))
+      || ledger.operations?.some(row => linked.includes(row.refundOfOperationId))
+      || ledger.confirmations?.some(event => event.operationId === pair.duplicateId))
+      return 'Сверенный взнос уже учтён в начальном долге займа. Проверьте основание операции.';
+  }
   const shapeError = validateFinanceLedgerShape(ledger); if (shapeError) return shapeError;
   if (ledger.version !== 1 || collectionNames.some(key => !Array.isArray(ledger[key])) || ledger.allocationEvents !== undefined && !Array.isArray(ledger.allocationEvents)) return 'Некорректная структура финансового журнала.';
   if (fields.some(key => (ledger[key] ?? []).some(row => !row || typeof row !== 'object' || Array.isArray(row)))) return 'Некорректная запись финансового журнала.';
