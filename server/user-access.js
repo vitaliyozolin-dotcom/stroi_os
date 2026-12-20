@@ -152,7 +152,7 @@ const accessSchema = [
 ];
 
 const projectUser = (state, userId) => (state?.settings?.users ?? []).find((item) => clean(item.id, 100) === userId);
-const allowedRole = (role) => ['management', 'foreman', 'client'].includes(role);
+const allowedRole = (role) => ['management', 'foreman', 'client', 'sales', 'coordinator'].includes(role);
 const validAccessEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 
 const identityFromSessionRow = (row) => ({
@@ -320,10 +320,14 @@ export class UserAccessService {
     const identity = identityFromSessionRow(row);
     if (!identity.isOwner && identity.accountId) {
       const memberships = await this.pool.query(
-        "SELECT project_id FROM auth_memberships WHERE auth_user_id=$1 AND status='active' ORDER BY project_id",
+        "SELECT project_id,role FROM auth_memberships WHERE auth_user_id=$1 AND status='active' ORDER BY project_id",
         [identity.accountId],
       );
-      identity.projectIds = memberships.rows.map((item) => clean(item.project_id, 100)).filter(Boolean);
+      const limited = memberships.rows.filter(item=>['sales','coordinator'].includes(item.role));
+      if (limited.length) {
+        identity.restriction=limited.some(item=>item.role==='sales')?'sales':'coordinator';
+      }
+      identity.projectIds = memberships.rows.filter(item=>!identity.restriction || item.role===identity.restriction).map((item) => clean(item.project_id, 100)).filter(Boolean);
     }
     return identity;
   }

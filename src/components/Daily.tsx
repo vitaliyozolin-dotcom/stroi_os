@@ -15,7 +15,7 @@ export function Daily({state,role,today,userId,actor,onNavigate}:{
 }){
   const [view,setView]=useState<'day'|'add'|'help'|null>(null);
   const redirect=useNavigate();
-  if(role==='client') return null;
+  if(role!=='management' && role!=='foreman') return null;
   const manager=role==='management';
   const project=state.project.code+' · '+state.project.name;
   const due:Row[]=[], gaps:Row[]=[], checks:Row[]=[];

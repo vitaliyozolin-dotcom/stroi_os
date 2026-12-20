@@ -11,7 +11,7 @@ export const createTelegramReadCommands = ({ readSnapshot, telegramSendPhoto }) 
     const snapshot = await readSnapshot(env.DB, binding.project_id);
     if (!snapshot) throw new Error('project_not_found');
     const user = (snapshot.state.settings?.users ?? []).find((item) => item.id === binding.system_user_id);
-    if (!user || user.status === 'disabled') throw new Error('access_disabled');
+    if (!user || user.status === 'disabled' || ['sales','coordinator'].includes(user.role)) throw new Error('access_disabled');
     return { snapshot, user };
   };
 

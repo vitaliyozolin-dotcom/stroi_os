@@ -54,7 +54,7 @@ const stageTone = (stage: LeadStage): 'neutral' | 'positive' | 'warning' | 'dang
   return 'neutral';
 };
 
-export function MarketingPage({ isOwner, state, actor, role, focusId, onChange, onServerSnapshot }: { isOwner?: boolean; state: AppState; actor: string; role: UserRole; focusId?: string | null; onChange: (next: AppState) => void; onServerSnapshot?: (snapshot: RemoteProjectSnapshot) => void }) {
+export function MarketingPage({ salesOnly, isOwner, state, actor, role, focusId, onChange, onServerSnapshot }: { salesOnly?:boolean; isOwner?: boolean; state: AppState; actor: string; role: UserRole; focusId?: string | null; onChange: (next: AppState) => void; onServerSnapshot?: (snapshot: RemoteProjectSnapshot) => void }) {
   const marketing = createMarketingUseCases(useModuleRepository(createSalesRepository, state, onChange), { name: actor, role }, systemClock, runtimeIdGenerator);
   const latest = useRef(marketing); latest.current = marketing;
   const [handoffBusy, setHandoffBusy] = useState(false);
@@ -71,7 +71,7 @@ export function MarketingPage({ isOwner, state, actor, role, focusId, onChange, 
   type LinkRef = {id:string;project:string;title:string;linked:boolean};
   const [inbox, setInbox] = useState<{incoming:Lead[]; raw:unknown[]; links:LinkRef[]} | null>(null);
   useEffect(() => {
-    if (!isOwner) return;
+    if (!isOwner && !salesOnly) return;
     const controller = new AbortController();
     setImportError('');
     void requestApi('/api/leads?projectId=ikioma-sales&links=1', { cache:'no-store', signal:controller.signal }).then(async response => {
@@ -82,7 +82,7 @@ export function MarketingPage({ isOwner, state, actor, role, focusId, onChange, 
       if (!controller.signal.aborted) setInbox({incoming:parsed.incoming,raw:body.leads,links:body.links});
     }).catch(() => { if (!controller.signal.aborted) setImportError('Не удалось загрузить заявки сайта.'); });
     return () => controller.abort();
-  }, [state.project.id, importAttempt, isOwner, actor]);
+  }, [state.project.id, importAttempt, isOwner, salesOnly, actor]);
   const attach = (lead:Lead) => {
     if (!inbox || inbox.links.some(row => row.id === lead.id) || state.leads.some(row => row.id === lead.id)) return;
     const leads = inbox.raw.filter(item => (item as {id:string}).id === lead.id);
@@ -124,7 +124,7 @@ export function MarketingPage({ isOwner, state, actor, role, focusId, onChange, 
     if (patch.stage) {
       const lead = state.leads.find(row => row.id === leadId);
       if (!lead || lead.stage === patch.stage) return;
-      if (patch.stage === 'preparation' && !lead.projectId) { void prepareProject(lead); return; }
+      if (patch.stage === 'preparation' && !lead.projectId) { if(salesOnly){setCommandError('Открыть проект может руководитель.');return;} void prepareProject(lead); return; }
       if (milestoneKeys[patch.stage]) { void confirmMilestone(lead, patch.stage); return; }
     }
     const result = marketing.execute(patch.stage ? { action: 'stage', leadId, stage: patch.stage, expected: leadSnapshot(state, leadId) } : { action: 'qualify', leadId, patch, expected: leadSnapshot(state, leadId) });
@@ -174,7 +174,8 @@ export function MarketingPage({ isOwner, state, actor, role, focusId, onChange, 
         <button type="button" className="button button--primary" onClick={() => { setDraftProjectId(state.project.id); setCommandError(''); setShowForm(true); }}><Plus size={18} /> Добавить заявку</button>
       </section>
 
-      {isOwner && inbox && <details className="compact-group">
+      {isOwner && <LeadChatSettings/>}
+      {(isOwner || salesOnly) && inbox && <details className="compact-group">
         <summary>Заявки сайта · {inbox.incoming.length} · без объекта {inbox.incoming.filter(l=>!inbox.links.some(x=>x.id===l.id)&&!state.leads.some(x=>x.id===l.id)).length}</summary>
         <p>Одна строка на обращение. Прежние копии доступны по ссылкам. В показатели объекта входят его собственные и связанные заявки.</p>
         <button type="button" className="text-button" onClick={()=>setImportAttempt(n=>n+1)}>Обновить</button>
@@ -265,7 +266,7 @@ export function MarketingPage({ isOwner, state, actor, role, focusId, onChange, 
           </div>
           <LeadWebsiteConfiguration configuration={readVelaLeadConfiguration(selected.notes)} notes={selected.notes} />
           <LeadQualificationForm people={people} objects={state.orderRelations?.objects} key={selected.id} lead={selected} onSave={patch => updateLead(selected.id, { ...patch, qualification: { ...patch.qualification, updatedAt: new Date().toISOString(), updatedBy: actor } })} />
-          {(selected.projectId || handoffTarget) && <div className="entity-detail-section"><strong>Связанный проект</strong><p><Link to={workspacePath(selected.projectId || handoffTarget!.id, 'project')}>{handoffTarget?.code || 'Открыть'} · {handoffTarget?.name || 'Подготовка объекта'}</Link></p></div>}
+          {!salesOnly && (selected.projectId || handoffTarget) && <div className="entity-detail-section"><strong>Связанный проект</strong><p><Link to={workspacePath(selected.projectId || handoffTarget!.id, 'project')}>{handoffTarget?.code || 'Открыть'} · {handoffTarget?.name || 'Подготовка объекта'}</Link></p></div>}
           <div className="entity-detail-section"><span className="eyebrow">Статус заявки</span><h3>{stageLabels[selected.stage]}</h3>{selected.stageEnteredAt && <small>В этом статусе с {formatDateTime(selected.stageEnteredAt)}</small>}{selected.previousStage === 'site_visit' && <small>Прежний этап · Выезд</small>}{selected.stage === 'new' && <p>Через календарный месяц без смены статуса заявка перейдёт в отложенный спрос.</p>}<div className="stage-choice">{stageOrder.map((stage) => <button type="button" key={stage} disabled={handoffBusy} className={selected.stage === stage ? 'active' : ''} onClick={() => updateLead(selected.id, { stage })}>{stageLabels[stage]}</button>)}</div></div>
           <div className="entity-detail-section"><span className="eyebrow">Следующий шаг</span><h3>{selected.nextAction}</h3><p>{selected.nextActionAt ? formatDateTime(selected.nextActionAt) : 'Срок не задан'}</p></div>
           <div className="modal__actions"><button type="button" className="button button--secondary" onClick={() => window.location.href = `tel:${selected.phone.replace(/\s/g, '')}`}><Phone size={17} /> Позвонить</button>{!['escrow_funded', 'lost', 'deferred'].includes(selected.stage) && <button type="button" className="button button--primary" disabled={handoffBusy} onClick={() => updateLead(selected.id, { stage: nextSalesStage(selected.stage) })}>{handoffBusy ? 'Проверяем…' : selected.stage === 'qualified' ? 'Передать в расчёт' : 'Следующий статус'} <ArrowRight size={17} /></button>}</div>
@@ -273,4 +274,37 @@ export function MarketingPage({ isOwner, state, actor, role, focusId, onChange, 
       )}
     </div>
   );
+}
+
+type LeadChat={id:string;title:string};
+function LeadChatSettings(){
+  const [chats,setChats]=useState<LeadChat[]>([]);
+  const [current,setCurrent]=useState<LeadChat|null>(null);
+  const [id,setId]=useState('');
+  const [message,setMessage]=useState('');
+  const [busy,setBusy]=useState(false);
+  const candidate=chats.find(c=>c.id===id);
+  const refresh=async(save:boolean)=>{
+    if (busy || (save && !candidate)) return;
+    setBusy(true);setMessage('');
+    try {
+      const response=await requestApi('/api/leads?destination=telegram',save?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,title:candidate?.title,previous:current?.id??''})}:{cache:'no-store'});
+      const data=await response.json();
+      if(!response.ok || !data.ok) throw Error();
+      setChats(data.candidates);setCurrent(data.current);setId('');
+      setMessage(save?'Канал новых заявок сохранён.':data.candidates.length?'':'Добавьте бота в группу и отправьте ему команду в чате. Затем обновите список.');
+    }catch{setMessage('Не удалось проверить группу. Обновите список и проверьте доступ бота.');}
+    finally{setBusy(false);}
+  };
+  return <details className="compact-group" onToggle={e=>{if(e.currentTarget.open)void refresh(false)}}>
+    <summary>Telegram для новых заявок сайта</summary>
+    {current && <p>Подключена группа {current.title} · {current.id}</p>}
+    <button className="text-button" type="button" disabled={busy} onClick={()=>void refresh(false)}>Обновить список</button>
+    {!!chats.length && <Field label="Группа за последние сутки"><select value={id} onChange={e=>setId(e.target.value)}>
+      <option value="">Выберите группу</option>{chats.map(c=><option key={c.id} value={c.id}>{c.title} · {c.id}</option>)}
+    </select></Field>}
+    {candidate && <><p>Участники группы «{candidate.title}» будут получать имя, контакты и комментарий клиента. Другие уведомления останутся в прежнем чате.</p>
+    <button className="button button--primary" type="button" disabled={busy} onClick={()=>void refresh(true)}>Подключить эту группу</button></>}
+    {message && <p role="status">{message}</p>}
+  </details>;
 }

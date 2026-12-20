@@ -107,6 +107,7 @@ export const createNotificationService = ({ resolveTelegramConnection, sha256 })
       for (const event of ordinaryEvents) {
         if (!event.recipientId) continue;
         const user = users.get(clean(event.recipientId, 100));
+        if(user?.role==='sales' || user?.role==='coordinator') continue;
         let chatId = clean(user?.telegramChatId, 120);
         if (!chatId && env.DB && user?.id) {
           const binding = await env.DB.prepare(`
@@ -133,6 +134,7 @@ export const createNotificationService = ({ resolveTelegramConnection, sha256 })
     }
     if (channels.telegram && env.TELEGRAM_BOT_TOKEN) for (const event of photoEvents) {
       const user = (next.settings?.users ?? []).find(row => row.id === event.recipientId && row.status === 'active');
+      if(user?.role==='sales' || user?.role==='coordinator') continue;
       let chatId = clean(user?.telegramChatId, 120);
       if (!chatId && env.DB && user?.id) {
         const binding = await env.DB.prepare('SELECT private_chat_id FROM telegram_bindings WHERE project_id = ? AND system_user_id = ? ORDER BY updated_at DESC LIMIT 1').bind(next.project.id, user.id).first();

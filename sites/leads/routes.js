@@ -1,3 +1,5 @@
+import { configureLeadChat, savedLeadChat } from './channel.js';
+import { telegramDurableSend } from '../telegram/outbox.js';
 import { authenticatedIdentity, projectIdentity } from '../access-control.js';
 import { json, publicLeadResponse } from '../lib/http.js';
 import { readJsonBodyLimited } from '../lib/request-body.js';
@@ -50,6 +52,7 @@ export const claimPublicLeadRateLimit = async (db, clientAddress, now = Date.now
 };
 
 export const createLeadHandlers = ({
+  readObservedTelegramChats,
   ensureSchema,
   readSnapshot,
   resolveTelegramConnection,
@@ -61,6 +64,10 @@ export const createLeadHandlers = ({
   const inbox = async (request, env) => {
     if (!env.DB) return json({ ok: false, error: 'storage_unavailable' }, 503);
     await ensureSchema(env.DB);
+    if(new URL(request.url).searchParams.get('destination')==='telegram'){
+      try { return await configureLeadChat(request,env,authenticatedIdentity(request,env),readSnapshot,readObservedTelegramChats); }
+      catch {return json({ok:false,error:'chat_unavailable'},503);}
+    }
     if (request.method === 'GET') {
       const projectId = clean(new URL(request.url).searchParams.get('projectId'), 100);
       if (!validProjectId(projectId)) return json({ ok: false, error: 'invalid_project' }, 422);
@@ -69,12 +76,12 @@ export const createLeadHandlers = ({
         const identity = projectId === PUBLIC_LEAD_PROJECT_ID
           ? authenticatedIdentity(request, env)
           : snapshot ? projectIdentity(request, env, snapshot.state) : null;
-        if (!identity || (projectId === PUBLIC_LEAD_PROJECT_ID ? !identity.isOwner : identity.role !== 'management')) {
+        if (!identity || (projectId === PUBLIC_LEAD_PROJECT_ID ? !identity.isOwner && !(env.AUTH_ROSTER_MODE==='local_password' && request.headers.get('x-ikioma-restriction')==='sales' && request.method==='GET') : identity.role !== 'management')) {
           return json({ ok: false, error: 'project_access_denied' }, 403);
         }
         const result = await env.DB.prepare(`SELECT i.id, i.project_id, i.created_at, i.name, i.phone, i.email, i.source, i.message, i.status, c.entered_at FROM lead_inbox i LEFT JOIN lead_status_clock c ON c.lead_id = i.id WHERE i.project_id = ? ORDER BY i.created_at DESC`).bind(projectId).all();
         const leads = result?.results ?? [];
-        // Only the owner can see the shared website inbox. Return references, never other projects' private notes.
+        // Owner and sales may see the shared website inbox. Return references, never other projects' private notes.
         if (projectId === PUBLIC_LEAD_PROJECT_ID && new URL(request.url).searchParams.get('links') === '1') {
           const ids = new Set(leads.map(row => row.id));
           const links = [];
@@ -82,6 +89,7 @@ export const createLeadHandlers = ({
           for (const row of projects.results ?? []) {
             const state = JSON.parse(row.state_json);
             if (state.project?.id !== row.project_id || !Array.isArray(state.leads)) continue;
+            if (!identity.isOwner && !projectIdentity(request, env, state)) continue;
             for (const lead of state.leads) if (ids.has(lead.id)) links.push({ id:lead.id, project:row.project_id,
               title:state.project.name || state.project.code || row.project_id, linked:!!lead.projectId || state.project.lifecycle?.sourceLeadId === lead.id });
           }
@@ -192,7 +200,8 @@ export const createLeadHandlers = ({
       `).bind(id, PUBLIC_LEAD_PROJECT_ID, createdAt, name, phone, email || null, source, message || null).run();
       let telegramNotified = false;
       try {
-        const connection = await resolveTelegramConnection(env, { discover: false });
+        const dedicated = env.TELEGRAM_BOT_TOKEN && readObservedTelegramChats ? await savedLeadChat(env.DB,readSnapshot) : null;
+        const connection = dedicated ? {chat:dedicated} : await resolveTelegramConnection(env, { discover: false });
         if (env.TELEGRAM_BOT_TOKEN && connection.chat?.id) {
           const details = [
             '🏠 Новая заявка с ikioma.ru',
@@ -203,8 +212,11 @@ export const createLeadHandlers = ({
             message ? `Комментарий: ${message}` : '',
             `Открыть воронку: ${deepLink(telegramOrigin(env), PUBLIC_LEAD_PROJECT_ID, 'marketing', id)}`,
           ].filter(Boolean).join('\n');
-          const notification = await telegramSend(env.TELEGRAM_BOT_TOKEN, connection.chat.id, details, { timeoutMs: 3_000 });
-          telegramNotified = notification.ok;
+          if (dedicated) telegramNotified=await telegramDurableSend(env,dedicated.id,details,{},'website-lead-'+id);
+          else {
+            const notification = await telegramSend(env.TELEGRAM_BOT_TOKEN, connection.chat.id, details, { timeoutMs: 3_000 });
+            telegramNotified = notification.ok;
+          }
         }
       } catch {
         telegramNotified = false;

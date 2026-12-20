@@ -49,6 +49,8 @@ export const applyBattleAutomations = (previous, next, actor) => {
       }
       return;
     }
+    const intake = (next.settings?.users ?? []).filter(u=>u.status==='active' && u.role==='coordinator');
+    if (intake.length===1) assignee=intake[0];
     next.tasks.unshift({
       id,
       title,

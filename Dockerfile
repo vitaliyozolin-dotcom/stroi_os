@@ -41,6 +41,7 @@ COPY --from=build /app/src/domain/document-records.js ./src/domain/document-reco
 COPY --from=build /app/sites/worker.js ./sites/worker.js
 COPY --from=build /app/sites/access-control.js ./sites/access-control.js
 COPY --from=build /app/sites/access ./sites/access
+COPY --from=build /app/sites/restricted-access.js ./sites/restricted-access.js
 COPY --from=build /app/sites/automations ./sites/automations
 COPY --from=build /app/sites/company-os-export.js ./sites/company-os-export.js
 COPY --from=build /app/sites/company-os-investor-export.js ./sites/company-os-investor-export.js

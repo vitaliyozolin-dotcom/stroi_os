@@ -90,6 +90,7 @@ const write = async (request, env, context, atomicFinance = false, afterCommit, 
     const mergedState = mergeStateForRole(previousSnapshot?.state ?? null, incomingState, identity, {
       serverManagedRoster: env.AUTH_ROSTER_MODE === 'local_password',
     });
+    if (!mergedState) return json({ok:false,error:'restricted_change',message:'Роль не позволяет исправлять или удалять ранее внесённые данные.'},403);
     // A newly created project always enters preparation, including API/import callers.
     // Historical stored projects retain their existing facts and opt into review separately.
     if ((!previousSnapshot || previousSnapshot.state.project.status === 'workspace') && mergedState.project.status !== 'workspace' && !mergedState.project.lifecycle) {
@@ -123,7 +124,7 @@ const write = async (request, env, context, atomicFinance = false, afterCommit, 
     if (ledgerShapeError) return json({ ok: false, error: 'invalid_finance_ledger', message: ledgerShapeError }, 422);
     const financeError = validateFinanceChanges(previousSnapshot?.state ?? null, mergedState, identity, now);
     if (financeError) return json({ ok: false, error: 'invalid_finance_transition', message: financeError }, 422);
-    const ledgerError = validateFinanceLedgerChanges(previousSnapshot?.state ?? null, mergedState, identity, now);
+    const ledgerError = validateFinanceLedgerChanges(previousSnapshot?.state ?? null, mergedState, role==='coordinator' ? {...identity,role:'management'} : identity, now);
     if (ledgerError) return json({ ok: false, error: 'invalid_finance_ledger', message: ledgerError }, 422);
     const treasuryError = validateTreasuryChanges(previousSnapshot?.state ?? null, mergedState, identity, now);
     if (treasuryError) return json({ ok: false, error: 'invalid_treasury_transition', message: treasuryError }, 422);

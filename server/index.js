@@ -1,3 +1,4 @@
+import { restrictedRoute } from '../sites/restricted-access.js';
 import { initializeLandBank, workspaceCatalog } from './workspace-catalog.js';
 import { maintainLeadFunnel } from '../sites/leads/funnel.js';
 import { createServer } from 'node:http';
@@ -289,6 +290,7 @@ const server = createServer(async (incoming, outgoing) => {
     headers.delete('oai-authenticated-user-is-owner');
     headers.delete('oai-authenticated-user-projects');
     headers.delete('oai-authenticated-user-access-mode');
+    headers.delete('x-ikioma-restriction');
     headers.set('oai-client-ip', clientKey(incoming));
     const request = new Request(url, {
       method: incoming.method,
@@ -399,6 +401,11 @@ const server = createServer(async (incoming, outgoing) => {
           ? redirect(next === '/' ? '/login' : '/login?next=' + encodeURIComponent(next))
           : Response.json({ ok: false, error: 'authentication_required' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
         return writeResponse(outgoing, response);
+      }
+      if (identity.restriction) {
+        if (url.pathname.startsWith('/api/') && !restrictedRoute(identity.restriction,request.method,url.pathname))
+          return writeResponse(outgoing, jsonNoStore({ok:false,error:'project_access_denied'},403));
+        headers.set('x-ikioma-restriction',identity.restriction);
       }
       headers.set('oai-authenticated-user-email', identity.email);
       headers.set('oai-authenticated-user-full-name', encodeURIComponent(identity.name));

@@ -51,9 +51,11 @@ export const createProjectReadHandlers = ({ ensureSchema, readSnapshot }) => {
       const visible = rows.flatMap((row) => {
         try {
           const state = JSON.parse(row.state_json);
-          if (!projectIdentity(request, env, state)) return [];
+          const member=projectIdentity(request, env, state);
+          if (!member) return [];
           const project = state?.project;
           if (!project?.id || String(project.id).startsWith('__')) return [];
+          if(member.role==='sales') return [{id:project.id,code:clean(project.code,40),name:clean(project.name,120),status:project.status,revision:Number(row.revision),updatedAt:row.updated_at,model:'',area:0,address:'',targetDate:''}];
           return [{
             id: project.id,
             code: clean(project.code, 40),

@@ -45,7 +45,7 @@ import type { SyncPhase } from './useProjectState';
 import { isTaskOverdue, projectProgressTotals } from './domain/index';
 
 const roleLabels: Record<UserRole, string> = {
-  management: 'Управление',
+  management: 'Управление', sales: 'Воронка и клиенты', coordinator: 'Задачи и ввод финансов',
   foreman: 'Прораб',
   client: 'Клиент',
 };
@@ -137,6 +137,7 @@ function App() {
   }, [profileOpen]);
 
   const navigation = useMemo(() => {
+    if (role === 'sales' || role === 'coordinator') return fullNavigation.filter(item=>allowedPages(role).includes(item.id));
     if (role === 'client') return fullNavigation.filter((item) => item.id === 'client');
     if (role === 'foreman') return fullNavigation.filter((item) => ['overview', 'project', 'tasks', 'all-tasks', 'schedule', 'procurement', 'quality'].includes(item.id));
     return fullNavigation.filter((item) => item.id !== 'settings' && item.id !== 'client');
@@ -187,7 +188,7 @@ function App() {
         <button className="project-switcher" data-tour="project-switcher" type="button" onClick={() => { setProjectOpen(true); void refreshAccess(); }}>
           <span className="project-switcher__icon"><House size={19} /></span>
           <span><small>{state.project.code}</small><strong>{projectDisplayName(state.project, projects)}</strong>
-            {state.project.status !== 'workspace' && <small className="project-switcher__progress" title="Выполнение внесённых этапов и задач ППР, не готовность всего дома">ППР · {state.stages.length ? `${projectProgressTotals(state).physical}%` : '—'}</small>}
+            {role!=='sales' && state.project.status !== 'workspace' && <small className="project-switcher__progress" title="Выполнение внесённых этапов и задач ППР, не готовность всего дома">ППР · {state.stages.length ? `${projectProgressTotals(state).physical}%` : '—'}</small>}
           </span>
           <ChevronDown size={15} />
         </button>
@@ -251,7 +252,7 @@ function App() {
               </button>
               {profileOpen && <div className="profile-menu__dropdown" role="menu">
                 <div><strong>{session.name}</strong><small>{session.email}</small><span>{roleLabels[role]}</span></div>
-                {role !== 'client' && <button type="button" role="menuitem" onClick={()=>{setProfileOpen(false);setGuideOpen(true)}}><BookOpen size={17}/>Как внести данные</button>}
+                {(role==='management'||role==='foreman') && <button type="button" role="menuitem" onClick={()=>{setProfileOpen(false);setGuideOpen(true)}}><BookOpen size={17}/>Как внести данные</button>}
                 {role === 'management' && <button type="button" role="menuitem" onClick={() => navigate('settings')}><Settings2 size={17} /> Настройки</button>}
                 <form action="/api/auth/logout" method="post"><button type="submit" role="menuitem"><LogOut size={17} /> Выйти из аккаунта</button></form>
               </div>}
@@ -291,7 +292,7 @@ function App() {
           </section>
         )}
         <main className="page-container" id="workspace-page" tabIndex={-1}>
-          {!route.valid ? <div className="task-empty" role="alert"><strong>Раздел не найден</strong><button type="button" className="button button--primary" onClick={() => navigate(role === 'client' ? 'client' : 'overview')}>На главную</button></div>
+          {!route.valid ? <div className="task-empty" role="alert"><strong>Раздел не найден</strong><button type="button" className="button button--primary" onClick={() => navigate(allowedPages(role)[0])}>На главную</button></div>
             : !allowedPages(role).includes(page) ? <div role="status">Открываем доступный раздел…</div>
             : route.projectId && route.projectId !== state.project.id ? <div className="task-empty" role="status" aria-live="polite">
               <strong>{sync.phase === 'saving' ? 'Сохраняем изменения перед переходом…'
@@ -299,7 +300,7 @@ function App() {
                 : sync.phase === 'offline' ? 'Переход приостановлен'
                 : 'Загружаем проект…'}</strong>
               {(sync.phase === 'offline' || sync.phase === 'conflict') &&
-                <button type="button" className="button button--primary" onClick={() => navigate(role === 'client' ? 'client' : 'overview')}>К текущему проекту</button>}
+                <button type="button" className="button button--primary" onClick={() => navigate(allowedPages(role)[0])}>К текущему проекту</button>}
             </div>
             : location.pathname === '/' ? <div role="status">Открываем раздел…</div>
             : <WorkspacePages key={`${state.project.id}:${page}`} state={state} session={session} role={role} focusEntityId={focusEntityId} updateState={updateState} navigate={navigate} applyServerSnapshot={applyServerSnapshot} reconcileServerSnapshot={reconcileServerSnapshot} openQuestions={() => setQuestionsOpen(true)} openProjects={() => { if (state.project.status !== 'workspace') { setProjectOpen(true); void refreshAccess(); return; } if (session.isOwner) { setNewOrderCustomerId(undefined); setCreateProjectOpen(true); } }} openProject={(projectId, targetPage = 'customers') => { if (allowedPages(role).includes(targetPage)) void changeLocation(workspacePath(projectId, targetPage)); }} createOrder={customerId => { if (session.isOwner) { setNewOrderCustomerId(customerId); setCreateProjectOpen(true); } }} syncPhase={sync.phase} />}
@@ -313,7 +314,7 @@ function App() {
         })}
       </nav>
 
-      {guideOpen && role !== 'client' && <EntryHelp role={role} current={page} project={state.project.code+' · '+projectDisplayName(state.project,projects)} close={()=>setGuideOpen(false)} go={navigate}/>}
+      {guideOpen && (role==='management'||role==='foreman') && <EntryHelp role={role} current={page} project={state.project.code+' · '+projectDisplayName(state.project,projects)} close={()=>setGuideOpen(false)} go={navigate}/>}
       {role === 'management' && <HelpCenter
         key={state.project.id}
         projectId={state.project.id}
@@ -345,7 +346,7 @@ function App() {
 
       {projectOpen && (
         <Modal title="Проекты и заказы" subtitle="Откройте существующий заказ или создайте новый." onClose={() => setProjectOpen(false)}>
-          {role !== 'client' && <button type="button" className="project-picker__open-card" onClick={() => { setProjectOpen(false); navigate('project'); }}><FolderKanban size={18} /><span><strong>Открыть карточку текущего проекта</strong><small>Реквизиты объекта, команда и документы</small></span></button>}
+          {allowedPages(role).includes('project') && <button type="button" className="project-picker__open-card" onClick={() => { setProjectOpen(false); navigate('project'); }}><FolderKanban size={18} /><span><strong>Открыть карточку текущего проекта</strong><small>Реквизиты объекта, команда и документы</small></span></button>}
           <div className="project-picker__list" data-tour="project-list">{projects.map((project) => <button type="button" key={project.id} className={project.id === state.project.id ? 'project-picker__item project-picker__item--active' : 'project-picker__item'} onClick={() => { setProjectOpen(false); void changeLocation(workspacePath(project.id, page)); }}><span><House size={20} /></span><div><small>{project.code}{project.id === state.project.id ? ' · активный проект' : ''}</small><strong>{projectDisplayName(project, projects)}</strong><p>{[project.model].filter(Boolean).join(' · ')}</p></div><StatusBadge label={project.id === state.project.id ? 'Выбран' : 'Открыть'} tone={project.id === state.project.id ? 'positive' : 'neutral'} /></button>)}</div>
           {session.isOwner && <button type="button" data-tour="new-project" className="project-picker__add" onClick={() => {
             setProjectOpen(false);

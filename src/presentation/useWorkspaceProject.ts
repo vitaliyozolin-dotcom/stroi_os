@@ -13,7 +13,7 @@ export function useWorkspaceProject(session: AuthenticatedUser | null, role: Use
   const location = useLocation();
   const changeLocation = useNavigate();
   const route = useMemo(() => readWorkspaceRoute(location.pathname, location.search), [location.pathname, location.search]);
-  const page = route.page ?? (role === 'client' ? 'client' : 'overview');
+  const page = route.page ?? (allowedPages(role)[0]);
   const attemptedProject = useRef<string | null>(null);
   const {
     state,
@@ -44,7 +44,7 @@ export function useWorkspaceProject(session: AuthenticatedUser | null, role: Use
       return;
     }
     if (!allowedPages(role).includes(page)) {
-      void changeLocation(workspacePath(route.projectId ?? state.project.id, role === 'client' ? 'client' : 'overview'), { replace: true });
+      void changeLocation(workspacePath(route.projectId ?? state.project.id, allowedPages(role)[0]), { replace: true });
       return;
     }
     if (route.projectId && route.projectId !== state.project.id) {
