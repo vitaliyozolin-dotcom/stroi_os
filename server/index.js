@@ -11,7 +11,7 @@ import { handleCompanyOsInvestorExport } from '../sites/company-os-investor-expo
 import { FileBucket } from './file-bucket.js';
 import { PostgresDatabase } from './postgres.js';
 import { isPublicRoute, isPublicBrandAsset } from './public-routes.js';
-import { loginPage, loginScriptHash } from './login-page.js';
+import { loginPage, loginScriptHash, loginDestination } from './login-page.js';
 import { activationPage, invalidActivationPage } from './access-page.js';
 import {
   ACCESS_BODY_LIMIT,
@@ -305,9 +305,10 @@ const server = createServer(async (incoming, outgoing) => {
     }
 
     if (url.pathname === '/login' && request.method === 'GET') {
+      const next = loginDestination(url.searchParams.get('next'));
       const response = await userAccess.fromRequest(request)
-        ? redirect('/')
-        : htmlResponse(loginPage(), 200, {}, loginScriptHash);
+        ? redirect(next)
+        : htmlResponse(loginPage({ next }), 200, {}, loginScriptHash);
       return writeResponse(outgoing, response);
     }
 
@@ -331,20 +332,22 @@ const server = createServer(async (incoming, outgoing) => {
       if (!hasValidOrigin(request)) return writeResponse(outgoing, new Response('Forbidden', { status: 403 }));
       let username = '';
       let rememberDevice = false;
+      let next = '/';
       try {
         const form = await readFormLimited(request);
+        next = loginDestination(form.get('next'));
         rememberDevice = form.get('rememberDevice') === '1';
         username = String(form.get('username') || '').trim();
         const password = String(form.get('password') || '');
         const session = await userAccess.authenticate(username, password, {
           ip: clientKey(incoming), userAgent: request.headers.get('user-agent') || '', rememberDevice,
         });
-        return writeResponse(outgoing, redirect('/', { 'Set-Cookie': session.cookie }));
+        return writeResponse(outgoing, redirect(next, { 'Set-Cookie': session.cookie }));
       } catch (error) {
         const blocked = error instanceof AccessError && error.code === 'rate_limited';
         const status = error instanceof AccessError ? error.status : 500;
         const extra = blocked ? { 'Retry-After': String(error.retryAfter || 900) } : {};
-        return writeResponse(outgoing, htmlResponse(loginPage({ username, error: 'invalid', blocked, rememberDevice }), status, extra, loginScriptHash));
+        return writeResponse(outgoing, htmlResponse(loginPage({ next, username, error: 'invalid', blocked, rememberDevice }), status, extra, loginScriptHash));
       }
     }
 
@@ -391,8 +394,9 @@ const server = createServer(async (incoming, outgoing) => {
       identity = await userAccess.fromRequest(request);
       if (!identity) {
         const acceptsHtml = request.method === 'GET' && (request.headers.get('accept') || '').includes('text/html');
+        const next = acceptsHtml ? loginDestination(url.pathname + url.search) : '/';
         const response = acceptsHtml
-          ? redirect('/login')
+          ? redirect(next === '/' ? '/login' : '/login?next=' + encodeURIComponent(next))
           : Response.json({ ok: false, error: 'authentication_required' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
         return writeResponse(outgoing, response);
       }

@@ -812,12 +812,23 @@ test('PostgreSQL auth lifecycle is atomic, revocable and project-scoped', { skip
       } as RequestInit & { duplex: 'half' });
       assert.equal(oversizedPublicLead.status, 413);
 
+      const destination = '/projects/project-a/tasks?entity=task%201&view=details';
+      for (const path of [destination, '/?projectId=project-a&page=finance', '/api/documents/file?projectId=project-a&key=test']) {
+        const deepLink = await fetch(origin + path, { redirect: 'manual', headers: { accept: 'text/html' } });
+        assert.equal(deepLink.status, 303);
+        const loginUrl = new URL(deepLink.headers.get('location')!, origin);
+        assert.equal(loginUrl.pathname, '/login');
+        assert.equal(loginUrl.searchParams.get('next'), path);
+        const loginHtml = await (await fetch(loginUrl)).text();
+        assert.ok(loginHtml.includes('name="next" value="' + path.replaceAll('&', '&amp;') + '"'));
+      }
       const ownerLogin = await fetch(`${origin}/api/auth/login`, {
         method: 'POST', redirect: 'manual',
         headers: { 'content-type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({ username: 'owner', password: 'owner-password-strong-123' }),
+        body: new URLSearchParams({ next: destination, username: 'owner', password: 'owner-password-strong-123' }),
       });
       assert.equal(ownerLogin.status, 303);
+      assert.equal(ownerLogin.headers.get('location'), destination);
       assert.doesNotMatch(ownerLogin.headers.get('set-cookie') || '', /Max-Age|Expires/i);
       const ownerCookie = (ownerLogin.headers.get('set-cookie') || '').split(';', 1)[0];
       assert.match(ownerCookie, /^stroios_session=/);
