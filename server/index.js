@@ -108,7 +108,7 @@ const htmlResponse = (html, status = 200, extraHeaders = {}, scriptHash = null) 
     'Content-Type': 'text/html; charset=utf-8',
     'Cache-Control': 'no-store',
     'Content-Security-Policy': "default-src 'none'; img-src 'self'; manifest-src 'self'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'" +
-      (scriptHash ? `; script-src 'sha256-${scriptHash}'` : ''),
+      (scriptHash ? `; style-src-elem 'self' 'unsafe-inline'; script-src 'sha256-${scriptHash}'` : ''),
     'X-Content-Type-Options': 'nosniff',
     // Native form POSTs need their origin. Invitation paths must never be referrers.
     'Referrer-Policy': 'strict-origin',

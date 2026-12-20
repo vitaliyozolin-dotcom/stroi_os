@@ -39,33 +39,34 @@ export const loginPage = ({ username = '', error = '', blocked = false, notice =
     <link rel="apple-touch-icon" sizes="180x180" href="/brand/icon-180-20261019.png" />
     <link rel="manifest" href="/manifest.webmanifest?v=20261019" />
   <title>Вход — ИКИОМА ОС</title>
+  <link rel="stylesheet" href="/brand/ikioma-theme-20261207.css" />
   <style>
     *{box-sizing:border-box}
     body{margin:0;color:#172219;background:#f9f5f1;font:1rem/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
-    header{padding:max(14px,env(safe-area-inset-top)) 20px 14px;display:flex;align-items:center;gap:10px;font-size:1.2rem;font-weight:700;background:#fffdfa;border-bottom:1px solid #d8d9cf}
+    header{padding:max(14px,env(safe-area-inset-top)) 20px 14px;display:flex;align-items:center;gap:10px;font-size:1.2rem;font-weight:700;background:var(--surface-card,#fffdfa);border-bottom:1px solid var(--border-subtle,#d8d9cf)}
     main{width:min(100% - 24px,440px);margin:clamp(16px,7vh,76px) auto max(20px,env(safe-area-inset-bottom))}
-    .cover{display:flex;align-items:center;justify-content:space-between;min-height:144px;background:#e5e8dc;border-radius:15px;padding:12px 6px 12px 16px;margin-bottom:16px}
+    .cover{display:flex;align-items:center;justify-content:space-between;min-height:144px;background:var(--surface-hero,#e5e8dc);border-radius:var(--radius-surface,14px);padding:12px 6px 12px 16px;margin-bottom:16px}
     h1{font-size:1.3rem;letter-spacing:-.03em;line-height:1.2;margin:0 0 10px}
     .cover p{font-size:.94rem;margin:0}
     .cover img{width:49%;height:auto;mix-blend-mode:multiply}
-    form{padding:18px 16px;background:#fffdfa;border:1px solid #d8d9cf;border-radius:15px}
+    form{padding:18px 16px;background:var(--surface-card,#fffdfa);border:1px solid var(--border-subtle,#d8d9cf);border-radius:var(--radius-surface,14px)}
     .field{margin-bottom:16px}
     .field label{display:block;font-weight:600;font-size:.9rem;margin-bottom:8px}
     .field input,button{font:inherit;color:inherit;border-radius:10px}
-    .field input{width:100%;height:48px;padding:0 12px;background:#fffdfa;border:1px solid #828c80}
-    input::placeholder,.help{color:#626b62;opacity:1}
+    .field input{width:100%;height:48px;padding:0 12px;background:var(--surface-card,#fffdfa);border:1px solid var(--border-control,#828c80)}
+    input::placeholder,.help{color:var(--text-muted,#626b62);opacity:1}
     .password{position:relative}
     #password{padding-right:48px}
     button{cursor:pointer;border:none}
     #show-password{position:absolute;right:2px;top:2px;background:transparent;color:#515c53;padding:10px;width:44px;height:44px}
     #password[type=password]+button .slash{display:none}
-    :focus-visible{outline:2px solid #396744;outline-offset:2px}
+    :focus-visible{outline:2px solid var(--focus-ring,#396744);outline-offset:2px}
     ${rememberDeviceStyles}
-    .remember-device input{width:21px;height:21px;accent-color:#1c3821}
-    .submit{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:48px;font-weight:600;background:#1c3821;color:white}
+    .remember-device input{width:21px;height:21px;accent-color:var(--action-primary,#1c3821)}
+    .submit{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:48px;font-weight:600;background:var(--action-primary,#1c3821);color:white}
     .submit svg{width:22px;height:22px}
-    .submit:hover{background:#24492b}
-    .submit:active{background:#142b19}
+    .access-screen button.submit:hover{background:#24492b}
+    .access-screen button.submit:active{background:#142b19}
     .help{text-align:center;font-size:.875rem;margin:16px 0}
     .error,.notice{padding:12px 14px;margin-bottom:12px;border-radius:10px;font-size:.9rem;overflow-wrap:anywhere}
     .error{background:#f8e8e4;color:#963c32}
@@ -81,7 +82,7 @@ export const loginPage = ({ username = '', error = '', blocked = false, notice =
     }
   </style>
 </head>
-<body>
+<body class="access-screen">
   <header><img src="/brand/ikioma-mark-20261019.png" alt="" width="24" height="29">ИКИОМА</header>
   <main aria-labelledby="login-title">
     <div class="cover">
