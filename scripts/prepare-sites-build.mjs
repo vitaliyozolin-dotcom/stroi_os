@@ -71,6 +71,8 @@ await Promise.all([
   copyFile(`${projectRoot}.openai/hosting.json`, `${projectRoot}dist/.openai/hosting.json`),
   copyFile(`${projectRoot}sites/worker.js`, `${projectRoot}dist/server/index.js`),
   copyFile(`${projectRoot}sites/access-control.js`, `${projectRoot}dist/server/access-control.js`),
+  copyFile(`${projectRoot}sites/restricted-access.js`, `${projectRoot}dist/server/restricted-access.js`),
+  copyFile(`${projectRoot}sites/leads/channel.js`, `${projectRoot}dist/server/leads/channel.js`),
   copyFile(`${projectRoot}sites/access/session.js`, `${projectRoot}dist/server/access/session.js`),
   copyFile(`${projectRoot}sites/access/users.js`, `${projectRoot}dist/server/access/users.js`),
   copyFile(`${projectRoot}sites/automations/battle.js`, `${projectRoot}dist/server/automations/battle.js`),

@@ -267,6 +267,7 @@ const {
   inbox: handleLeadInbox,
   publicLead: handlePublicLead,
 } = createLeadHandlers({
+  readObservedTelegramChats,
   ensureSchema,
   readSnapshot,
   resolveTelegramConnection,

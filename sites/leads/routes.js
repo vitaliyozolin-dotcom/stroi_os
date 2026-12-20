@@ -1,3 +1,5 @@
+import { configureLeadChat, savedLeadChat } from './channel.js';
+import { telegramDurableSend } from '../telegram/outbox.js';
 import { authenticatedIdentity, projectIdentity } from '../access-control.js';
 import { json, publicLeadResponse } from '../lib/http.js';
 import { readJsonBodyLimited } from '../lib/request-body.js';
@@ -50,6 +52,7 @@ export const claimPublicLeadRateLimit = async (db, clientAddress, now = Date.now
 };
 
 export const createLeadHandlers = ({
+  readObservedTelegramChats,
   ensureSchema,
   readSnapshot,
   resolveTelegramConnection,
@@ -61,6 +64,10 @@ export const createLeadHandlers = ({
   const inbox = async (request, env) => {
     if (!env.DB) return json({ ok: false, error: 'storage_unavailable' }, 503);
     await ensureSchema(env.DB);
+    if(new URL(request.url).searchParams.get('destination')==='telegram'){
+      try { return await configureLeadChat(request,env,authenticatedIdentity(request,env),readSnapshot,readObservedTelegramChats); }
+      catch {return json({ok:false,error:'chat_unavailable'},503);}
+    }
     if (request.method === 'GET') {
       const projectId = clean(new URL(request.url).searchParams.get('projectId'), 100);
       if (!validProjectId(projectId)) return json({ ok: false, error: 'invalid_project' }, 422);
@@ -193,7 +200,8 @@ export const createLeadHandlers = ({
       `).bind(id, PUBLIC_LEAD_PROJECT_ID, createdAt, name, phone, email || null, source, message || null).run();
       let telegramNotified = false;
       try {
-        const connection = await resolveTelegramConnection(env, { discover: false });
+        const dedicated = env.TELEGRAM_BOT_TOKEN && readObservedTelegramChats ? await savedLeadChat(env.DB,readSnapshot) : null;
+        const connection = dedicated ? {chat:dedicated} : await resolveTelegramConnection(env, { discover: false });
         if (env.TELEGRAM_BOT_TOKEN && connection.chat?.id) {
           const details = [
             '🏠 Новая заявка с ikioma.ru',
@@ -204,8 +212,11 @@ export const createLeadHandlers = ({
             message ? `Комментарий: ${message}` : '',
             `Открыть воронку: ${deepLink(telegramOrigin(env), PUBLIC_LEAD_PROJECT_ID, 'marketing', id)}`,
           ].filter(Boolean).join('\n');
-          const notification = await telegramSend(env.TELEGRAM_BOT_TOKEN, connection.chat.id, details, { timeoutMs: 3_000 });
-          telegramNotified = notification.ok;
+          if (dedicated) telegramNotified=await telegramDurableSend(env,dedicated.id,details,{},'website-lead-'+id);
+          else {
+            const notification = await telegramSend(env.TELEGRAM_BOT_TOKEN, connection.chat.id, details, { timeoutMs: 3_000 });
+            telegramNotified = notification.ok;
+          }
         }
       } catch {
         telegramNotified = false;

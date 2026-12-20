@@ -58,3 +58,13 @@ test('project roster and authenticated membership must agree; routes are limited
     assert.equal(projectIdentity(new Request('https://example.com/api/state',{headers}),env,state),null);
   }
 });
+
+import {configureLeadChat} from '../sites/leads/channel.js';
+test('only owner selects a recently observed lead destination, never by title alone',async()=>{
+  const read=async()=>null;
+  const observe=async()=>[{id:'-123',type:'group',title:'Team'}];
+  const req=()=>new Request('https://example.com/api/leads?destination=telegram',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:'-456',title:'Team',previous:''})});
+  const env={TELEGRAM_BOT_TOKEN:'test'};
+  assert.equal((await configureLeadChat(req(),env,{isOwner:false},read,observe)).status,403);
+  assert.equal((await configureLeadChat(req(),env,{isOwner:true},read,observe)).status,409);
+});

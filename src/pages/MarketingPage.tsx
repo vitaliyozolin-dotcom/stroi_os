@@ -174,6 +174,7 @@ export function MarketingPage({ salesOnly, isOwner, state, actor, role, focusId,
         <button type="button" className="button button--primary" onClick={() => { setDraftProjectId(state.project.id); setCommandError(''); setShowForm(true); }}><Plus size={18} /> Добавить заявку</button>
       </section>
 
+      {isOwner && <LeadChatSettings/>}
       {(isOwner || salesOnly) && inbox && <details className="compact-group">
         <summary>Заявки сайта · {inbox.incoming.length} · без объекта {inbox.incoming.filter(l=>!inbox.links.some(x=>x.id===l.id)&&!state.leads.some(x=>x.id===l.id)).length}</summary>
         <p>Одна строка на обращение. Прежние копии доступны по ссылкам. В показатели объекта входят его собственные и связанные заявки.</p>
@@ -273,4 +274,37 @@ export function MarketingPage({ salesOnly, isOwner, state, actor, role, focusId,
       )}
     </div>
   );
+}
+
+type LeadChat={id:string;title:string};
+function LeadChatSettings(){
+  const [chats,setChats]=useState<LeadChat[]>([]);
+  const [current,setCurrent]=useState<LeadChat|null>(null);
+  const [id,setId]=useState('');
+  const [message,setMessage]=useState('');
+  const [busy,setBusy]=useState(false);
+  const candidate=chats.find(c=>c.id===id);
+  const refresh=async(save:boolean)=>{
+    if (busy || (save && !candidate)) return;
+    setBusy(true);setMessage('');
+    try {
+      const response=await requestApi('/api/leads?destination=telegram',save?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,title:candidate?.title,previous:current?.id??''})}:{cache:'no-store'});
+      const data=await response.json();
+      if(!response.ok || !data.ok) throw Error();
+      setChats(data.candidates);setCurrent(data.current);setId('');
+      setMessage(save?'Канал новых заявок сохранён.':data.candidates.length?'':'Добавьте бота в группу и отправьте ему команду в чате. Затем обновите список.');
+    }catch{setMessage('Не удалось проверить группу. Обновите список и проверьте доступ бота.');}
+    finally{setBusy(false);}
+  };
+  return <details className="compact-group" onToggle={e=>{if(e.currentTarget.open)void refresh(false)}}>
+    <summary>Telegram для новых заявок сайта</summary>
+    {current && <p>Подключена группа {current.title} · {current.id}</p>}
+    <button className="text-button" type="button" disabled={busy} onClick={()=>void refresh(false)}>Обновить список</button>
+    {!!chats.length && <Field label="Группа за последние сутки"><select value={id} onChange={e=>setId(e.target.value)}>
+      <option value="">Выберите группу</option>{chats.map(c=><option key={c.id} value={c.id}>{c.title} · {c.id}</option>)}
+    </select></Field>}
+    {candidate && <><p>Участники группы «{candidate.title}» будут получать имя, контакты и комментарий клиента. Другие уведомления останутся в прежнем чате.</p>
+    <button className="button button--primary" type="button" disabled={busy} onClick={()=>void refresh(true)}>Подключить эту группу</button></>}
+    {message && <p role="status">{message}</p>}
+  </details>;
 }
