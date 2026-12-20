@@ -91,6 +91,7 @@ export const fetchRemoteProject = async (projectId: string): Promise<RemoteSnaps
   if (!body.snapshot || !isAppState(body.snapshot.state)) throw new StorageRequestError('invalid_response');
 
   const normalizedState = normalizeAppState(body.snapshot.state);
+  if (['sales','coordinator'].includes(body.snapshot.updatedRole ?? '')) return {...body.snapshot,state:normalizedState};
   const migratedState = applyKelosiPpr(normalizedState);
   if (migratedState !== normalizedState) {
     try {
