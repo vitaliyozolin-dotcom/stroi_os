@@ -11,7 +11,7 @@ import { handleCompanyOsInvestorExport } from '../sites/company-os-investor-expo
 import { FileBucket } from './file-bucket.js';
 import { PostgresDatabase } from './postgres.js';
 import { isPublicRoute, isPublicBrandAsset } from './public-routes.js';
-import { loginPage } from './login-page.js';
+import { loginPage, loginScriptHash } from './login-page.js';
 import { activationPage, invalidActivationPage } from './access-page.js';
 import {
   ACCESS_BODY_LIMIT,
@@ -102,12 +102,13 @@ const env = {
   APP_PUBLIC_URL: process.env.APP_PUBLIC_URL || 'http://localhost',
 };
 
-const htmlResponse = (html, status = 200, extraHeaders = {}) => new Response(html, {
+const htmlResponse = (html, status = 200, extraHeaders = {}, scriptHash = null) => new Response(html, {
   status,
   headers: {
     'Content-Type': 'text/html; charset=utf-8',
     'Cache-Control': 'no-store',
-    'Content-Security-Policy': "default-src 'none'; img-src 'self'; manifest-src 'self'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+    'Content-Security-Policy': "default-src 'none'; img-src 'self'; manifest-src 'self'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'" +
+      (scriptHash ? `; style-src-elem 'self' 'unsafe-inline'; script-src 'sha256-${scriptHash}'` : ''),
     'X-Content-Type-Options': 'nosniff',
     // Native form POSTs need their origin. Invitation paths must never be referrers.
     'Referrer-Policy': 'strict-origin',
@@ -306,7 +307,7 @@ const server = createServer(async (incoming, outgoing) => {
     if (url.pathname === '/login' && request.method === 'GET') {
       const response = await userAccess.fromRequest(request)
         ? redirect('/')
-        : htmlResponse(loginPage());
+        : htmlResponse(loginPage(), 200, {}, loginScriptHash);
       return writeResponse(outgoing, response);
     }
 
@@ -343,7 +344,7 @@ const server = createServer(async (incoming, outgoing) => {
         const blocked = error instanceof AccessError && error.code === 'rate_limited';
         const status = error instanceof AccessError ? error.status : 500;
         const extra = blocked ? { 'Retry-After': String(error.retryAfter || 900) } : {};
-        return writeResponse(outgoing, htmlResponse(loginPage({ username, error: 'invalid', blocked, rememberDevice }), status, extra));
+        return writeResponse(outgoing, htmlResponse(loginPage({ username, error: 'invalid', blocked, rememberDevice }), status, extra, loginScriptHash));
       }
     }
 
