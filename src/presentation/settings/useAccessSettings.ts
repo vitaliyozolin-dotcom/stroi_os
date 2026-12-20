@@ -27,12 +27,12 @@ export function useAccessSettings({ state, canManageAccess, onServerSnapshot }: 
     profile_not_saved: 'Профиль ещё сохраняется. Повторите через несколько секунд.',
     project_not_found: 'Проект ещё не сохранён на сервере.',
     user_not_found: 'Профиль ещё не сохранён. Повторите через несколько секунд.',
-    duplicate_email: 'Этот email уже назначен другому пользователю проекта.',
-    owner_account_reserved: 'Email владельца нельзя использовать для приглашения.',
+    duplicate_email: 'Этот логин уже назначен другому пользователю проекта.',
+    owner_account_reserved: 'Логин владельца нельзя использовать для приглашения.',
     user_disabled: 'Сначала разблокируйте пользователя.',
     access_not_active: 'Сначала выдайте и активируйте доступ.',
     owner_required: 'Выдавать и отзывать веб-доступ может только владелец.',
-    invalid_user_profile: 'Проверьте имя, email и роль пользователя.',
+    invalid_user_profile: 'Проверьте имя, телефон с кодом страны или почту и роль пользователя.',
     revision_conflict: 'Профиль уже изменён. Обновите страницу и повторите.',
     invalid_projects: 'Список проектов изменился. Обновите страницу и выберите проекты заново.',
   }[code ?? ''] ?? 'Не удалось изменить веб-доступ. Обновите страницу и повторите.');
@@ -67,7 +67,7 @@ export function useAccessSettings({ state, canManageAccess, onServerSnapshot }: 
     if (!invite.name.trim() || !invite.email.trim()) return;
     const normalizedEmail = invite.email.trim().toLocaleLowerCase('en-US');
     if (state.settings.users.some((item) => item.email.trim().toLocaleLowerCase('en-US') === normalizedEmail)) {
-      setAccessErrors((current) => ({ ...current, new: 'Пользователь с таким email уже есть в проекте.' }));
+      setAccessErrors((current) => ({ ...current, new: 'Пользователь с таким логином уже есть в проекте.' }));
       return;
     }
     if (canManageAccess && accessSnapshot?.authMode !== 'sites_sso') {

@@ -209,6 +209,32 @@ test('PostgreSQL auth lifecycle is atomic, revocable and project-scoped', { skip
       ['project-matrix-a'],
     );
 
+    const phoneProject = profileState('project-phone');
+    phoneProject.settings.users = [];
+    await pool.query("INSERT INTO project_state VALUES ($1,$2,1,$3,$3,'owner','management')",
+      ['project-phone', JSON.stringify(phoneProject), now]);
+    const phoneProfile = {
+      projectId: 'project-phone', actorEmail: 'owner@example.test', actorName: 'Owner',
+      profile: { name: 'Test Sales', email: '8 (900) 000-00-00', role: 'sales' },
+    };
+    const phoneUser = await service.createProjectUser(phoneProfile);
+    assert.equal(phoneUser.user.email, '+79000000000');
+    await assert.rejects(service.createProjectUser({
+      ...phoneProfile, profile: { ...phoneProfile.profile, email: '+7 900 000 00 00' },
+    }), { code: 'duplicate_email' });
+    await assert.rejects(service.createProjectUser({
+      ...phoneProfile, profile: { ...phoneProfile.profile, email: '+7 123' },
+    }), { code: 'invalid_user_profile' });
+    const phoneInvite = await service.issueToken({
+      projectId: phoneProfile.projectId, userId: phoneUser.user.id, actorEmail: phoneProfile.actorEmail,
+    });
+    const phonePassword = 'phone-test-password-2026';
+    await service.activate(new URL(phoneInvite.url).pathname.split('/').pop()!, phonePassword, phonePassword, { ip: '192.0.2.15' });
+    const phoneLogin = await service.authenticate('+7 (900) 000-00-00', phonePassword, { ip: '192.0.2.15' });
+    assert.equal(phoneLogin.identity.email, '+79000000000');
+    assert.equal(phoneLogin.identity.isOwner, false);
+    assert.equal((await pool.query("SELECT role FROM auth_memberships WHERE project_id='project-phone'")).rows[0].role, 'sales');
+
     const createdProfile = await service.createProjectUser({
       projectId: 'project-profile',
       actorEmail: 'owner@example.test',

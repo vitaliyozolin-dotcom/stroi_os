@@ -31,7 +31,15 @@ const MAX_CONCURRENT_PASSWORD_JOBS = 4;
 
 const clean = (value, max = 240) => typeof value === 'string' ? value.trim().slice(0, max) : '';
 const placeholderSecret = (value) => /^replace-with(?:-|$)/i.test(clean(value, 500));
-export const normalizeAccessEmail = (value) => clean(value, 240).toLocaleLowerCase('en-US');
+// Keep the existing unique account key, membership and rate-limit namespace.
+export const normalizeAccessEmail = (value) => {
+  const login = clean(value, 240).toLocaleLowerCase('en-US');
+  if (login.includes('@') || !/^\+?[0-9 ()-]+$/.test(login)) return login;
+  const number = login.replace(/[ ()-]/g, '');
+  if (/^[78]\d{10}$/.test(number)) return '+7' + number.slice(1);
+  if (/^9\d{9}$/.test(number)) return '+7' + number;
+  return number;
+};
 export const hashAccessToken = (value) => createHash('sha256').update(String(value)).digest('hex');
 
 export const normalizeAccessAddress = normalizeClientAddress;
@@ -153,7 +161,8 @@ const accessSchema = [
 
 const projectUser = (state, userId) => (state?.settings?.users ?? []).find((item) => clean(item.id, 100) === userId);
 const allowedRole = (role) => ['management', 'foreman', 'client', 'sales', 'coordinator'].includes(role);
-const validAccessEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+const validAccessLogin = (email) =>
+  /^\+(?:7\d{10}|[1-689]\d{7,14})$/.test(email) || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 
 const identityFromSessionRow = (row) => ({
   accountId: row.auth_user_id || null,
@@ -583,8 +592,8 @@ export class UserAccessService {
     const user = projectUser(state, clean(userId, 100));
     if (!user) throw new AccessError('user_not_found', 404);
     const email = normalizeAccessEmail(user.email);
-    if (!email || !email.includes('@') || !allowedRole(user.role)) throw new AccessError('invalid_user_profile', 422);
-    if (email === this.ownerEmail) throw new AccessError('owner_account_reserved', 409);
+    if (!validAccessLogin(email) || !allowedRole(user.role)) throw new AccessError('invalid_user_profile', 422);
+    if (email === this.ownerEmail || email === normalizeAccessEmail(this.ownerUsername)) throw new AccessError('owner_account_reserved', 409);
     const duplicates = (state.settings?.users ?? []).filter((item) => normalizeAccessEmail(item.email) === email);
     if (duplicates.length > 1) throw new AccessError('duplicate_email', 409);
     return { ...user, id: clean(user.id, 100), email, name: clean(user.name, 120), role: user.role };
@@ -595,8 +604,8 @@ export class UserAccessService {
     const email = normalizeAccessEmail(profile?.email);
     const role = clean(profile?.role, 40);
     const telegram = clean(profile?.telegram, 120);
-    if (!name || !validAccessEmail(email) || !allowedRole(role)) throw new AccessError('invalid_user_profile', 422);
-    if (email === this.ownerEmail) throw new AccessError('owner_account_reserved', 409);
+    if (!name || !validAccessLogin(email) || !allowedRole(role)) throw new AccessError('invalid_user_profile', 422);
+    if (email === this.ownerEmail || email === normalizeAccessEmail(this.ownerUsername)) throw new AccessError('owner_account_reserved', 409);
     const duplicate = (state.settings?.users ?? []).find((item) => (
       clean(item.id, 100) !== currentUserId && normalizeAccessEmail(item.email) === email
     ));

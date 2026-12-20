@@ -106,7 +106,7 @@ export const loginPage = ({ next = '/', username = '', error = '', blocked = fal
       ${error ? `<div class="error" role="alert">${blocked ? 'Слишком много попыток. Повторите вход через 15 минут.' : 'Неверный логин или пароль.'}</div>` : ''}
       <form method="post" action="/api/auth/login">
         <input type="hidden" name="next" value="${escapeHtml(loginDestination(next))}">
-        <div class="field"><label for="username">Электронная почта</label><input id="username" name="username" type="text" value="${escapeHtml(username)}" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false" placeholder="name@company.ru" required></div>
+        <div class="field"><label for="username">Телефон или почта</label><input id="username" name="username" type="text" value="${escapeHtml(username)}" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="+7 900 000-00-00 или email" required></div>
         <div class="field"><label for="password">Пароль</label><div class="password"><input id="password" name="password" type="password" autocomplete="current-password" required>
           <button type="button" id="show-password" aria-label="Показать пароль" aria-controls="password" hidden>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">

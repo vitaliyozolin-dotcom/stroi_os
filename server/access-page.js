@@ -43,7 +43,7 @@ const shell = (content, title = 'Доступ — ИКИОМА ОС') => `<!doct
 export const activationPage = ({ token, invite, error = '', rememberDevice = true }) => shell(`
   <section class="card">
     <h1>${invite.purpose === 'reset' ? 'Обновите пароль' : 'Активируйте доступ'}</h1>
-    <p>${invite.purpose === 'reset' ? 'Задайте новый пароль. Все прежние сессии будут завершены.' : 'Придумайте пароль — после активации вы войдёте по своему email.'}</p>
+    <p>${invite.purpose === 'reset' ? 'Задайте новый пароль. Все прежние сессии будут завершены.' : 'Придумайте пароль — после активации вы войдёте по указанному логину.'}</p>
     <div class="meta">
       <span>Пользователь <strong>${escapeHtml(invite.name)}</strong></span>
       <span>Логин <strong>${escapeHtml(invite.email)}</strong></span>
