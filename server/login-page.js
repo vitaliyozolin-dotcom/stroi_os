@@ -15,6 +15,8 @@ const passwordToggle = `
     field.type = visible ? 'text' : 'password';
     toggle.setAttribute('aria-label', visible ? 'Скрыть пароль' : 'Показать пароль');
   }
+  const destination = field.form.elements.namedItem('next');
+  if (location.hash && !destination.value.includes('#')) destination.value += location.hash;
   toggle.hidden = false;
   toggle.addEventListener('click', () => reveal(field.type === 'password'));
   field.form.addEventListener('submit', () => reveal(false));
@@ -22,7 +24,18 @@ const passwordToggle = `
 `;
 export const loginScriptHash = createHash('sha256').update(passwordToggle).digest('base64');
 
-export const loginPage = ({ username = '', error = '', blocked = false, notice = '', rememberDevice = true } = {}) => `<!doctype html>
+// Only return to local, read-only workspace destinations after sign-in.
+export function loginDestination(value) {
+  if (typeof value !== 'string' || value.length > 8192 || !/^\/(?![\/\\])/.test(value) || /[\u0000-\u001f\u007f]/.test(value)) return '/';
+  try {
+    const target = new URL(value, 'https://workspace.invalid');
+    if (target.origin !== 'https://workspace.invalid') return '/';
+    if (!/^\/(?:projects\/[^/]+\/[a-zA-Z0-9_-]+\/?|api\/documents\/file)?$/.test(target.pathname)) return '/';
+    return target.pathname + target.search + target.hash;
+  } catch { return '/'; }
+}
+
+export const loginPage = ({ next = '/', username = '', error = '', blocked = false, notice = '', rememberDevice = true } = {}) => `<!doctype html>
 <html lang="ru">
 <head>
   <meta charset="utf-8">
@@ -92,6 +105,7 @@ export const loginPage = ({ username = '', error = '', blocked = false, notice =
     ${notice ? `<div class="notice" role="status">${escapeHtml(notice)}</div>` : ''}
       ${error ? `<div class="error" role="alert">${blocked ? 'Слишком много попыток. Повторите вход через 15 минут.' : 'Неверный логин или пароль.'}</div>` : ''}
       <form method="post" action="/api/auth/login">
+        <input type="hidden" name="next" value="${escapeHtml(loginDestination(next))}">
         <div class="field"><label for="username">Электронная почта</label><input id="username" name="username" type="text" value="${escapeHtml(username)}" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false" placeholder="name@company.ru" required></div>
         <div class="field"><label for="password">Пароль</label><div class="password"><input id="password" name="password" type="password" autocomplete="current-password" required>
           <button type="button" id="show-password" aria-label="Показать пароль" aria-controls="password" hidden>
