@@ -1,7 +1,7 @@
 import { WorkCalendar } from '../components/WorkCalendar';
 import { EntryCheck, normalized, useQuickEntry } from '../components/EntryCheck';
 import { useScheduleToday } from '../components/ProjectScheduleDates';
-import { useLocation } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { useRef } from 'react';
 import { planDays, planToday, taskBaselineDelay, taskBaselineEnd } from '../domain/construction/index.js';
 import { planShiftLabel } from '../components/BaselinePanel';
@@ -121,7 +121,7 @@ export function TasksPage({
   const actor = session.name;
   const visibleTasks = role === 'management'
     ? state.tasks
-    : state.tasks.filter((task) => task.assigneeId === session.id || task.assigneeName === session.name);
+    : state.tasks.filter((task) => task.assigneeId === session.id);
 
   const viewKey = `ikioma.tasks.view:${state.project.id}:${session.id}`;
   const [view, setStoredView] = useState<TaskView>(() => { try { const saved = localStorage.getItem(viewKey); return ['tasks', 'kanban', 'people', 'calendar'].includes(saved || '') ? saved as TaskView : 'tasks'; } catch { return 'tasks'; } });
@@ -141,11 +141,23 @@ export function TasksPage({
   useEffect(() => { setShowForm(false); setEditingId(null); setSelectedId(null); }, [state.project.id]);
 
   const todayKey = useScheduleToday();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const handled = useRef<string | null>(null);
+  const canFocus = Boolean(focusId && visibleTasks.some(task => task.id === focusId));
   useEffect(() => {
-    if (focusId && visibleTasks.some((task) => task.id === focusId)) {
-      setSelectedId(focusId);
+    if (!focusId || !canFocus || handled.current === location.key) return;
+    handled.current = location.key;
+    setSelectedId(focusId);
+  }, [focusId, canFocus, location.key]);
+  const closeTask = () => {
+    setSelectedId(null);
+    const query = new URLSearchParams(location.search);
+    if (query.has('entity')) {
+      query.delete('entity');
+      navigate({ pathname: location.pathname, search: query.toString(), hash: location.hash }, { replace: true });
     }
-  }, [focusId, visibleTasks]);
+  };
 
   const openTasks = visibleTasks.filter((task) => !isTaskClosed(task.status));
   const overdueTasks = openTasks.filter((task) => isTaskOverdue(task, todayKey));
@@ -156,7 +168,7 @@ export function TasksPage({
     const query = search.trim().toLocaleLowerCase('ru');
     return [...visibleTasks]
       .filter((task) => {
-        if (scope === 'mine' && task.assigneeId !== currentUser?.id && task.assigneeName !== currentUser?.name) return false;
+        if (scope === 'mine' && task.assigneeId !== currentUser?.id) return false;
         if (scope === 'today' && (isTaskClosed(task.status) || task.dueDate !== todayKey)) return false;
         if (scope === 'overdue' && !isTaskOverdue(task, todayKey)) return false;
         if (scope === 'review' && task.status !== 'review') return false;
@@ -205,7 +217,6 @@ export function TasksPage({
   };
 
   useQuickEntry(state.project.id,kind=>{if(kind==='task')openCreate()});
-  const location = useLocation();
   const intentSeen = useRef('');
   const [move, setMove] = useState<{ id: string; status: TaskStatus; observed?: string } | null>(null);
   useEffect(() => {
@@ -216,7 +227,7 @@ export function TasksPage({
   }, [location.key, focusId]);
   const openEdit = (task: ProjectTask) => {
     if (role !== 'management') return;
-    setSelectedId(null);
+    closeTask();
     setEditingId(task.id);
     setOpenedTask(taskSnapshot(state, task.id));
     setFormError('');
@@ -408,7 +419,7 @@ export function TasksPage({
           }}>Переместить</button></>}
       </Modal>}
       {selected && !move && (
-        <Modal wide title={selected.title} subtitle={`${state.project.code} · создана ${formatDateTime(selected.createdAt)}`} onClose={() => setSelectedId(null)}>
+        <Modal wide title={selected.title} subtitle={`${state.project.code} · создана ${formatDateTime(selected.createdAt)}`} onClose={closeTask}>
           <div className="task-detail">
             {taskError && <p role="alert" className="danger-text">{taskError}</p>}
             <div className="task-detail__summary">

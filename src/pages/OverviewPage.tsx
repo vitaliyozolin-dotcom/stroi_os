@@ -19,7 +19,7 @@ export function OverviewPage({ state, role, actor, userId, onChange, onNavigate,
   </section>;
   const cash = role === 'management' ? projectCash(state) : null;
   const activeTasks = state.tasks.filter(task => !isTaskClosed(task.status) &&
-    (role === 'management' || (userId && task.assigneeId === userId) || task.assigneeName === actor));
+    (role === 'management' || (userId && task.assigneeId === userId)));
   const nearest = activeTasks.sort((a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999')).slice(0, 3);
   return <div className="page-stack overview-page home-overview">
     <Daily {...{state,role,today,userId,actor,onNavigate}}/>

@@ -65,6 +65,10 @@ interface HelpCenterProps {
 export function HelpCenter({ projectId, currentPage, pages, onNavigate, onOpenProjects, onCloseProjects, onOpenQuestions }: HelpCenterProps) {
   const [open, setOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [welcomeHost, setWelcomeHost] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    setWelcomeHost(currentPage === 'overview' ? document.getElementById('workspace-page') : null);
+  }, [currentPage, projectId]);
   const [welcome, setWelcome] = useState(() => window.localStorage.getItem('stroios.help.seen.v1') !== 'yes');
   const [dismissed, setDismissed] = useState(() => window.localStorage.getItem(DISMISSED_KEY) === 'yes');
   const [completed, setCompleted] = useState<string[]>(() => {
@@ -161,7 +165,7 @@ export function HelpCenter({ projectId, currentPage, pages, onNavigate, onOpenPr
   };
 
   return <>
-    {welcome && !open && !tour && !feedbackOpen && !dismissed && !trainingFinished && <div className="help-welcome"><button type="button" onClick={dismissTraining} aria-label="Закрыть обучение"><X size={15} /></button><strong>Я помогу освоиться</strong><p>Покажу ключевые процессы: от заявки и сметы до поставки, качества и уведомлений.</p><button type="button" className="text-button" onClick={() => { closeWelcome(); setOpen(true); }}>Открыть обучение</button></div>}
+    {currentPage === 'overview' && welcomeHost && welcome && !open && !tour && !feedbackOpen && !dismissed && !trainingFinished && createPortal(<div className="help-welcome" style={{position:'static',width:'100%',boxSizing:'border-box',boxShadow:'none'}}><button type="button" onClick={dismissTraining} aria-label="Закрыть обучение"><X size={15} /></button><strong>Я помогу освоиться</strong><p>Покажу ключевые процессы: от заявки и сметы до поставки, качества и уведомлений.</p><button type="button" className="text-button" onClick={() => { closeWelcome(); setOpen(true); }}>Открыть обучение</button></div>, welcomeHost)}
     {slot && createPortal(<div className="help-fab-wrap">
       <button type="button" className="help-fab help-fab--feedback" aria-label="Правки разработчику" aria-haspopup="dialog" onClick={openFeedback}>
         <Pencil size={20} aria-hidden="true" /><span>Правки</span>

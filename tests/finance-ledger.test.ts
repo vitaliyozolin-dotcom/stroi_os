@@ -17,6 +17,25 @@ const payment = (extra: Partial<LedgerOperation> = {}): LedgerOperation => ({ id
   accountId: 'bank', counterparty: 'Подрядчик', description: 'Оплата по договору', source: 'ПП', confirmation: 'confirmed', allocations: [{ entryId: 'expense', amountCents: 100000 }], ...extra });
 const verify = (before: LedgerProject, after: LedgerProject, time?: string) => validateFinanceLedgerChanges(before, after, identity, time);
 
+test('superseded receipt keeps both originals, counts cash and opening debt once, blocks client edits', () => {
+  const state = fixture(), journal = state.financeLedger!;
+  journal.loans.push({ ...loan(), openingPrincipalCents: 98000, openingDate:'2026-10-21', schedule: [] });
+  journal.operations.push(payment({ id:'old', kind:'receipt', allocations:[] }),
+    payment({ id:'correct', kind:'receipt', amountCents:98000, allocations:[] }));
+  const before = structuredClone(state);
+  journal.receiptCorrections = [{ duplicateId:'old', receiptId:'correct', loanId:'loan', at:now, reason:'Сверка', taskId:'check' }];
+  const effects = ledgerEffect(state);
+  assert.deepEqual(effects.cashMovements.map(m => m.inflowCents), [98000]);
+  assert.equal(effects.loanBalances[0].principalCents, 98000);
+  assert.equal(effects.warnings.length, 0);
+  assert.deepEqual(journal.operations, before.financeLedger!.operations);
+  assert.match(verify(before, state), /защищены/);
+  assert.match(verify(state, before), /защищены/);
+  const next = structuredClone(state);
+  next.financeLedger!.operations.push(payment());
+  assert.equal(verify(state, next), '');
+});
+
 test('one operation settles several obligations and moves company cash exactly once', () => {
   const state = fixture(), next = structuredClone(state); next.financeLedger!.operations = [payment({ allocations: [{ entryId: 'expense', amountCents: 60000 }, { entryId: 'expense2', amountCents: 40000 }] })];
   assert.equal(verify(state, next), ''); const effect = ledgerEffect(next, { today: '2026-10-28' });
