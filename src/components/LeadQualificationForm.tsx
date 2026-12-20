@@ -9,13 +9,25 @@ export function LeadQualificationForm({ lead, onSave, objects, people }: { lead:
   const [budget, setBudget] = useState(String(lead.budget ?? ''));
   const [region, setRegion] = useState(lead.region ?? '');
   const [owner, setOwner] = useState(lead.owner);
+  const [action, setAction] = useState(lead.nextAction || '');
+  const [deadline, setDeadline] = useState<string | null>(null);
+  const localTime = (value?: string) => {
+    if (!value || !Number.isFinite(Date.parse(value))) return '';
+    const date = new Date(value);
+    return new Date(date.getTime() - date.getTimezoneOffset()*60000).toISOString().slice(0,16);
+  };
   const [manager, setManager] = useState(lead.projectManager ?? '');
   const [area, setArea] = useState(String(lead.houseArea ?? ''));
   const set = (key: keyof LeadQualificationDetails, value: string | number | boolean | undefined) => setDetails(previous => ({ ...previous, [key]: value }));
   const input = (key: keyof LeadQualificationDetails, label: string, type: 'text'|'number'|'date' = 'text') => <Field key={key} label={label}><input type={type} min={type === 'number' ? 0 : undefined} value={String(details[key] ?? '')} onChange={event => set(key, type === 'number' ? event.target.value === '' ? undefined : Number(event.target.value) : event.target.value)} /></Field>;
   const select = (key: keyof LeadQualificationDetails, label: string, options: [string, string][]) => <Field key={key} label={label}><select aria-label={label} value={String(details[key] ?? 'unknown')} onChange={event => set(key, event.target.value)}>{options.map(([value, name]) => <option key={value} value={value}>{name}</option>)}</select></Field>;
-  return <form className="modal-form lead-qualification" onSubmit={event => { event.preventDefault(); onSave({ owner: owner.trim(), projectManager: manager.trim(), qualification: details, budget: budget === '' ? undefined : Number(budget), houseArea: area === '' ? undefined : Number(area), region }); }}>
+  return <form className="modal-form lead-qualification" onSubmit={event => { event.preventDefault(); onSave({ ...(action.trim() && action !== lead.nextAction ? {nextAction:action.trim()} : {}),
+    ...(deadline === null ? {} : {nextActionAt: deadline ? new Date(deadline).toISOString() : undefined}), owner: owner.trim(), projectManager: manager.trim(), qualification: details, budget: budget === '' ? undefined : Number(budget), houseArea: area === '' ? undefined : Number(area), region }); }}>
     <div className="form-grid"><PersonField label="Чей лид" value={owner} people={people} onChange={setOwner} /><PersonField label="Менеджер проекта" value={manager} people={people} onChange={setManager} /></div>
+    <div className="form-grid">
+      <Field label="Следующее действие"><input value={action} maxLength={500} onChange={event=>setAction(event.target.value)} /></Field>
+      <Field label="Срок следующего действия"><input type="datetime-local" value={deadline ?? localTime(lead.nextActionAt)} onChange={event=>setDeadline(event.target.value)} /></Field>
+    </div>
     {!!objects?.length && <Field label="Известный объект заказа"><select value={details.sourceOrderObjectId ?? ''} onChange={e => set('sourceOrderObjectId', e.target.value)}><option value="">Не связан</option>{objects.map(object => <option key={object.id} value={object.id}>{object.title}</option>)}</select></Field>}
     <details open><summary><strong>Критерии квалификации</strong></summary><div className="form-grid form-grid--three"><Field label="Бюджет клиента, ₽"><input type="number" min="0" value={budget} onChange={event => setBudget(event.target.value)} /></Field><Field label="Площадь дома, м²"><input type="number" min="0" value={area} onChange={event => setArea(event.target.value)} /></Field><Field label="Район / местонахождение"><input value={region} onChange={event => setRegion(event.target.value)} /></Field>{input('technology', 'Технология строительства')}{select('projectType', 'Тип проекта', [['unknown','Уточнить'], ['standard','Типовой'], ['individual','Индивидуальный']])}
       {input('financingSource', 'Источник финансирования')}{lead.mortgageStatus !== 'not_needed' && <>{select('downPaymentMode', 'Первоначальный взнос', [['unknown','Уточнить'], ['with','С ПВ'], ['without','Без ПВ']])}

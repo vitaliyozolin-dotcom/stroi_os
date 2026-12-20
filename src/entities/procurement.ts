@@ -13,6 +13,8 @@ export interface ProcurementItem {
   item: string;
   quantity: number;
   quantityKnown?: boolean;
+  sourceDocumentId?: string;
+  sourceRows?: (string | number)[];
   unit: string;
   neededBy: string;
   status: ProcurementStatus;

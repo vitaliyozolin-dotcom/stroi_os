@@ -125,3 +125,13 @@ test('site evidence anchors estimates without accepting work or inventing a comp
   base.status='rework';
   assert.notEqual(automaticSchedule(s,today).rows.find(r=>r.id==='base').source,'observation');
 });
+
+test('a partially completed foundation stays in the remaining work despite an old observation', () => {
+  const foundation = {...stage('base'), progress:50};
+  const s = state(foundation);
+  s.project.siteProgressHistory = [{ asOf:'2026-01-06', observedStageIds:['base'], completed:['base'], remaining:[] }];
+  const result = automaticSchedule(s,today);
+  assert.equal(result.remainingStages,1);
+  assert.ok(result.rows[0].remainingDays > 0);
+  assert.equal(foundation.progress,50);
+});

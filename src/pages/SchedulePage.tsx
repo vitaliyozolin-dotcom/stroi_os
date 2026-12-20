@@ -94,7 +94,7 @@ function ScheduleWithStages({ state, role, actor, userId, focusId, onChange, emb
   const delta = calculated.end && !calculated.point ? baselineDays(calculated.end, selected.planEnd) : null;
   const preparationBlockers = constructionLaunchBlockers(state);
   const dependencyIssue = stageDependencyIssue(state, selected, selected.status === 'awaiting_inspection' ? 'finish' : 'start', todayKey);
-  const contractDelay = forecast.kind === 'observed' ? null : baselineDays(forecast.end, state.project.targetDate);
+  const contractDelay = forecast.unmappedWork.length || forecast.kind === 'observed' ? null : baselineDays(forecast.end, state.project.targetDate);
   const handledFocus = useRef<string | null>(null);
   useEffect(() => {
     if (!focusId) { handledFocus.current = null; return; }
@@ -121,6 +121,12 @@ function ScheduleWithStages({ state, role, actor, userId, focusId, onChange, emb
     const fact=stage.completedOn || stage.actualEnd;
     if (stage.status==='accepted' && !fact) issues.push('Принято без даты завершения');
     if (!fact && stage.status!=='accepted' && stage.planEnd && stage.planEnd < todayKey) issues.push('Срок этапа прошёл');
+    if(stage.status==='awaiting_inspection') issues.push('Ожидает приёмки');
+    if(stage.progress>0 && stage.progress<100 && stage.status!=='accepted' &&
+      state.project.siteProgressHistory?.some(r=>r.observedStageIds?.includes(stage.id)))
+      issues.push('Есть отметка о выполнении, но прогресс '+stage.progress+'%. Уточните остаток работ');
+    const pending = state.checkpoints.filter(c=>c.stageId===stage.id && c.status==='pending');
+    if(stage.status==='accepted' && pending.length) issues.push('Открытых проверок качества · '+pending.length);
     const tasks=state.tasks.filter(t=>t.stageId===stage.id && !taskDone(t));
     const missing=tasks.filter(t=>!t.assigneeId).length, overdue=tasks.filter(t=>t.dueDate && t.dueDate<todayKey).length;
     if(missing) issues.push('Без привязки к сотруднику · '+missing);
@@ -174,8 +180,8 @@ function ScheduleWithStages({ state, role, actor, userId, focusId, onChange, emb
       {reviewing && <ScheduleReconciliation state={state} role={role} actor={actor} userId={userId} initialId={selected.id} onChange={onChange} onClose={() => setReviewing(false)} />}
       {!embedded && role !== 'client' && <>
         <div className="a-brief">
-          <div><small>План сдачи</small><strong>{deliveryPlan ? formatDate(deliveryPlan,true) : 'Уточнить'}</strong></div>
-          <div><small>{forecast.kind==='actual'?'Факт':forecast.kind==='observed'?'Готово к':'Прогноз'}</small><strong>{forecast.end ? formatDate(forecast.end,true) : 'Уточнить'}</strong>{deliveryShift!==null && <small>{deliveryShift===0?'В срок':planShiftLabel(deliveryShift)+' к плану'}</small>}</div>
+          <div><small>{forecast.unmappedWork.length?'План по этапам':'План сдачи'}</small><strong>{deliveryPlan ? formatDate(deliveryPlan,true) : 'Уточнить'}</strong></div>
+          <div><small>{forecast.unmappedWork.length?'Сдача дома':forecast.kind==='actual'?'Факт':forecast.kind==='observed'?'Готово к':'Прогноз'}</small><strong>{forecast.unmappedWork.length?'Не все работы в ППР':forecast.end ? formatDate(forecast.end,true) : 'Уточнить'}</strong>{!forecast.unmappedWork.length && deliveryShift!==null && <small>{deliveryShift===0?'В срок':planShiftLabel(deliveryShift)+' к плану'}</small>}</div>
         </div>
         <div className="a-toolbar"><strong>Этапы · {state.stages.length}</strong><button type="button" className="text-button" aria-expanded={expandedPlan} onClick={()=>setExpandedPlan(!expandedPlan)}>{expandedPlan?'Краткий ППР':'Гант, канбан и настройки'}</button></div>
         {role==='management' && review.length>0 && <details className="compact-group">
@@ -184,7 +190,7 @@ function ScheduleWithStages({ state, role, actor, userId, focusId, onChange, emb
         </details>}
         {!expandedPlan && <section className="a-plan" aria-label="Сроки завершения этапов">
           {preparationBlockers.length>0 && <details><summary>Этап 0 · есть незакрытые пункты</summary>{preparationBlockers.join(' · ')}</details>}
-          {(forecast.unmappedWork.length>0 || !forecast.end && forecast.issues.length>0) && <details><summary>Требуется уточнить прогноз</summary>{forecast.unmappedWork.join(' · ')} {forecast.issues[0]?.message}</details>}
+          {(forecast.unmappedWork.length>0 || !forecast.end && forecast.issues.length>0) && <details><summary>{forecast.unmappedWork.length?'Вне графика · '+forecast.unmappedWork.length:'Требуется уточнить прогноз'}</summary>{forecast.unmappedWork.join(' · ')} {forecast.issues[0]?.message}</details>}
           <div><span>Этап</span><span>Договор</span><span>План</span><span>Факт</span></div>
           {state.stages.map(s=>{
             const base=s.baseline;

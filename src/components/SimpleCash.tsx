@@ -53,7 +53,7 @@ export function SimpleCash(props: Props & {escrowOpen: boolean; onCloseEscrow: (
       <details className="cash-list" style={{overflowWrap:'anywhere'}}>
         <summary style={{cursor:'pointer'}}>Сверка денег{openingMissing ? ' · остаток не подтверждён' : ''}{reconciliation.length ? ' · замечаний ' + reconciliation.length : ''}</summary>
         {openingMissing && <p>«Пришло» и «Ушло» показывают движение денег. Для расчёта остатка подтвердите начальные суммы по счетам в планировании.</p>}
-        {undated.length>0 && <p>Операции без даты оплаты · {undated.length}. Включены в общий итог, но не в периоды календаря. Для сверки откройте «Операции» и выберите записи без даты.</p>}
+        {undated.length>0 && <p>Операции без даты оплаты · {undated.length} на {money(undated.reduce((sum,row)=>sum+row.cents,0)/100)}. Включены в общий итог, но не в периоды календаря. Для сверки откройте «Операции» и выберите записи без даты.</p>}
         {reviewTasks.map(t => <p key={t.id}>{t.title} · {t.assigneeName || 'Ответственный не назначен'}</p>)}
         {reconciliation.length > 0 && <><p>Перед распределением проверьте, есть ли платёж в реестре. Повторно вносить его не нужно.</p>
           <ul>{reconciliation.map((warning,i) => <li key={i}>{warning}</li>)}</ul></>}

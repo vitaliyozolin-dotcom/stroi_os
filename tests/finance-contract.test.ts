@@ -97,3 +97,23 @@ test('empty or unspent budgets and unallocated expenses are not replaced by proj
     assert.equal(row.outstanding_cost_rub, 0);
   }
 });
+
+test('both reports include unassigned cash once and keep financing separate', () => {
+  const state = structuredClone(seedState);
+  state.financeEntries = [entry({id:'expense',amount:100,status:'paid',paidAmount:100})];
+  const op = (id:string,kind:string,amountCents:number) => ({id,kind,amountCents,allocations:[],confirmation:'confirmed',date:'2026-10-01',accountId:'bank'});
+  state.financeLedger = {operations:[op('a','payment',12345),op('b','receipt',54321),op('c','loan_repayment',1200)],loans:[],retentions:[],requests:[],confirmations:[],allocationEvents:[]} as unknown as typeof state.financeLedger;
+  for (const payload of exportsFor(state)) {
+    const row = payload.investor_projects[0];
+    assert.equal(row.paid_cost_rub,223.45);
+    assert.equal(row.cash_spent_rub,235.45);
+    assert.equal(row.cash_received_rub,543.21);
+    assert.equal(row.paid_against_commitments_rub,100);
+    assert.equal(row.unallocated_count,2);
+  }
+});
+test('an empty placeholder is not an investment project', () => {
+ const args = {stateRows:[{state_json:JSON.stringify({project:{id:'workspace-initial',name:'Новый проект'}})}]};
+ assert.equal(buildIkiomaCompanyOsPayload(args).investor_projects.length,0);
+ assert.equal(buildIkiomaInvestorPayload(args).investor_projects.length,0);
+});

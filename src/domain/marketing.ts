@@ -12,6 +12,8 @@ const land = ['unknown', 'owned', 'searching', 'reserved'], mortgage = ['unknown
 export const qualificationKeys = ['landStatus', 'mortgageStatus', 'qualification', 'budget', 'houseArea', 'region', 'owner', 'projectManager', 'nextAction', 'nextActionAt', 'notes'];
 export const validQualification = (patch: LeadQualification) => (patch.landStatus === undefined || land.includes(patch.landStatus)) && (patch.mortgageStatus === undefined || mortgage.includes(patch.mortgageStatus))
   && [patch.budget, patch.houseArea, patch.qualification?.electricityPowerKw, patch.qualification?.requestedLoan, patch.qualification?.approvedLoan, patch.qualification?.downPayment, patch.qualification?.maternityCapital].every(value => value === undefined || Number.isFinite(value) && value >= 0)
+  && (!patch.nextActionAt || typeof patch.nextActionAt === 'string' && validTimestamp(patch.nextActionAt))
+  && (patch.nextAction === undefined || typeof patch.nextAction === 'string' && patch.nextAction.length <= 500)
   && Object.values(patch.qualification ?? {}).every(value => typeof value !== 'string' || value.length <= 3000);
 export const prepareLead = (draft: LeadDraft, id: string, timestamp: string, actor: string): { ok: true; lead: Lead } | { ok: false; error: string } => {
   if (!draft.name.trim() || !draft.phone.trim()) return { ok: false, error: 'Укажите имя и телефон клиента.' };

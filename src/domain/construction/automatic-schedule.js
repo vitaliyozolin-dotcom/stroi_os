@@ -31,6 +31,8 @@ export function automaticSchedule(state, today = planToday()) {
       if (!stage || !['ready','not_ready','in_progress'].includes(stage.status) || stage.blocker ||
         stage.actualStart > report.asOf || stage.siteUpdate?.asOf > report.asOf ||
         (stage.statusHistory?.at(-1)?.at || '').slice(0,10) > report.asOf) continue;
+      // A milestone cannot cancel an explicit partial progress report.
+      if (stage.progress > 0 && stage.progress < 100) continue;
       observed.set(id, report.asOf);
     }
   }

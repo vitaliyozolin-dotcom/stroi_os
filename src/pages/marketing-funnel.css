@@ -41,3 +41,8 @@
   .lead-request__group li { grid-template-columns: 19px minmax(0, 1fr); gap: 5px 10px; }
   .lead-request__group li > span { grid-column: 2; justify-self: start; }
 }
+
+@media (max-width: 360px) {
+  .marketing-funnel { display: grid; grid-template-columns: minmax(0,1fr); }
+  .marketing-funnel .marketing-funnel__step { min-width: 0; width: 100%; white-space: normal; overflow-wrap: anywhere; }
+}
