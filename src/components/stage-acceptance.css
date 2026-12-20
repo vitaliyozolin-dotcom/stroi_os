@@ -1,0 +1,46 @@
+/* Keep date controls inside their grid track even with WebKit's intrinsic date width. */
+.modal .stage-control-form :is(.stage-confirm-details,.field,.stage-control-list,.shot-settings,.waiver-reason) {
+  min-width:0; max-width:100%; box-sizing:border-box; overflow-wrap:anywhere;
+}
+.modal .stage-control-form .field input[type=date] {
+  appearance:none; -webkit-appearance:none; box-sizing:border-box;
+  width:100%; min-width:0; max-width:100%; min-height:44px; text-align:left;
+}
+.stage-control-form input[type=date]::-webkit-date-and-time-value {text-align:left; margin:0}
+.modal .stage-control-form :is(.stage-confirm-details,.stage-control-list,.waiver-reason) {grid-template-columns:minmax(0,1fr)}
+.modal-backdrop .modal:has(.stage-control-form[data-review]) {
+  --review-pad:16px;
+  padding:0 var(--review-pad); overflow-x:hidden; scroll-padding-block:108px 106px;
+}
+.modal-backdrop .modal:has(.stage-control-form[data-review]) > .modal__header,
+.modal .stage-control-form[data-review] > .modal__actions {
+  margin:0 calc(-1 * var(--review-pad)); padding:12px var(--review-pad);
+  background:var(--surface-card,#fffdfa); position:sticky; z-index:4;
+}
+.modal-backdrop .modal:has(.stage-control-form[data-review]) > .modal__header {
+  top:0; border-bottom:1px solid var(--border-subtle); margin-bottom:12px;
+}
+.modal .stage-control-form[data-review] > .modal__actions {
+  bottom:0; display:grid; grid-template-columns:auto minmax(0,1fr); gap:8px;
+  padding-bottom:max(12px,env(safe-area-inset-bottom));
+}
+.stage-control-form[data-review] .review-hint {
+  grid-column:1/-1; color:var(--text-secondary); font-size:.875rem; line-height:1.35;
+  overflow-wrap:anywhere; max-height:4em; overflow:auto;
+}
+.stage-control-form[data-review] .stage-confirm-details {padding:10px 12px}
+.stage-control-form[data-review] .stage-confirm-details .field:last-child {margin:0}
+.stage-control-form[data-review] .stage-check {min-height:44px; align-items:center; font-size:.94rem; cursor:pointer}
+.stage-control-form[data-review] .stage-check input {margin:0; accent-color:var(--action-primary)}
+.stage-control-form[data-review] .review-return {color:var(--danger-text); align-self:center}
+.stage-control-form .waiver-reason {display:grid; gap:8px}
+.stage-control-form .waiver-reason small {margin:0}
+.stage-control-form .waiver-options {display:flex; flex-wrap:wrap; gap:6px}
+.stage-control-form .waiver-options .button {flex:1 1 auto; padding:8px; white-space:normal; font-size:.875rem}
+.stage-control-form .waiver-options [aria-pressed=true] {background:var(--action-primary); color:var(--on-action)}
+.stage-control-form .shot-settings[open] .field {margin:10px 0}
+dialog.modal-backdrop[data-keyboard] .modal .stage-control-form[data-review] > .modal__actions {position:static}
+@media (max-height:520px) {
+  .modal-backdrop .modal:has(.stage-control-form[data-review]) > .modal__header,
+  .modal .stage-control-form[data-review] > .modal__actions {position:static}
+}
