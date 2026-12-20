@@ -1,4 +1,5 @@
-import type { ProcurementItem } from '../entities/procurement';
+import type { AppState } from '../entities/index';
+type ProcurementItem = AppState['procurement'][number];
 export function supplyTiming(item: ProcurementItem, stage?: {planStart?:string;status:string}) {
   if (['issued','accepted','delivered'].includes(item.status)) return '';
   if (!stage) return 'Уточните связь с этапом';

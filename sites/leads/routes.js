@@ -223,7 +223,7 @@ export const createLeadHandlers = ({
         } else if (!dedicated && env.TELEGRAM_BOT_TOKEN) {
           const connection = await resolveTelegramConnection(env, { discover:false });
           if (connection.chat?.id) {
-            const notification = await telegramSend(env.TELEGRAM_BOT_TOKEN, connection.chat.id, details, { timeoutMs:3_000 });
+            const notification = await telegramSend(env.TELEGRAM_BOT_TOKEN, connection.chat.id, details, { timeoutMs: 3_000 });
             telegramNotified = notification.ok;
           }
         }
