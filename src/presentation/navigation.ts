@@ -27,7 +27,9 @@ export const isPageId = (value: string | null): value is PageId =>
 
 export const pageLabel = (page: string) => isPageId(page) ? pageLabels[page] : page;
 
-export const allowedPages = (role: 'management' | 'foreman' | 'client'): PageId[] => {
+export const allowedPages = (role: 'management' | 'foreman' | 'client' | 'sales' | 'coordinator'): PageId[] => {
+  if (role === 'sales') return ['marketing'];
+  if (role === 'coordinator') return ['tasks','finance'];
   if (role === 'client') return ['client'];
   if (role === 'foreman') return ['overview', 'project', 'tasks', 'all-tasks', 'schedule', 'procurement', 'quality'];
   return (Object.keys(pageLabels) as PageId[]).filter((page) => page !== 'client');

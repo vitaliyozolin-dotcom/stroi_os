@@ -54,7 +54,7 @@ const stageTone = (stage: LeadStage): 'neutral' | 'positive' | 'warning' | 'dang
   return 'neutral';
 };
 
-export function MarketingPage({ isOwner, state, actor, role, focusId, onChange, onServerSnapshot }: { isOwner?: boolean; state: AppState; actor: string; role: UserRole; focusId?: string | null; onChange: (next: AppState) => void; onServerSnapshot?: (snapshot: RemoteProjectSnapshot) => void }) {
+export function MarketingPage({ salesOnly, isOwner, state, actor, role, focusId, onChange, onServerSnapshot }: { salesOnly?:boolean; isOwner?: boolean; state: AppState; actor: string; role: UserRole; focusId?: string | null; onChange: (next: AppState) => void; onServerSnapshot?: (snapshot: RemoteProjectSnapshot) => void }) {
   const marketing = createMarketingUseCases(useModuleRepository(createSalesRepository, state, onChange), { name: actor, role }, systemClock, runtimeIdGenerator);
   const latest = useRef(marketing); latest.current = marketing;
   const [handoffBusy, setHandoffBusy] = useState(false);
@@ -71,7 +71,7 @@ export function MarketingPage({ isOwner, state, actor, role, focusId, onChange, 
   type LinkRef = {id:string;project:string;title:string;linked:boolean};
   const [inbox, setInbox] = useState<{incoming:Lead[]; raw:unknown[]; links:LinkRef[]} | null>(null);
   useEffect(() => {
-    if (!isOwner) return;
+    if (!isOwner && !salesOnly) return;
     const controller = new AbortController();
     setImportError('');
     void requestApi('/api/leads?projectId=ikioma-sales&links=1', { cache:'no-store', signal:controller.signal }).then(async response => {
@@ -82,7 +82,7 @@ export function MarketingPage({ isOwner, state, actor, role, focusId, onChange, 
       if (!controller.signal.aborted) setInbox({incoming:parsed.incoming,raw:body.leads,links:body.links});
     }).catch(() => { if (!controller.signal.aborted) setImportError('Не удалось загрузить заявки сайта.'); });
     return () => controller.abort();
-  }, [state.project.id, importAttempt, isOwner, actor]);
+  }, [state.project.id, importAttempt, isOwner, salesOnly, actor]);
   const attach = (lead:Lead) => {
     if (!inbox || inbox.links.some(row => row.id === lead.id) || state.leads.some(row => row.id === lead.id)) return;
     const leads = inbox.raw.filter(item => (item as {id:string}).id === lead.id);
@@ -124,7 +124,7 @@ export function MarketingPage({ isOwner, state, actor, role, focusId, onChange, 
     if (patch.stage) {
       const lead = state.leads.find(row => row.id === leadId);
       if (!lead || lead.stage === patch.stage) return;
-      if (patch.stage === 'preparation' && !lead.projectId) { void prepareProject(lead); return; }
+      if (patch.stage === 'preparation' && !lead.projectId) { if(salesOnly){setCommandError('Открыть проект может руководитель.');return;} void prepareProject(lead); return; }
       if (milestoneKeys[patch.stage]) { void confirmMilestone(lead, patch.stage); return; }
     }
     const result = marketing.execute(patch.stage ? { action: 'stage', leadId, stage: patch.stage, expected: leadSnapshot(state, leadId) } : { action: 'qualify', leadId, patch, expected: leadSnapshot(state, leadId) });
@@ -174,7 +174,7 @@ export function MarketingPage({ isOwner, state, actor, role, focusId, onChange, 
         <button type="button" className="button button--primary" onClick={() => { setDraftProjectId(state.project.id); setCommandError(''); setShowForm(true); }}><Plus size={18} /> Добавить заявку</button>
       </section>
 
-      {isOwner && inbox && <details className="compact-group">
+      {(isOwner || salesOnly) && inbox && <details className="compact-group">
         <summary>Заявки сайта · {inbox.incoming.length} · без объекта {inbox.incoming.filter(l=>!inbox.links.some(x=>x.id===l.id)&&!state.leads.some(x=>x.id===l.id)).length}</summary>
         <p>Одна строка на обращение. Прежние копии доступны по ссылкам. В показатели объекта входят его собственные и связанные заявки.</p>
         <button type="button" className="text-button" onClick={()=>setImportAttempt(n=>n+1)}>Обновить</button>

@@ -1,5 +1,5 @@
 import type {UserRole, DashboardWidget, NotificationSettings} from '../../entities/index';
-export const roleLabels: Record<UserRole, string> = { management: 'Управление', foreman: 'Прораб', client: 'Клиент' };
+export const roleLabels: Record<UserRole, string> = { management: 'Управление', sales: 'Воронка и клиенты', coordinator: 'Задачи и ввод финансов', foreman: 'Прораб', client: 'Клиент' };
 export const widgetLabels: Record<DashboardWidget, { title: string; text: string }> = {
   project: { title: 'Карточка проекта', text: 'Дом, адрес и быстрые действия' },
   progress: { title: 'Физический прогресс', text: 'Факт и принятый объём работ' },

@@ -1,4 +1,5 @@
-const ALLOWED_ROLES = new Set(['management', 'foreman', 'client']);
+import { restricted, restrictedView, restrictedMerge } from './restricted-access.js';
+const ALLOWED_ROLES = new Set(['management', 'foreman', 'client','sales','coordinator']);
 
 const clean = (value, max = 240) => typeof value === 'string' ? value.trim().slice(0, max) : '';
 
@@ -56,6 +57,8 @@ export const projectIdentity = (request, env, state) => {
 
   const user = (state?.settings?.users ?? []).find((item) => normalizeEmail(item.email) === authenticated.email);
   if (!user || user.status !== 'active' || !ALLOWED_ROLES.has(user.role)) return null;
+  const restriction=request.headers.get('x-ikioma-restriction');
+  if ((restriction || restricted(user.role)) && (env.AUTH_ROSTER_MODE!=='local_password' || restriction!==user.role)) return null;
   return {
     ...authenticated,
     id: clean(user.id, 100),
@@ -131,6 +134,7 @@ export const documentVisibilityForRole = (state, identity) => {
 
 export const stateForRole = (state, identity) => {
   const role = identity.role;
+  if (restricted(role)) return restrictedView(state,role);
   if (role === 'management') return state;
   const safe = JSON.parse(JSON.stringify(state));
   // Treasury contains private balances, account and contract evidence.
@@ -199,6 +203,7 @@ export const stateForRole = (state, identity) => {
 
 export const mergeStateForRole = (previous, incoming, identity, { serverManagedRoster = false } = {}) => {
   const role = identity.role;
+  if (restricted(role)) return restrictedMerge(previous,incoming,role);
   for (const field of ['leadOwner', 'projectManager']) {
     if (previous?.project?.[field] && incoming.project && !Object.hasOwn(incoming.project, field)) incoming = { ...incoming, project: { ...incoming.project, [field]: previous.project[field] } };
   }

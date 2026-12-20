@@ -57,7 +57,7 @@ type TaskView = 'calendar' | 'tasks' | 'kanban' | 'people';
 const today = planToday;
 const activeStatuses: TaskStatus[] = ['todo', 'in_progress', 'waiting', 'review'];
 const priorityWeight: Record<TaskPriority, number> = { critical: 4, high: 3, normal: 2, low: 1 };
-const roleLabels: Record<UserRole, string> = { management: 'Управление', foreman: 'Прораб', client: 'Клиент' };
+const roleLabels: Record<UserRole, string> = { management: 'Управление', sales: 'Воронка и клиенты', coordinator: 'Задачи и ввод финансов', foreman: 'Прораб', client: 'Клиент' };
 
 const statusTone = (status: TaskStatus): 'neutral' | 'positive' | 'warning' | 'danger' | 'blue' => {
   if (status === 'done') return 'positive';

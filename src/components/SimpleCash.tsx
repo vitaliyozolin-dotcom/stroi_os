@@ -45,7 +45,8 @@ export function SimpleCash(props: Props & {escrowOpen: boolean; onCloseEscrow: (
     {props.onCalendar && role==='management' && <FundingBrief state={state} today={todayKey} summary={financeWorkspaceSummary(state,todayKey)} onOpen={props.onCalendar}/>}
     <div className="cash-totals"><div><span><ArrowDownLeft size={16}/> Пришло</span><strong>{money(cash.received / 100)}</strong></div>
       <div><span><ArrowUpRight size={16}/> Ушло</span><strong>{money(cash.spent / 100)}</strong></div></div>
-    {role === 'management' && <div className="cash-actions"><button type="button" className="button button--primary" onClick={()=>setKind('receipt')}><Plus size={16}/>Поступление</button>
+    {role==='coordinator' && <p>Можно вносить новые поступления и расходы. Исправления проводит руководитель.</p>}
+    {(role === 'management' || (role==='coordinator' && state.treasury?.accounts.some(a=>a.id!==state.project.funding?.escrowAccountId))) && <div className="cash-actions"><button type="button" className="button button--primary" onClick={()=>setKind('receipt')}><Plus size={16}/>Поступление</button>
       <button type="button" className="button button--secondary" onClick={()=>setKind('payment')}><Plus size={16}/>Расход</button></div>}
     {role === 'management' && state.financeLedger?.receiptCorrections?.map(item =>
       <p className="ledger-note" key={item.duplicateId}>{item.reason}</p>)}
@@ -69,14 +70,14 @@ export function SimpleCash(props: Props & {escrowOpen: boolean; onCloseEscrow: (
     {isEscrow && <section className="cash-escrow"><div><strong>Эскроу заказчика</strong><small>{deposit ? 'Поступило ' + money(deposit.amountCents/100) + ' · ' + formatDate(deposit.date,true) : target > 0 ? 'Ожидается ' + money(target/100) : 'Поступление пока не подтверждено'}</small>
       {deposit && role === 'management' && <small>{remaining > 0 ? 'Осталось внести ' + money(remaining/100) : blockers.length ? blockers[0] : 'Эскроу наполнен'}</small>}</div>
       {role === 'management' && (!deposit || blockers.length > 0) && <button type="button" className="text-button" onClick={()=>setEscrow(true)}>{!deposit ? 'Указать сумму' : remaining > 0 ? 'Обновить итог' : 'Уточнить данные'}</button>}</section>}
-    <button type="button" className="text-button cash-more" onClick={props.onAdvanced}>Смета и планирование <ArrowUpRight size={15}/></button>
+    {role!=='coordinator' && <button type="button" className="text-button cash-more" onClick={props.onAdvanced}>Смета и планирование <ArrowUpRight size={15}/></button>}
     {kind && <CashEntry {...props} kind={kind} onClose={()=>setKind(null)}/>}
     {(escrow || props.escrowOpen) && role === 'management' && <EscrowDeposit {...props} onClose={()=>{setEscrow(false);props.onCloseEscrow();}}/>}
   </section>;
 }
 
 function CashEntry({state, role, actor, userId, onChange, kind, onClose}: Props & {kind: Kind; onClose: () => void}) {
-  const identity = {role, name: actor, id: userId};
+  const identity = {role:role==='coordinator'?'management' as const:role, name: actor, id: userId};
   const ledger = useFinanceLedger(state, identity, onChange);
   const treasury = useTreasury(state, identity, onChange);
   const accounts = (state.treasury?.accounts || []).filter(a=>a.id!==state.project.funding?.escrowAccountId);
@@ -139,7 +140,7 @@ function CashEntry({state, role, actor, userId, onChange, kind, onClose}: Props 
       <Field label={incoming ? 'От кого' : 'Кому'}><input required value={party} onChange={e=>setParty(e.target.value)}/></Field>
       <Field label="За что"><input required value={purpose} onChange={e=>setPurpose(e.target.value)}/></Field>
       <Field label={incoming ? 'Куда поступили' : 'Откуда оплатили'}><select required value={accountId} onChange={e=>e.target.value==='new' ? setNewAccount(true) : setAccountId(e.target.value)}>
-        <option value="">Выберите счёт или кассу</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}<option value="new">Добавить счёт или кассу</option></select></Field>
+        <option value="">Выберите счёт или кассу</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}{role!=='coordinator' && <option value="new">Добавить счёт или кассу</option>}</select></Field>
       <Field label="Дата платежа"><input required type="date" max={financeToday()} value={date} onChange={e=>setDate(e.target.value)}/></Field>
       <EntryCheck identity={JSON.stringify([kind,date,amount,party,purpose,accountId])} matches={matches.map(row=>[date,money(row.cents/100),row.party,row.purpose,row.account].join(' · '))}/>
     </>}{error && <p role="alert">{error}</p>}

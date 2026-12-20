@@ -54,6 +54,7 @@ export function FinancePage(props: FinancePageProps) {
   const [dismissedFocus, setDismissedFocus] = useState<string | null>(null);
   useEffect(() => { setAdvanced(false); setDismissedFocus(null); }, [props.focusId, props.state.project.id]);
   const focus = props.focusId !== dismissedFocus ? props.focusId : null;
+  if (props.role==='coordinator') return <SimpleCash key={props.state.project.id} {...props} escrowOpen={false} onCloseEscrow={()=>{}} onAdvanced={()=>{}}/>;
   if (advanced || (focus && focus !== 'escrow-funding')) return <>
     <button className="text-button" type="button" onClick={() => { setAdvanced(false); setDismissedFocus(props.focusId ?? null); if (props.focusId) props.onNavigate('finance'); }}>← Деньги проекта</button>
     {props.role==='management' && <CoverageReview {...props}/>}
