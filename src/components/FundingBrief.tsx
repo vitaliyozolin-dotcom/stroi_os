@@ -7,6 +7,7 @@ import { ArrowUpRight } from 'lucide-react';
 export function FundingBrief({state,today,summary,onOpen}:{state:AppState;today:string;summary:ReturnType<typeof financeWorkspaceSummary>;onOpen:()=>void}) {
   const expenses = financeCalendarItems(state,today,14).filter(i=>i.kind==='expense' && i.remaining>0 && !i.projectionEvent?.excluded);
   const due = expenses.filter(i=>i.group==='overdue' || i.group==='next7');
+  const review = due.filter(i=>/до сверки|сверить|уточнить сумму/i.test(i.title));
   const later = expenses.find(i=>i.group==='later');
   const late = due.filter(i=>i.group==='overdue');
   const next = due.find(i=>i.dueDate && i.dueDate>=today && i.projectionEvent?.sourceType==='cash_plan' &&
@@ -16,6 +17,7 @@ export function FundingBrief({state,today,summary,onOpen}:{state:AppState;today:
   return <button type="button" className="a-funding owner-funding" onClick={onOpen}>
     <span>Платёжный календарь · 14 дней <ArrowUpRight size={17}/></span>
     <strong>{summary.needs14Cents===null?(later?'Нет сумм на 14 дней':'Нет плана'):money(summary.needs14Cents/100)}</strong>
+    {review.length>0 && <small>В том числе требуют сверки · {money(review.reduce((sum,i)=>sum+Math.round(i.remaining*100),0)/100)}. Проверьте уже внесённые платежи.</small>}
     <small>Доступно · {summary.availableCashCents===null?'остаток неизвестен':money(summary.availableCashCents/100)}{!summary.cashComplete && ' · План неполный'}</small>
     {summary.gap14Cents == null ? <small>Кассовый разрыв за 14 дней не определён</small> :
       summary.gap14Cents > 0 ? <small>Максимальный дефицит за 14 дней · {money(summary.gap14Cents/100)}{!summary.cashComplete && ' · по известным платежам'}</small> :

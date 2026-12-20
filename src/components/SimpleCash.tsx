@@ -34,6 +34,17 @@ export function SimpleCash(props: Props & {escrowOpen: boolean; onCloseEscrow: (
   const undated = cash.rows.filter(row=>!row.date);
   const summary = role==='management' ? financeWorkspaceSummary(state,todayKey) : null;
   const openingMissing = summary?.availableCashCents == null;
+  const contracts = new Map<string,{name:string; count:number; cents:number}>();
+  for (const row of cash.rows) {
+    if (row.incoming) continue;
+    const number = row.purpose?.match(/договор[ау]?\s*№\s*([А-Яа-яЁёA-Za-z0-9./-]+)/iu)?.[1];
+    if (!number || !row.party?.trim() || row.party==='Контрагент не указан') continue;
+    const key = JSON.stringify([row.party,number]);
+    const group = contracts.get(key) ?? {name:row.party+' · договор №'+number,count:0,cents:0};
+    group.count++; group.cents+=row.cents;
+    contracts.set(key,group);
+  }
+  const groups = [...contracts.values()].filter(group=>group.count>1);
   const reviewTasks = state.tasks.filter(t => !['done','canceled'].includes(t.status) && /свести|сверить|сверка|взаимозач[её]т/i.test(t.title));
   const deposit = state.project.funding?.escrow?.deposited;
   const isEscrow = state.project.funding?.route === 'escrow' || state.project.lifecycle?.usesEscrow === 'yes' || props.escrowOpen;
@@ -52,12 +63,15 @@ export function SimpleCash(props: Props & {escrowOpen: boolean; onCloseEscrow: (
       <button type="button" className="button button--secondary" onClick={()=>setKind('payment')}><Plus size={16}/>Расход</button></div>}
     {role === 'management' && state.financeLedger?.receiptCorrections?.map(item =>
       <p className="ledger-note" key={item.duplicateId}>{item.reason}</p>)}
-    {role === 'management' && (openingMissing || !!summary?.cashWarnings?.length || undated.length > 0 || reconciliation.length > 0 || reviewTasks.length > 0) &&
+    {role === 'management' && (groups.length>0 || openingMissing || !!summary?.cashWarnings?.length || undated.length > 0 || reconciliation.length > 0 || reviewTasks.length > 0) &&
       <details className="cash-list" style={{overflowWrap:'anywhere'}}>
         <summary style={{cursor:'pointer'}}>Сверка денег{openingMissing ? ' · остаток не подтверждён' : ''}{reconciliation.length ? ' · замечаний ' + reconciliation.length : ''}</summary>
         {openingMissing && <p>«Пришло» и «Ушло» показывают движение денег. Для расчёта остатка подтвердите начальные суммы по счетам в планировании.</p>}
         {!!summary?.cashWarnings?.length && <details><summary>Что проверить в платёжном календаре · {summary.cashWarnings.length}</summary><ul>{summary.cashWarnings.map((w,i)=><li key={i}>{w}</li>)}</ul></details>}
         {undated.length>0 && <p>Операции без даты оплаты · {undated.length} на {money(undated.reduce((sum,row)=>sum+row.cents,0)/100)}. Включены в общий итог, но не в периоды календаря. Для сверки откройте «Операции» и выберите записи без даты.</p>}
+        {groups.length>0 && <details><summary>Списания по совпадению поставщика и номера договора · {groups.length}</summary>
+          <p>Суммы уже включены в расходы. Проверьте назначение по документам до распределения.</p>
+          {groups.map(g=><p key={g.name}>{g.name} · платежей {g.count} · {money(g.cents/100)}</p>)}</details>}
         {reviewTasks.map(t => <p key={t.id}>{t.title} · {t.assigneeName || 'Ответственный не назначен'}</p>)}
         {reconciliation.length > 0 && <><p>Перед распределением проверьте, есть ли платёж в реестре. Повторно вносить его не нужно.</p>
           <ul>{reconciliation.map((warning,i) => <li key={i}>{warning}</li>)}</ul></>}
