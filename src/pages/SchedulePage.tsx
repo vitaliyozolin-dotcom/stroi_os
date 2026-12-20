@@ -1,3 +1,4 @@
+import { plannedShots, pendingAfterAcceptance } from '../domain/construction/stage-validation.js';
 import { ScheduleComparison } from '../components/ScheduleComparison';
 import { WorkJournal } from '../components/ProjectControls';
 import { setStageIllustration, StageIllustration } from '../components/StageIllustration';
@@ -102,7 +103,7 @@ function ScheduleWithStages({ state, role, actor, userId, focusId, onChange, emb
   const selectedCounterparty = state.counterparties.find((item) => item.id === selected.responsibleId)
     ?? state.counterparties.find((item) => item.name.trim().toLocaleLowerCase('ru') === selected.responsible.trim().toLocaleLowerCase('ru'));
   const progress = progressTotals(state);
-  const checkpoints = state.checkpoints.filter((item) => item.stageId === selected.id);
+  const checkpoints = state.checkpoints.filter(item => item.stageId === selected.id).map(item => ({ ...item, requiredShots: plannedShots(selected, item) }));
   const stageTasks = role === 'client' ? [] : state.tasks.filter((item) => item.stageId === selected.id && item.id !== `auto-stage-${selected.id}`);
   const observedBy = selected.completionObservedOn || forecast.rows.find(row => row.id === selected.id && row.source === 'observation')?.end;
   const openStageTasks = stageTasks.filter((item) => item.id !== `auto-stage-${selected.id}` && !taskDone(item));
@@ -250,7 +251,7 @@ function ScheduleWithStages({ state, role, actor, userId, focusId, onChange, emb
               </div>
             )}
             {selected.ownerAcceptance && <p className="muted">Принято владельцем: {selected.ownerAcceptance.by || selected.acceptedBy}{selected.ownerAcceptance.at ? ' · ' + formatDate(planToday(new Date(selected.ownerAcceptance.at))) : ''}.{!selected.completedOn && ' Точная дата выполнения неизвестна.'}</p>}
-            {(openStageTasks.length > 0 || unacceptedCheckpoints.length > 0) && !['not_ready', 'ready', 'accepted'].includes(selected.status) && <div className="blocker-note"><LockKeyhole size={19} /><div><strong>Этап ещё нельзя закрыть</strong><p>{[openStageTasks.length ? `${openStageTasks.length} задач не завершено` : '', unacceptedCheckpoints.length ? `${unacceptedCheckpoints.length} контрольных точек не принято` : ''].filter(Boolean).join(' · ')}</p></div></div>}
+            {(openStageTasks.length > 0 || unacceptedCheckpoints.length > 0) && !['not_ready', 'ready', 'accepted'].includes(selected.status) && <div className="blocker-note"><LockKeyhole size={19} /><div><strong>Что проверить перед приёмкой</strong><p>{[openStageTasks.length ? `${openStageTasks.length} задач не завершено` : '', unacceptedCheckpoints.length ? `Контрольных точек для проверки · ${unacceptedCheckpoints.length}. Откройте «Качество» или форму приёмки` : ''].filter(Boolean).join(' · ')}</p></div></div>}
             {dependencyIssue && selected.status !== 'accepted' && <div className="dependency-note"><LockKeyhole size={18} /><span><small>Условие перехода</small><strong>{dependencyIssue}</strong></span></div>}
             {role==='management' && <WorkJournal key={state.project.id+selected.id} state={state} stage={selected} onChange={onChange}/>}
             <div className="stage-detail__actions">{renderActions()}</div>
@@ -302,7 +303,7 @@ function ScheduleWithStages({ state, role, actor, userId, focusId, onChange, emb
                 {checkpoints.map((item) => (
                   <div key={item.id}>
                     <span className={`gate-list__icon gate-list__icon--${item.status}`}>{item.status === 'accepted' ? <CheckCircle2 size={17} /> : item.status === 'rework' ? <AlertTriangle size={17} /> : <ShieldCheck size={17} />}</span>
-                    <span><strong>{item.title}</strong><small>{item.zone} · {item.photoWaiver ? 'Решение руководителя · ' + item.photoWaiver.actor : item.requiredShots.length ? 'Фото · '+item.photos.length+' из '+item.requiredShots.length : item.photos.length ? 'Фото · '+item.photos.length : 'Требования к фото не заданы'}</small></span>
+                    <span><strong>{item.title}</strong><small>{item.zone} · {pendingAfterAcceptance(selected, item) ? 'Этап принят · сверка подтверждений в разделе «Качество»' : item.photoWaiver ? 'Решение руководителя · ' + item.photoWaiver.actor : item.requiredShots.length ? 'Фото · '+item.photos.length+' из '+item.requiredShots.length : item.photos.length ? 'Фото · '+item.photos.length : 'Требования к фото не заданы'}</small></span>
                   </div>
                 ))}
               </div>

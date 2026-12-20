@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { applyStageControl } from '../src/application/stage-control.ts';
-import { validateStageControl, canWaivePhoto } from '../src/domain/construction/stage-validation.js';
+import { buildStages } from '../src/seed.ts';
+import { validateStageControl, canWaivePhoto, plannedShots, pendingAfterAcceptance, inspectionHint } from '../src/domain/construction/stage-validation.js';
 import type { ConstructionSnapshot } from '../src/domain/contexts.ts';
 
 const now = '2026-12-16T12:00:00Z';
@@ -87,4 +88,41 @@ test('preparation without a shot list requires an explicit decision, not a compl
     assert.equal(next.checkpoints[0].photoWaiver?.reason, reason);
     assert.equal(next.checkpoints[0].photos.length, 0);
   }
+});
+
+test('each standard stage has a plan, the saved record and manual requirements take precedence', () => {
+  for (const stage of buildStages('2026-03-01','2026-10-30')) {
+    const point = {...fixture().checkpoints[0], stageId:stage.id, requiredShots:[] as string[]};
+    const before = structuredClone(point);
+    const plan = plannedShots(stage, point);
+    assert.ok(plan.length > 0, stage.name);
+    assert.equal(new Set(plan).size, plan.length);
+    assert.deepEqual(point, before);
+    assert.match(inspectionHint(stage, point), /Добавьте фото/);
+    assert.deepEqual(plannedShots(stage, {...point,requiredShots:['По проекту']}), ['По проекту']);
+    assert.deepEqual(plannedShots(stage, {...point,measurement:'Результат записан'}), []);
+    const accepted = {...stage,status:'accepted' as const};
+    assert.equal(pendingAfterAcceptance(accepted,point),true);
+    assert.deepEqual(plannedShots(accepted,point),[]);
+    assert.equal(pendingAfterAcceptance(accepted,{...point,status:'rework'}),false);
+  }
+});
+test('automatic list is pinned with first photos, a different list cannot be imposed by foreman', () => {
+  const s = fixture();
+  s.checkpoints[0].requiredShots = [];
+  const n = structuredClone(s);
+  n.checkpoints[0].requiredShots = plannedShots(s.stages[0],s.checkpoints[0]);
+  const worker = {role:'foreman' as const, name:'Прораб'};
+  assert.ok(validateStageControl(s,structuredClone(n),worker,now));
+  n.checkpoints[0].photos.push({id:'i',name:'Фото',capturedAt:now,fileKey:'one/quality/p/photo.jpg'});
+  assert.equal(validateStageControl(s,structuredClone(n),worker,now),null);
+  n.checkpoints[0].requiredShots = ['Другой кадр'];
+  assert.ok(validateStageControl(s,n,worker,now));
+});
+test('the reason and the missing frame are explicit, waived inspection is a separate choice', () => {
+  const s = fixture(), p = s.checkpoints[0], stage = s.stages[0];
+  assert.match(inspectionHint(stage,p,'waive','  '),/основание/);
+  assert.equal(inspectionHint(stage,p,'waive','Осмотр'),'');
+  assert.match(inspectionHint({...stage,name:'Фундамент'},p), /Общий вид/);
+  assert.match(inspectionHint(stage,{...p,status:'rework'}), /Качество/);
 });

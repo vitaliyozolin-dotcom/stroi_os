@@ -1,3 +1,4 @@
+import { plannedShots } from '../../src/domain/construction/stage-validation.js';
 import { addCalendarDays, isoDate } from '../lib/date.js';
 import { clean } from '../lib/validation.js';
 import { missingQualityShots, qualityShotTemplate, qualityRequestStillNeeded } from './project-coordinator.js';
@@ -147,6 +148,12 @@ export const applyBattleAutomations = (previous, next, actor) => {
     const stage = (next.stages ?? []).find(item => item.id === checkpoint.stageId);
     const taskId = `auto-photo-${checkpoint.id}`;
     const existing = next.tasks.find(task => task.id === taskId);
+    const previousStage = beforeStages.get(checkpoint.stageId);
+    if (stage && ['in_progress','awaiting_inspection'].includes(stage.status) && previousStage?.status !== stage.status
+        && checkpoint.status === 'pending' && !checkpoint.requiredShots?.length) {
+      const shots = plannedShots(stage, checkpoint);
+      if (shots.length) checkpoint.requiredShots = shots;
+    }
     const missing = missingQualityShots(checkpoint);
     if (qualityRequestStillNeeded(next, checkpoint.id)) {
       const assignee = activeAutomationUser(next, checkpoint.assignee || stage?.responsible);
@@ -162,7 +169,7 @@ export const applyBattleAutomations = (previous, next, actor) => {
         links: { stageId: checkpoint.stageId, checkpointId: checkpoint.id } });
       const task = next.tasks.find(row => row.id === taskId);
       if (task) task.description = `Нужны: ${missing.join('; ')}. Фото не заменяют техническую приёмку.`;
-    } else if (existing && !['done', 'canceled', 'review'].includes(existing.status) && (!missing.length || checkpoint.status === 'accepted')) {
+    } else if (existing && !['done', 'canceled', 'review'].includes(existing.status) && (checkpoint.status === 'accepted' || checkpoint.requiredShots?.length > 0 && !missing.length)) {
       existing.status = existing.reviewerId ? 'review' : 'done'; existing.completedAt = existing.reviewerId ? undefined : now; existing.updatedAt = now;
       existing.completionNote = 'Необходимые фотографии получены. Техническая приёмка выполняется отдельно.';
       existing.history = [...(existing.history ?? []), { id: crypto.randomUUID(), timestamp: now, actor: 'ИКИОМА ОС', kind: existing.reviewerId ? 'status' : 'completed', text: existing.completionNote }];

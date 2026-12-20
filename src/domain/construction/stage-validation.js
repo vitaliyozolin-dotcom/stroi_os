@@ -3,6 +3,51 @@ import { stageGaps, stageCanStart, stageDependencyIssue } from './stage-control.
 import { validateScheduleReview } from './schedule-validation.js';
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const text = (v) => typeof v === 'string' ? v.trim() : '';
+export const qualityShotTemplate = stage => {
+  const name = `${stage?.name ?? ''} ${stage?.shortName ?? ''}`.toLocaleLowerCase('ru');
+  if (/подготовка (участка|площадки|стройплощадки)|расчистка/u.test(name))
+    return ['Общий вид подготовленного участка', 'Подъезд и площадка для материалов'];
+  if (/доставк|поставк|при[её]мка материалов/u.test(name) && !/сборк|монтаж|устройств/u.test(name))
+    return ['Общий вид поставки', 'Маркировка и состояние материалов'];
+  if (/пусконалад|испытани/u.test(name)) return ['Оборудование и маркировка', 'Результаты испытаний по проекту'];
+  if (/сдача (дома|объекта)|передача ключ/u.test(name)) return ['Общий вид дома', 'Готовые помещения', 'Инженерное оборудование при передаче'];
+  if (/окна|окон |оконн|двер/u.test(name) && !/сборк|фундамент/u.test(name))
+    return ['Общий вид проёмов', 'Монтажные швы и примыкания', 'Откосы и отливы'];
+  if (/утеплен|теплоизоляц/u.test(name)) return ['Утепление до зашивки', 'Стыки и примыкания', 'Толщина слоя с мерной шкалой'];
+  if (/фундамент|сва[ийя]/u.test(name)) return ['Общий вид фундамента', 'Узлы и соединения основания', 'Контроль отметок и геометрии'];
+  if (/кровл|крыш/u.test(name) && !/перекрыт/u.test(name)) return ['Общий вид кровли', 'Примыкания и проходки', 'Узлы крепления и водоотвода'];
+  if (/инженер|электр|водоснаб|канализ|отоплен/u.test(name)) return ['Трассы до закрытия конструкций', 'Соединения и маркировка', 'Результат предусмотренного испытания'];
+  if (/контур|перекрыт|обвяз|каркас|sip|сип/u.test(name)) return ['Общий вид конструкций', 'Узлы креплений и соединений', 'Скрываемые слои до закрытия'];
+  if (/отдел|фасад/u.test(name)) return ['Общий вид результата', 'Примыкания и качество поверхности'];
+  // Unknown work requires the engineer to define its own checklist, not seven invented requirements.
+  return [];
+};
+
+// Derive a plan without editing the saved record. Pin it on first upload or start.
+export function plannedShots(stage, point) {
+  const saved = point.requiredShots ?? [];
+  if (!stage || stage.status === 'accepted' || stage.id !== point.stageId || point.status === 'accepted'
+      || saved.length || point.photos?.length || text(point.measurement) || point.photoWaiver) return saved;
+  return qualityShotTemplate(stage);
+}
+
+export const pendingAfterAcceptance = (stage, point) =>
+  stage?.status === 'accepted' && stage.id === point.stageId && point.status === 'pending';
+
+export function inspectionHint(stage, point, mode, reason) {
+  if (point.status === 'rework') return 'Откройте «Качество» и отправьте исправления на проверку.';
+  if (mode === 'waive' && canWaivePhoto(stage, point)) return text(reason) ? '' : 'Укажите основание приёмки без фото.';
+  const shots = plannedShots(stage, point);
+  const left = shots.length - point.photos.length;
+  if (left > 0) return 'Добавьте фото (осталось ' + left + ')' +
+    (canWaivePhoto(stage, point) ? ' или выберите «Принять без фото».' : '. Следующий кадр — ' + shots[point.photos.length] + '.');
+  if (!shots.length && !text(point.measurement)) {
+    if (point.photos.length) return 'Фотографии без списка. Сверьте их с руководителем в разделе «Качество».';
+    return canWaivePhoto(stage, point) ? 'Задайте список кадров или выберите приёмку без фото.' : 'Задайте список кадров и сохраните его.';
+  }
+  return mode === 'evidence' ? '' : 'Проверьте подтверждения и поставьте отметку «Проверил».';
+}
+
 // Legacy records lack a reliable safety flag. Only allow routine, visible
 // operations. Unknown work, inspection points and measurements fail closed.
 function safeForException(stage, point) {
@@ -234,7 +279,11 @@ export function validateStageControl(previous, next, identity, now = new Date().
     }
     for (const before of previous.checkpoints ?? []) {
       const point = (next.checkpoints ?? []).find((p) => p.id === before.id);
-      if (!point || point.stageId !== before.stageId || !same(point.requiredShots, before.requiredShots) || point.status === 'accepted' && before.status !== 'accepted') return 'Условия контроля и приёмку изменяет управление.';
+      const automatic = identity.role === 'foreman' && before.status === 'pending' && !before.requiredShots?.length
+        && !before.photos?.length && point?.photos?.length > 0 && point.status === before.status
+        && point.photos.length <= (point.requiredShots?.length ?? 0)
+        && same(point.requiredShots, plannedShots(oldStages.get(before.stageId), before));
+      if (!point || point.stageId !== before.stageId || (!automatic && !same(point.requiredShots, before.requiredShots)) || point.status === 'accepted' && before.status !== 'accepted') return 'Условия контроля и приёмку изменяет управление.';
     }
   }
   return null;

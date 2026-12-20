@@ -1,3 +1,4 @@
+import { plannedShots, pendingAfterAcceptance } from '../domain/construction/stage-validation.js';
 import { inspectionCategory } from '../domain/construction/stage-validation.js';
 import { qualityUploader } from '../infrastructure/quality-upload';
 import { createQualityUseCases, checkpointSnapshot } from '../application/quality';
@@ -52,7 +53,12 @@ export function QualityPage({ state, role, actor, focusId, onChange }: { state: 
   const quality = createQualityUseCases(useModuleRepository(createConstructionRepository, state, onChange), { identity: { name: actor, role }, clock: systemClock, ids: runtimeIdGenerator });
   const uploadAbort = useRef<AbortController | null>(null);
   useEffect(() => () => { uploadAbort.current?.abort(); }, [state.project.id]);
-  const defaultCheckpoint = state.checkpoints.find((item) => item.status === 'in_review') ?? state.checkpoints[0];
+  const records = useMemo(() => state.checkpoints.map(point => {
+    const stage = state.stages.find(row => row.id === point.stageId);
+    return { ...point, requiredShots: plannedShots(stage, point), reconciliation: pendingAfterAcceptance(stage, point) };
+  }), [state.checkpoints, state.stages]);
+  const active = records.filter(p => !p.reconciliation);
+  const defaultCheckpoint = active.find(p => p.status === 'in_review') ?? active[0] ?? records[0];
   const [selectedId, setSelectedId] = useState(defaultCheckpoint?.id ?? '');
   const [filter, setFilter] = useState<'all' | CheckpointStatus>('all');
   const [requirePhotos, setRequirePhotos] = useState(false);
@@ -73,8 +79,8 @@ export function QualityPage({ state, role, actor, focusId, onChange }: { state: 
   useEffect(() => () => {
     Object.values(previewUrlsRef.current).forEach((url) => URL.revokeObjectURL(url));
   }, []);
-  const selected = state.checkpoints.find((item) => item.id === selectedId) ?? defaultCheckpoint;
-  const visible = useMemo(() => state.checkpoints.filter((item) => filter === 'all' || item.status === filter), [filter, state.checkpoints]);
+  const selected = records.find((item) => item.id === selectedId) ?? defaultCheckpoint;
+  const visible = records.filter(item => filter === 'all' || item.status === filter);
 
   if (!selected) {
     return (
@@ -99,7 +105,7 @@ export function QualityPage({ state, role, actor, focusId, onChange }: { state: 
 
   const selectedStage = state.stages.find((stage) => stage.id === selected.stageId);
 
-  const updateCheckpoint = (patch: Partial<typeof selected>, activityText?: string, tone: 'neutral' | 'positive' | 'warning' = 'neutral') => {
+  const updateCheckpoint = (patch: Partial<AppState['checkpoints'][number]>, activityText?: string, tone: 'neutral' | 'positive' | 'warning' = 'neutral') => {
     const result = quality.update({ checkpointId: selected.id, expected: checkpointSnapshot(state, selected.id), patch, summary: activityText, tone });
     if (!result.ok) setUploadMessage(result.error);
   };
@@ -155,11 +161,12 @@ export function QualityPage({ state, role, actor, focusId, onChange }: { state: 
           <h1>Контроль качества</h1>
           <p>Фото по текущим работам запрашиваются у ответственного. Здесь — проверка результата и замечания.</p>
         </div>
-        <div className="quality-head-stat"><ShieldCheck size={21} /><span><small>Принято без замечаний</small><strong>{state.checkpoints.filter((item) => item.status === 'accepted').length} из {state.checkpoints.length}</strong></span></div>
+        <div className="quality-head-stat"><ShieldCheck size={21} /><span><small>Принято контрольных точек</small><strong>{active.filter(item => item.status === 'accepted').length}{active.length > 0 && ' из ' + active.length}</strong></span></div>
       </section>
 
+      {records.length > active.length && <div className="operations-context" role="status"><span>Сверка по принятым этапам · {records.length - active.length}. Эти точки сохранены отдельно от текущих проверок. Повторно принимать работы не нужно.</span></div>}
       <section className="operations-summary">
-        <article><small>Ожидают фото</small><strong>{state.checkpoints.filter(point => point.status !== 'accepted' && point.photos.length < point.requiredShots.length).length}</strong><span>По списку конкретной работы</span></article>
+        <article><small>Ожидают фото</small><strong>{active.filter(point => point.status !== 'accepted' && point.photos.length < point.requiredShots.length).length}</strong><span>По списку конкретной работы</span></article>
         <article><small>На приёмке</small><strong>{state.checkpoints.filter(point => point.status === 'in_review').length}</strong><span>Нужно решение проверяющего</span></article>
         <article><small>Замечания</small><strong>{state.checkpoints.filter(point => point.status === 'rework').length}</strong><span>Исправление и повторная проверка</span></article>
       </section>
@@ -180,9 +187,9 @@ export function QualityPage({ state, role, actor, focusId, onChange }: { state: 
                 <button type="button" className={`checkpoint-row ${checkpoint.id === selected.id ? 'checkpoint-row--selected' : ''}`} key={checkpoint.id} onClick={() => { setSelectedId(checkpoint.id); setUploadMessage(''); }}>
                   <span className={`checkpoint-row__icon checkpoint-row__icon--${checkpoint.status}`}>{checkpoint.status === 'accepted' ? <CheckCircle2 size={19} /> : checkpoint.status === 'rework' ? <AlertTriangle size={19} /> : checkpoint.status === 'in_review' ? <Eye size={19} /> : <Camera size={19} />}</span>
                   <span className="checkpoint-row__body">
-                    <span className="checkpoint-row__title"><strong>{checkpoint.title}</strong><StatusBadge label={checkpointLabels[checkpoint.status]} tone={checkpointTone(checkpoint.status)} /></span>
+                    <span className="checkpoint-row__title"><strong>{checkpoint.title}</strong><StatusBadge label={checkpoint.reconciliation ? 'Сверка' : checkpointLabels[checkpoint.status]} tone={checkpointTone(checkpoint.status)} /></span>
                     <small>{stage?.shortName} · {checkpoint.zone}</small>
-                    <span className="checkpoint-row__progress">{checkpoint.photoWaiver ? <em>Решение руководителя</em> : checkpoint.requiredShots.length > 0 ? <><ProgressBar value={completeness} tone={checkpoint.status === 'rework' ? 'red' : 'green'} /><em>{checkpoint.photos.length}/{checkpoint.requiredShots.length}</em></> : <em>{checkpoint.photos.length ? "Загружено фото · "+checkpoint.photos.length : "Список кадров не задан"}</em>}</span>
+                    <span className="checkpoint-row__progress">{checkpoint.reconciliation ? <em>Этап принят · фото в архиве {checkpoint.photos.length}</em> : checkpoint.photoWaiver ? <em>Решение руководителя</em> : checkpoint.requiredShots.length > 0 ? <><ProgressBar value={completeness} tone={checkpoint.status === 'rework' ? 'red' : 'green'} /><em>{checkpoint.photos.length}/{checkpoint.requiredShots.length}</em></> : <em>{checkpoint.photos.length ? "Загружено фото · "+checkpoint.photos.length : "Список кадров не задан"}</em>}</span>
                   </span>
                 </button>
               );
@@ -193,7 +200,7 @@ export function QualityPage({ state, role, actor, focusId, onChange }: { state: 
         <article className="panel checkpoint-detail">
           <div className="checkpoint-detail__head">
             <div><span className="eyebrow">{selectedStage?.name} · {selected.zone}</span><h2>{selected.title}</h2></div>
-            <StatusBadge label={checkpointLabels[selected.status]} tone={checkpointTone(selected.status)} />
+            <StatusBadge label={selected.reconciliation ? 'Сверка' : checkpointLabels[selected.status]} tone={checkpointTone(selected.status)} />
           </div>
           <div className="checkpoint-detail__people">
             <span><UserRound size={16} /><small>Исполнитель</small><strong>{selected.assignee || 'Не назначен'}</strong></span>
@@ -204,18 +211,22 @@ export function QualityPage({ state, role, actor, focusId, onChange }: { state: 
           {selected.status === 'rework' && <div className="quality-warning"><AlertTriangle size={19} /><div><strong>Возвращено на доработку</strong><p>{selected.note}</p></div></div>}
           {selected.measurement && <div className="measurement-card"><Ruler size={19} /><div><small>Контрольный замер</small><strong>{selected.measurement}</strong>{selected.status === 'accepted' && <span><Check size={14} /> подтверждено</span>}</div></div>}
 
-          {!selected.photoWaiver && selected.requiredShots.length === 0 && <div className="quality-warning"><AlertTriangle size={19} /><div><strong>Нужен список проверки</strong><p>Руководитель определяет нужные кадры для этой работы. Пустой список не означает, что контроль пройден.</p></div></div>}
-          {role === 'management' && selected.status !== 'accepted' && selected.photos.length === 0 && <button type="button" className="button button--secondary" onClick={() => { setRequirePhotos(inspectionCategory(selectedStage,selected) === 'required'); setChecklistText(selected.requiredShots.join('\n')); setChecklistError(''); setChecklistOpen(true); }}>Настроить список кадров</button>}
-          {state.tasks.some(task => task.id === `auto-photo-${selected.id}` && !['done', 'canceled'].includes(task.status)) && <div className="operations-context"><Camera size={18} /><span>Задача собрать фото создана для ответственного. Доставка запроса зависит от подключённого канала.</span></div>}
+          {selected.reconciliation && <div className="operations-context"><span>Этап уже принят. Подтверждение этой точки не зафиксировано. Сохранено фото · {selected.photos.length}. Не учитывается как новая заявка.</span></div>}
+          {!selected.reconciliation && !selected.photoWaiver && !selected.measurement?.trim() && selected.requiredShots.length === 0 && <div className="quality-warning"><AlertTriangle size={19} /><div><strong>Нужен список проверки</strong><p>Руководитель определяет нужные кадры для этой работы. Пустой список не означает, что контроль пройден.</p></div></div>}
+          {role === 'management' && !selected.reconciliation && selected.status !== 'accepted' && selected.photos.length === 0 && <button type="button" className="button button--secondary" onClick={() => { setRequirePhotos(inspectionCategory(selectedStage,selected) === 'required'); setChecklistText(selected.requiredShots.join('\n')); setChecklistError(''); setChecklistOpen(true); }}>Настроить список кадров</button>}
+          {!selected.reconciliation && state.tasks.some(task => task.id === `auto-photo-${selected.id}` && !['done', 'canceled'].includes(task.status)) && <div className="operations-context"><Camera size={18} /><span>Задача собрать фото создана для ответственного. Доставка запроса зависит от подключённого канала.</span></div>}
+          {!selected.reconciliation && !selected.photoWaiver && selected.requiredShots.length > 0 && <>
           <div className="evidence-head">
             <div><strong>Фотофиксация</strong><span>{selected.requiredShots.length ? completedShots + ' из ' + selected.requiredShots.length + ' обязательных кадров' : 'Список кадров не задан'}</span></div>
             {!selected.photoWaiver && <strong>{Math.round(completionPercent)}%</strong>}
           </div>
           <ProgressBar value={completionPercent} tone={selected.status === 'rework' ? 'red' : 'green'} />
 
+          </>}
           <div className="evidence-grid">
             {selected.requiredShots.map((shot, index) => {
               const photo = selected.photos[index];
+              if (!photo && (selected.reconciliation || selected.photoWaiver)) return null;
               const source = photo ? photoUrl(photo) : '';
               return (
                 <div className={`evidence-tile ${photo ? 'evidence-tile--filled' : ''}`} key={`${selected.id}-${shot}`}>
@@ -229,9 +240,12 @@ export function QualityPage({ state, role, actor, focusId, onChange }: { state: 
 
           {selected.submittedAt && <div className="submission-meta"><Clock3 size={15} /> Отправлено {formatDateTime(selected.submittedAt)}{selected.acceptedAt ? ` · принято ${formatDateTime(selected.acceptedAt)}` : ''}</div>}
 
-          {role !== 'client' && selected.status !== 'accepted' && (
+          {role !== 'client' && !selected.reconciliation && selected.status !== 'accepted' && (
             <div className="quality-actions">
-              <label className={`button button--secondary ${uploading ? 'button--disabled' : ''}`}><Images size={17} /> {uploading ? 'Загружаем…' : 'Добавить фото'}<input hidden disabled={uploading} type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(event) => { void uploadFiles(event.target.files); event.target.value = ''; }} /></label>
+              {!canSubmit && selected.requiredShots.length > 0 && <small role="status">Для проверки добавьте ещё {selected.requiredShots.length - completedShots} фото. Следующий кадр — {selected.requiredShots[completedShots]}.</small>}
+              {selectedStage?.status === 'awaiting_inspection' && role === 'management' && !canSubmit && inspectionCategory(selectedStage,selected) === 'visual' && <small>Для решения без фото откройте «График строительства» → этап → «Принять этап».</small>}
+              {role === 'foreman' && selected.status === 'in_review' && <small>Отчёт уже отправлен. Дождитесь решения проверяющего.</small>}
+              {selected.requiredShots.length > 0 && (!canSubmit || selected.status === 'rework') && <label className={`button button--secondary ${uploading ? 'button--disabled' : ''}`}><Images size={17} /> {uploading ? 'Загружаем…' : 'Добавить фото'}<input hidden disabled={uploading} type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(event) => { void uploadFiles(event.target.files); event.target.value = ''; }} /></label>}
               {uploadMessage && <span className="upload-message" role="status" aria-live="polite">{uploadMessage}</span>}
               {role === 'foreman' && <button className="button button--primary" type="button" disabled={!canSubmit || selected.status === 'in_review'} onClick={submitForReview}><Send size={17} /> {selected.status === 'in_review' ? 'Отчёт на проверке' : 'Отправить на проверку'}</button>}
               {role === 'management' && selected.status === 'in_review' && <div className="action-pair"><button className="button button--danger-soft" type="button" onClick={returnForRework}><RotateCcw size={17} /> Вернуть</button><button className="button button--primary" type="button" disabled={!canSubmit} onClick={accept}><Check size={17} /> Принять</button></div>}
