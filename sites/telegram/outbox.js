@@ -7,15 +7,21 @@ const TELEGRAM_OUTBOX_RETRY_MS = 30_000;
 
 const changes = (result) => Number(result?.meta?.changes ?? result?.changes ?? 0);
 
-export const queueTelegramMessage = async (db, chatId, text, options = {}, stableId = '') => {
+export const prepareTelegramMessage = (db, chatId, text, options = {}, stableId = '') => {
   const id = clean(stableId, 180) || `telegram-outbox-${crypto.randomUUID()}`;
   const now = new Date().toISOString();
-  await db.prepare(`
+  const statement = db.prepare(`
     INSERT INTO telegram_outbox (
       id, chat_id, text, options_json, status, attempts, last_error, created_at, updated_at
     ) VALUES (?, ?, ?, ?, 'pending', 0, NULL, ?, ?)
     ON CONFLICT(id) DO NOTHING
-  `).bind(id, String(chatId), text, JSON.stringify(options ?? {}), now, now).run();
+  `).bind(id, String(chatId), text, JSON.stringify(options ?? {}), now, now);
+  return {id,statement};
+};
+
+export const queueTelegramMessage = async (db, chatId, text, options = {}, stableId = '') => {
+  const {id,statement} = prepareTelegramMessage(db,chatId,text,options,stableId);
+  await statement.run();
   return id;
 };
 

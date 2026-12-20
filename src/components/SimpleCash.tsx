@@ -32,8 +32,8 @@ export function SimpleCash(props: Props & {escrowOpen: boolean; onCloseEscrow: (
   const todayKey=financeToday();
   const reconciliation = role === 'management' ? ledgerEffect(state, {today: todayKey}).warnings : [];
   const undated = cash.rows.filter(row=>!row.date);
-  const openingMissing = !state.treasury?.enabled || !state.treasury.accounts.length ||
-    state.treasury.accounts.some(account => !account.opening?.confirmed || account.opening.asOf > todayKey);
+  const summary = role==='management' ? financeWorkspaceSummary(state,todayKey) : null;
+  const openingMissing = summary?.availableCashCents == null;
   const reviewTasks = state.tasks.filter(t => !['done','canceled'].includes(t.status) && /свести|сверить|сверка|взаимозач[её]т/i.test(t.title));
   const deposit = state.project.funding?.escrow?.deposited;
   const isEscrow = state.project.funding?.route === 'escrow' || state.project.lifecycle?.usesEscrow === 'yes' || props.escrowOpen;
@@ -42,18 +42,21 @@ export function SimpleCash(props: Props & {escrowOpen: boolean; onCloseEscrow: (
   const blockers = isEscrow && role === 'management' ? escrowFundingBlockers(state) : [];
   return <section className="simple-cash">
     <header><small>{projectDisplayName(state.project)}</small><h1>Деньги проекта</h1></header>
-    {props.onCalendar && role==='management' && <FundingBrief state={state} today={todayKey} summary={financeWorkspaceSummary(state,todayKey)} onOpen={props.onCalendar}/>}
+    {props.onCalendar && summary && <FundingBrief state={state} today={todayKey} summary={summary} onOpen={props.onCalendar}/>}
     <div className="cash-totals"><div><span><ArrowDownLeft size={16}/> Пришло</span><strong>{money(cash.received / 100)}</strong></div>
       <div><span><ArrowUpRight size={16}/> Ушло</span><strong>{money(cash.spent / 100)}</strong></div></div>
+    <small>Разница поступлений и расходов · {money((cash.received-cash.spent)/100)}. Остаток по счетам считается отдельно.</small>
+    {role==='coordinator' && !state.treasury?.accounts.some(a=>a.id!==state.project.funding?.escrowAccountId) && <p>Для ввода платежей руководителю нужно добавить расчётный счёт или кассу.</p>}
     {role==='coordinator' && <p>Можно вносить новые поступления и расходы. Исправления проводит руководитель.</p>}
     {(role === 'management' || (role==='coordinator' && state.treasury?.accounts.some(a=>a.id!==state.project.funding?.escrowAccountId))) && <div className="cash-actions"><button type="button" className="button button--primary" onClick={()=>setKind('receipt')}><Plus size={16}/>Поступление</button>
       <button type="button" className="button button--secondary" onClick={()=>setKind('payment')}><Plus size={16}/>Расход</button></div>}
     {role === 'management' && state.financeLedger?.receiptCorrections?.map(item =>
       <p className="ledger-note" key={item.duplicateId}>{item.reason}</p>)}
-    {role === 'management' && (openingMissing || undated.length > 0 || reconciliation.length > 0 || reviewTasks.length > 0) &&
+    {role === 'management' && (openingMissing || !!summary?.cashWarnings?.length || undated.length > 0 || reconciliation.length > 0 || reviewTasks.length > 0) &&
       <details className="cash-list" style={{overflowWrap:'anywhere'}}>
         <summary style={{cursor:'pointer'}}>Сверка денег{openingMissing ? ' · остаток не подтверждён' : ''}{reconciliation.length ? ' · замечаний ' + reconciliation.length : ''}</summary>
         {openingMissing && <p>«Пришло» и «Ушло» показывают движение денег. Для расчёта остатка подтвердите начальные суммы по счетам в планировании.</p>}
+        {!!summary?.cashWarnings?.length && <details><summary>Что проверить в платёжном календаре · {summary.cashWarnings.length}</summary><ul>{summary.cashWarnings.map((w,i)=><li key={i}>{w}</li>)}</ul></details>}
         {undated.length>0 && <p>Операции без даты оплаты · {undated.length} на {money(undated.reduce((sum,row)=>sum+row.cents,0)/100)}. Включены в общий итог, но не в периоды календаря. Для сверки откройте «Операции» и выберите записи без даты.</p>}
         {reviewTasks.map(t => <p key={t.id}>{t.title} · {t.assigneeName || 'Ответственный не назначен'}</p>)}
         {reconciliation.length > 0 && <><p>Перед распределением проверьте, есть ли платёж в реестре. Повторно вносить его не нужно.</p>

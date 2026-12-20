@@ -8,6 +8,7 @@ import { formatDate } from '../presentation/formatting';
 import { Modal } from './Ui';
 import { EntryHelp } from './EntryHelp';
 import './daily.css';
+import { supplyTiming } from '../domain/supply-timing';
 
 type Row = [string,string,PageId,string?];
 export function Daily({state,role,today,userId,actor,onNavigate}:{
@@ -25,7 +26,7 @@ export function Daily({state,role,today,userId,actor,onNavigate}:{
     if(!manager && !mine) continue;
     const label=mine?'Моя задача':t.assigneeName || 'Без исполнителя';
     if(t.dueDate && t.dueDate<=today) due.push([t.title,(t.dueDate<today?'Просрочено · '+formatDate(t.dueDate):'Сегодня')+' · '+label,'tasks',t.id]);
-    if(!t.dueDate || !t.assigneeId) gaps.push([t.title,[!t.dueDate?'Укажите срок':'',!t.assigneeId?'Уточните исполнителя':''].filter(Boolean).join(' · '),'tasks',t.id]);
+    if(!t.dueDate || !t.assigneeId) gaps.push([t.title,[!t.dueDate?'Укажите срок':'',!t.assigneeId?(t.assigneeName?.trim() ? 'Назначьте внутреннего ответственного · '+t.assigneeName : 'Уточните исполнителя'):''].filter(Boolean).join(' · '),'tasks',t.id]);
     if(manager && t.status==='review') checks.push([t.title,'Проверить результат задачи','tasks',t.id]);
   }
   for(const s of state.stages){
@@ -38,7 +39,8 @@ export function Daily({state,role,today,userId,actor,onNavigate}:{
   }
   for(const x of state.procurement){
     if(['issued','accepted'].includes(x.status)||(!manager && x.owner!==actor))continue;
-    if(x.risk || x.neededBy && x.neededBy<=today) checks.push([x.item,x.risk||'Проверить поставку · '+formatDate(x.neededBy),'procurement',x.id]);
+    const timing = supplyTiming(x,state.stages.find(s=>s.id===x.stageId));
+    if(x.risk || timing || x.neededBy && x.neededBy<=today) checks.push([x.item,x.risk||timing||'Проверить поставку · '+formatDate(x.neededBy),'procurement',x.id]);
     if(!x.neededBy || !x.owner?.trim())gaps.push([x.item,[!x.neededBy?'Нет даты поставки':'',!x.owner?.trim()?'Нет ответственного':''].filter(Boolean).join(' · '),'procurement',x.id]);
   }
   const add:Row[]=[];

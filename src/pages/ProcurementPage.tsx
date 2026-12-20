@@ -28,6 +28,7 @@ import { Field, MetricCard, Modal, SectionHeader, StatusBadge } from '../compone
 import { CounterpartyModal } from '../components/CounterpartyModal';
 
 const statusOrder: ProcurementStatus[] = ['need', 'rfq', 'ordered', 'in_transit', 'delivered', 'accepted', 'issued'];
+import { supplyTiming } from '../domain/supply-timing';
 const statusLabels: Record<ProcurementStatus, string> = {
   need: 'Потребность',
   rfq: 'Сбор цен',
@@ -85,7 +86,8 @@ export function ProcurementPage({ state, role, actor, focusId, onChange }: { sta
     }
     const result = new Map<string,string>();
     for (const item of state.procurement) {
-      const issues = [item.risk];
+      const issues = ['accepted','issued'].includes(item.status) ? [] :
+        [item.risk, supplyTiming(item,state.stages.find(s=>s.id===item.stageId))];
       if (!['accepted','issued'].includes(item.status)) {
         if(item.neededBy && item.neededBy<today && item.status!=='delivered') issues.push('Срок поставки прошёл');
         if(item.quantityKnown===false || !item.quantity) issues.push('Уточнить количество');
@@ -96,7 +98,7 @@ export function ProcurementPage({ state, role, actor, focusId, onChange }: { sta
       if (message) result.set(item.id,message);
     }
     return result;
-  }, [state.procurement, today, role]);
+  }, [state.procurement, state.stages, today, role]);
   const visibleItems = useMemo(() => state.procurement.filter((item) => {
     if (filter === 'soon' && (['accepted', 'issued'].includes(item.status) || item.neededBy && item.neededBy > dateAfterDays(14))) return false;
     if (statusFilter && item.status !== statusFilter) return false;

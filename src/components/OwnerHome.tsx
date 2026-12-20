@@ -26,7 +26,8 @@ export function OwnerHome({state,today,onNavigate,onOpenProjects}:{
   const {project,stages} = state;
   const route = overviewRoute(state,today);
   const planned = stages.find(s=>s.schedule?.kind!=='summary' && s.status!=='accepted' && !s.actualEnd && !s.completedOn && s.planStart && s.planStart<=today && s.planEnd && s.planEnd>=today);
-  const work = route.current?.kind==='work' || route.message ? undefined : planned;
+  const checking = stages.find(s=>s.status==='awaiting_inspection' && s.schedule?.kind!=='summary');
+  const work = checking || route.current?.kind==='work' || route.message ? undefined : planned;
   const focus = route.current ?? route.next;
   const area = costArea(project);
   const lines = effectiveBudgetLines(state);
@@ -50,12 +51,12 @@ export function OwnerHome({state,today,onNavigate,onOpenProjects}:{
     <div className="oa-cover">
       <button onClick={onOpenProjects}>{project.code}{area>0 ? ' · Застройка '+area.toLocaleString('ru-RU')+' м²' : ' · Уточнить площадь'} <ChevronDown size={16}/></button>
       <button onClick={()=>onNavigate('project')} className="oa-name">{projectDisplayName(project)}</button>
-      <button onClick={()=>onNavigate('schedule')}>{work ? 'Стройка · '+(work.shortName||work.name)+' по плану · до '+day(work.planEnd) :
+      <button onClick={()=>onNavigate('schedule',checking?.id)}>{checking ? 'На приёмке · '+(checking.shortName || checking.name) : work ? 'Стройка · '+(work.shortName||work.name)+' по плану · до '+day(work.planEnd) :
         route.message || focus?.title || 'График работ'} <ChevronRight size={16}/></button>
     </div>
     <div className="oa-unit">
       {work && route.current?.kind==='milestone' && <button onClick={()=>onNavigate('project')}>Сделка · {route.current.title}<ChevronRight size={16}/></button>}
-      <button onClick={()=>onNavigate('schedule')}><span className="oa-dot"/>{work ? (work.actualStart ? 'Начало отмечено · '+day(work.actualStart) : (work.shortName||work.name)+' · старт не подтверждён') :
+      <button onClick={()=>onNavigate('schedule')}><span className="oa-dot"/>{checking ? route.message || 'Проверить результат' : work ? (work.actualStart ? 'Начало отмечено · '+day(work.actualStart) : (work.shortName||work.name)+' · старт не подтверждён') :
         route.current?.kind==='work' ? stageStatusLabel[route.current.status as keyof typeof stageStatusLabel] : focus?.status || 'Открыть график'}<ChevronRight size={16}/></button>
       <button className="oa-split" onClick={()=>setDetail(true)}><span><small>Смета за м²</small><b>{per(total)}</b></span>
         <span><small>Принято за м²</small><b>{per(actual())}</b></span>

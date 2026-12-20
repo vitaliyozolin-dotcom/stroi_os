@@ -69,7 +69,10 @@ export function MarketingPage({ salesOnly, isOwner, state, actor, role, focusId,
   const [form, setForm] = useState({ name: '', phone: '', email: '', source: 'manual' as LeadSource, budget: '', houseArea: '', region: '', landStatus: 'unknown' as NonNullable<Lead['landStatus']>, mortgageStatus: 'unknown' as NonNullable<Lead['mortgageStatus']>, nextAction: 'Позвонить и квалифицировать заявку', nextActionAt: '', owner: actor, projectManager: '', notes: '' });
 
   type LinkRef = {id:string;project:string;title:string;linked:boolean};
-  const [inbox, setInbox] = useState<{incoming:Lead[]; raw:unknown[]; links:LinkRef[]} | null>(null);
+  const [includeTests,setIncludeTests] = useState(false);
+  const scope = JSON.stringify([state.project.id,actor,!!isOwner,!!salesOnly]);
+  const [loaded, setInbox] = useState<{scope:string; incoming:Lead[]; raw:unknown[]; links:LinkRef[]} | null>(null);
+  const inbox = loaded?.scope === scope ? loaded : null;
   useEffect(() => {
     if (!isOwner && !salesOnly) return;
     const controller = new AbortController();
@@ -79,29 +82,34 @@ export function MarketingPage({ salesOnly, isOwner, state, actor, role, focusId,
       const body = await response.json();
       const parsed = prepareWebsiteLeads(body, [], actor);
       if (!parsed.ok || !Array.isArray(body.links)) throw Error();
-      if (!controller.signal.aborted) setInbox({incoming:parsed.incoming,raw:body.leads,links:body.links});
+      if (!controller.signal.aborted) setInbox({scope,incoming:parsed.incoming,raw:body.leads,links:body.links});
     }).catch(() => { if (!controller.signal.aborted) setImportError('Не удалось загрузить заявки сайта.'); });
     return () => controller.abort();
   }, [state.project.id, importAttempt, isOwner, salesOnly, actor]);
   const attach = (lead:Lead) => {
     if (!inbox || inbox.links.some(row => row.id === lead.id) || state.leads.some(row => row.id === lead.id)) return;
     const leads = inbox.raw.filter(item => (item as {id:string}).id === lead.id);
+    const managers = state.settings.users.filter(u=>u.status==='active' && u.role==='sales');
     const result = latest.current.execute({action:'import',projectId:state.project.id,
+      manager:managers.length===1 && !isTest(lead) ? managers[0].name : undefined,
       response:{leads}});
     if (!result.ok) setImportError(result.error);
     else setSelectedId(lead.id);
   };
   const sharedIds = new Set(inbox?.incoming.map(row => row.id));
-  const projectLeads = state.leads.filter(lead => !sharedIds.has(lead.id) || lead.projectId || state.project.lifecycle?.sourceLeadId === lead.id ||
+  const isTest = (lead:Lead) => /^(?:тест|test)(?:\s|$|[-_0-9])/iu.test(lead.name.trim());
+  const scopedLeads = state.leads.filter(lead => !sharedIds.has(lead.id) || lead.projectId || state.project.lifecycle?.sourceLeadId === lead.id ||
     !inbox?.links.some(row => row.id === lead.id && row.project !== state.project.id));
 
   useEffect(() => {
     if (focusId && state.leads.some((lead) => lead.id === focusId)) setSelectedId(focusId);
   }, [focusId, state.leads]);
 
+  const tests = scopedLeads.filter(isTest);
+  const projectLeads = includeTests ? scopedLeads : scopedLeads.filter(lead=>!isTest(lead));
   const isActive = (lead: Lead) => !['won', 'escrow_funded', 'lost', 'deferred'].includes(lead.stage);
-  const gaps = (lead:Lead) => isActive(lead) ? [!lead.owner?.trim() && 'Нет ответственного', !lead.nextActionAt ? 'Нет срока' : Date.parse(lead.nextActionAt)<Date.now() ? 'Срок прошёл' : ''].filter(Boolean).join(' · ') : '';
-  const review = state.leads.filter(l=>gaps(l));
+  const gaps = (lead:Lead) => isActive(lead) ? [!lead.owner?.trim() && 'Нет ответственного', !lead.projectManager?.trim() && 'Нет менеджера', !lead.nextActionAt ? 'Нет срока' : Date.parse(lead.nextActionAt)<Date.now() ? 'Срок прошёл' : ''].filter(Boolean).join(' · ') : '';
+  const review = projectLeads.filter(l=>gaps(l));
   const visible = useMemo(() => projectLeads
     .filter((lead) => stageFilter === 'all' || (stageFilter === 'active' && isActive(lead)) || lead.stage === stageFilter || stageFilter === 'contracted' && ['won', 'escrow_funded'].includes(lead.stage))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [stageFilter, projectLeads]);
@@ -183,7 +191,7 @@ export function MarketingPage({ salesOnly, isOwner, state, actor, role, focusId,
           const links=inbox.links.filter(x=>x.id===lead.id);
           const local=state.leads.find(x=>x.id===lead.id);
           return <div key={lead.id} className="entity-detail-card" style={{overflowWrap:'anywhere'}}>
-            <strong>{lead.name} · {stageLabels[local?.stage ?? lead.stage]}</strong>
+            <strong>{lead.name} · {stageLabels[local?.stage ?? lead.stage]}{isTest(lead) && ' · Тест по имени'}</strong>
             <p>{formatDateTime(lead.createdAt)} · {lead.phone}</p>
             {!local && !links.length && <small>Для назначения ответственного выберите объект.</small>}
             {links.length>1 && <small>Есть в нескольких объектах · {links.length}. Сверьте привязку перед передачей.</small>}
@@ -194,6 +202,9 @@ export function MarketingPage({ salesOnly, isOwner, state, actor, role, focusId,
           </div>;
         })}
       </details>}
+      {(isOwner || salesOnly) && !inbox && !importError ? <p role="status">Сверяем заявки сайта с объектами…</p> : <>
+      {(isOwner || salesOnly) && !inbox && <p>Показаны только локальные данные. Возможны копии из других объектов.</p>}
+      {tests.length>0 && <label className="compact-group"><input type="checkbox" checked={includeTests} onChange={event=>setIncludeTests(event.target.checked)}/> Учитывать тестовые обращения по имени · {tests.length}</label>}
       <div className="a-brief"><div><small>В работе</small><strong>{active.length}</strong></div><div><small>Договоры</small><strong>{won.length}</strong></div><div><small>Конверсия</small><strong>{conversion}%</strong></div></div>
       <details className="compact-group"><summary>Показатели продаж</summary>
       <section className="metric-grid">
@@ -229,7 +240,7 @@ export function MarketingPage({ salesOnly, isOwner, state, actor, role, focusId,
           {visible.map((lead) => (
             <button type="button" className="lead-row" key={lead.id} onClick={() => { setHandoffTarget(null); setSelectedId(lead.id); }}>
               <span className="lead-row__avatar"><CircleUserRound size={20} /></span>
-              <div className="lead-row__main"><strong>{lead.name}</strong><small>{lead.phone} · {sourceLabels[lead.source]}{lead.region ? ` · ${lead.region}` : ''}</small><small>Поступила: {formatDateTime(lead.createdAt)}</small></div>
+              <div className="lead-row__main"><strong>{lead.name}</strong><small>{lead.phone} · {sourceLabels[lead.source]}{lead.region ? ` · ${lead.region}` : ''}</small><small>Поступила: {formatDateTime(lead.createdAt)}</small><small>Менеджер · {lead.projectManager?.trim() || 'Не назначен'}</small></div>
               <span><StatusBadge label={stageLabels[lead.stage]} tone={stageTone(lead.stage)} /></span>
               <div className="lead-row__next"><small>Следующее действие</small><strong>{lead.nextAction}</strong>{lead.nextActionAt && <span><CalendarClock size={13} /> {formatDateTime(lead.nextActionAt)}</span>}</div>
               <strong className="lead-row__budget">{lead.budget ? money(lead.budget) : ''}</strong>
@@ -240,6 +251,7 @@ export function MarketingPage({ salesOnly, isOwner, state, actor, role, focusId,
         </div>
       </section>
 
+      </>}
       {showForm && (
         <Modal title="Новая заявка" subtitle="Заявка сразу попадёт в общую воронку и будет сохранена в облаке." onClose={() => setShowForm(false)}>
           <form className="modal-form" onSubmit={addLead}>{commandError && <p role="alert" className="form-warning">{commandError}</p>}

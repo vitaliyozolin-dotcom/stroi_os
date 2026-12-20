@@ -9,7 +9,7 @@ export type MarketingCommand =
   | { action: 'qualify'; leadId: string; expected: string; patch: LeadQualification }
   | { action: 'stage'; leadId: string; expected: string; stage?: LeadStage }
   | { action: 'handoff'; leadId: string; expected: string; targetProjectId: string; preparedAt: string }
-  | { action: 'import'; projectId: string; response: unknown };
+  | { action: 'import'; projectId: string; response: unknown; manager?: string };
 export type MarketingResult = { ok: true; change: ModuleChange<SalesPatch> | null } | { ok: false; error: string };
 export const changeProjectMarketing = (state: SalesSnapshot, input: MarketingCommand, identity: { name: string; role: UserRole }, clock: Clock, ids: IdGenerator): MarketingResult => {
   if (identity.role !== 'management') return { ok: false, error: 'Изменение воронки доступно только управлению.' };
@@ -24,7 +24,9 @@ export const changeProjectMarketing = (state: SalesSnapshot, input: MarketingCom
       const result = prepareWebsiteLeads(input.response, leads, identity.name);
       if (!result.ok) return result;
       if (!result.incoming.length) return { ok: true, change: null };
-      leads = [...result.incoming, ...leads]; actor = 'ИКИОМА ОС'; summary = `Из формы сайта получено заявок: ${result.incoming.length}`;
+      const manager=input.manager?.trim();
+      const incoming=manager ? result.incoming.map(row=>({...row,owner:manager,projectManager:manager})) : result.incoming;
+      leads = [...incoming, ...leads]; actor = 'ИКИОМА ОС'; summary = `Из формы сайта получено заявок: ${result.incoming.length}`;
     }
   } else {
     const current = leads.find(lead => lead.id === input.leadId);

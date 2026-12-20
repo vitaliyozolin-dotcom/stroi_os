@@ -343,13 +343,14 @@ export function TasksPage({
             </details>{view === 'kanban' ? <TaskKanban onMove={(id,status) => {const t = visibleTasks.find(row => row.id === id); if(t){setComment('');setMove({id,status,observed:t.updatedAt});}}} projectCode={state.project.code} tasks={filteredTasks} stages={state.stages} today={todayKey} onOpen={id => { const task = filteredTasks.find(item => item.id === id); setSelectedId(id); setComment(''); setCompletionNote(task?.completionNote ?? ''); }} /> : <div className="task-list">
               {filteredTasks.map((task) => {
                 const stage = state.stages.find((item) => item.id === task.stageId);
+                const correction = state.financeLedger?.receiptCorrections?.find(c=>c.taskId===task.id);
                 const overdue = isTaskOverdue(task, todayKey);
                 return (
                   <button type="button" key={task.id} className={`task-row ${overdue ? 'task-row--overdue' : ''}`} onClick={() => { setSelectedId(task.id); setComment(''); setCompletionNote(task.completionNote ?? ''); }}>
                     <span className={`task-row__state task-row__state--${task.status}`}>{task.status === 'done' ? <Check size={17} /> : task.status === 'waiting' ? <CirclePause size={17} /> : task.status === 'review' ? <ShieldCheck size={17} /> : task.status === 'in_progress' ? <Play size={16} /> : <ClipboardList size={16} />}</span>
-                    <span className="task-row__main"><strong>{task.title}</strong><small>{stage ? stage.name : 'Общая задача'}{task.rescheduleCount ? ` · переносов: ${task.rescheduleCount}` : ''}</small></span>
+                    <span className="task-row__main"><strong>{task.title}</strong>{correction && !isTaskClosed(task.status) && <small>Взнос уже сверён · проверьте закрытие задачи</small>}<small>{stage ? stage.name : 'Общая задача'}{task.rescheduleCount ? ` · переносов: ${task.rescheduleCount}` : ''}</small></span>
                     <StatusBadge label={taskPriorityLabel[task.priority]} tone={priorityTone(task.priority)} />
-                    <span className="task-row__person"><i>{initials(task.assigneeName)}</i><span><small>Ответственный</small><strong>{task.assigneeName}</strong></span></span>
+                    <span className="task-row__person"><i>{initials(task.assigneeName)}</i><span><small>{task.assigneeId?'Ответственный':'Нужен внутренний ответственный'}</small><strong>{task.assigneeName || 'Не указан'}</strong></span></span>
                     <span className={overdue ? 'task-row__date task-row__date--danger' : 'task-row__date'}><small>{overdue ? `Просрочено на ${lateDays(task.dueDate)} дн.` : task.dueDate === todayKey ? 'Срок сегодня' : 'Срок'}</small><strong>{(task.dueDate ? formatDate(task.dueDate, true) : 'Указать срок')}</strong></span>
                     <StatusBadge label={taskStatusLabel[task.status]} tone={statusTone(task.status)} />
                     <ChevronRight size={17} />
@@ -424,6 +425,7 @@ export function TasksPage({
         <Modal wide title={selected.title} subtitle={`${state.project.code} · создана ${formatDateTime(selected.createdAt)}`} onClose={closeTask}>
           <div className="task-detail">
             {taskError && <p role="alert" className="danger-text">{taskError}</p>}
+            {state.financeLedger?.receiptCorrections?.filter(c=>c.taskId===selected.id).map(c=><p key={c.duplicateId} className="ledger-note">Сверка уже записана. {c.reason} Повторно вносить платёж не нужно.</p>)}
             <div className="task-detail__summary">
               <div><small>Статус</small><StatusBadge label={taskStatusLabel[selected.status]} tone={statusTone(selected.status)} /></div>
               <div><small>Ответственный</small><strong>{selected.assigneeName || 'Не указан'}</strong>
