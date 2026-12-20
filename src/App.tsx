@@ -188,7 +188,7 @@ function App() {
         <button className="project-switcher" data-tour="project-switcher" type="button" onClick={() => { setProjectOpen(true); void refreshAccess(); }}>
           <span className="project-switcher__icon"><House size={19} /></span>
           <span><small>{state.project.code}</small><strong>{projectDisplayName(state.project, projects)}</strong>
-            {state.project.status !== 'workspace' && <small className="project-switcher__progress" title="Выполнение внесённых этапов и задач ППР, не готовность всего дома">ППР · {state.stages.length ? `${projectProgressTotals(state).physical}%` : '—'}</small>}
+            {role!=='sales' && state.project.status !== 'workspace' && <small className="project-switcher__progress" title="Выполнение внесённых этапов и задач ППР, не готовность всего дома">ППР · {state.stages.length ? `${projectProgressTotals(state).physical}%` : '—'}</small>}
           </span>
           <ChevronDown size={15} />
         </button>
@@ -252,7 +252,7 @@ function App() {
               </button>
               {profileOpen && <div className="profile-menu__dropdown" role="menu">
                 <div><strong>{session.name}</strong><small>{session.email}</small><span>{roleLabels[role]}</span></div>
-                {role !== 'client' && <button type="button" role="menuitem" onClick={()=>{setProfileOpen(false);setGuideOpen(true)}}><BookOpen size={17}/>Как внести данные</button>}
+                {(role==='management'||role==='foreman') && <button type="button" role="menuitem" onClick={()=>{setProfileOpen(false);setGuideOpen(true)}}><BookOpen size={17}/>Как внести данные</button>}
                 {role === 'management' && <button type="button" role="menuitem" onClick={() => navigate('settings')}><Settings2 size={17} /> Настройки</button>}
                 <form action="/api/auth/logout" method="post"><button type="submit" role="menuitem"><LogOut size={17} /> Выйти из аккаунта</button></form>
               </div>}
@@ -314,7 +314,7 @@ function App() {
         })}
       </nav>
 
-      {guideOpen && role !== 'client' && <EntryHelp role={role} current={page} project={state.project.code+' · '+projectDisplayName(state.project,projects)} close={()=>setGuideOpen(false)} go={navigate}/>}
+      {guideOpen && (role==='management'||role==='foreman') && <EntryHelp role={role} current={page} project={state.project.code+' · '+projectDisplayName(state.project,projects)} close={()=>setGuideOpen(false)} go={navigate}/>}
       {role === 'management' && <HelpCenter
         key={state.project.id}
         projectId={state.project.id}

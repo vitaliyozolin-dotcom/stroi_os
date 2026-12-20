@@ -40,10 +40,10 @@ export function restrictedMerge(old, input, role) {
     if (!retained(old.leads,input.leads)) return null;
     const byId=new Map((old.leads??[]).map(row=>[row.id,row]));
     if (input.leads.some(row=>!equal(row.projectId,byId.get(row.id)?.projectId))) return null;
-    return {...old, leads:input.leads};
+    return {...structuredClone(old), leads:input.leads};
   }
   if (role!=='coordinator' || !retained(old.tasks,input.tasks)) return null;
-  const result={...old,tasks:input.tasks};
+  const result={...structuredClone(old),tasks:input.tasks};
   for (const key of ['financeEntries','budgetLines','treasury','budgetMeta']) {
     if (!equal(input[key],old[key])) return null;
   }

@@ -113,7 +113,9 @@ export function TasksPage({
   const taskCommands = createTaskUseCases(useModuleRepository(createConstructionRepository, state, onChange), { identity: { name: session.name, role, id: session.id }, clock: systemClock, ids: runtimeIdGenerator });
   const [openedTask, setOpenedTask] = useState('');
   const [taskError, setTaskError] = useState('');
-  const internalUsers = state.settings.users.filter((user) => user.role !== 'client' && user.status !== 'disabled');
+  const internalUsers = state.settings.users.filter((user) => user.role !== 'client' && user.role!=='sales' && user.status !== 'disabled');
+  const coordinators=internalUsers.filter(user=>user.role==='coordinator' && user.status==='active');
+  const intakeId=coordinators.length===1 ? coordinators[0].id : '';
   const currentUser = internalUsers.find((user) => user.id === session.id)
     ?? internalUsers.find((user) => user.name === session.name)
     ?? internalUsers.find((user) => user.role === role && user.status === 'active')
@@ -212,7 +214,7 @@ export function TasksPage({
     setEditingId(null);
     setOpenedTask(taskSnapshot(state));
     setFormError('');
-    setForm(emptyForm(currentUser?.id ?? internalUsers[0]?.id));
+    setForm(emptyForm(intakeId || currentUser?.id || internalUsers[0]?.id));
     setShowForm(true);
   };
 
@@ -429,7 +431,7 @@ export function TasksPage({
                   <><button type="button" className="text-button" onClick={()=>openEdit(selected)}>Привязать сотрудника</button>
                   <button type="button" className="text-button" onClick={()=>{
                     closeTask(); openCreate();
-                    setForm({...emptyForm(), title:('Контроль · '+selected.title).slice(0,120), stageId:selected.stageId || '',
+                    setForm({...emptyForm(intakeId), title:('Контроль · '+selected.title).slice(0,120), stageId:selected.stageId || '',
                       dueDate:selected.dueDate || todayKey, priority:selected.priority,
                       description:'Исполнитель: '+(selected.assigneeName || 'не указан')+'\nЗадача: '+selected.title+'\n'+selected.id});
                   }}>Создать задачу контроля</button></>}

@@ -40,3 +40,21 @@ test('restricted API routes deny all other financial and administration endpoint
   assert.equal(restrictedRoute('coordinator','GET','/api/leads'),false);
   assert.equal(restrictedRoute('sales','GET','/api/leads'),true);
 });
+import {allowedPages} from '../src/presentation/navigation.ts';
+import {projectIdentity,stateForRole,mergeStateForRole} from '../sites/access-control.js';
+test('project roster and authenticated membership must agree; routes are limited',()=>{
+  assert.deepEqual(allowedPages('sales'),['marketing']);
+  assert.deepEqual(allowedPages('coordinator'),['tasks','finance']);
+  for(const role of ['sales','coordinator']){
+    const user={role,id:'limited',name:'Test',email:'test@example.com',status:'active'};
+    const state={...initial,settings:{users:[user]}};
+    const identity={...user,isOwner:false};
+    const view=stateForRole(state,identity);
+    assert.deepEqual(mergeStateForRole(state,view,identity).financeLedger,state.financeLedger);
+    const headers={'oai-authenticated-user-email':user.email,'oai-authenticated-user-access-mode':'local-membership','oai-authenticated-user-projects':'p','x-ikioma-restriction':role};
+    const env={AUTH_ROSTER_MODE:'local_password',OWNER_EMAIL:'owner@example.com'};
+    assert.equal(projectIdentity(new Request('https://example.com/api/state',{headers}),env,state)?.role,role);
+    headers['x-ikioma-restriction']='management';
+    assert.equal(projectIdentity(new Request('https://example.com/api/state',{headers}),env,state),null);
+  }
+});

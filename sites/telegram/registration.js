@@ -56,7 +56,7 @@ export const createTelegramRegistration = ({ readSnapshot, sha256, mutateProject
     }
     const snapshot = await readSnapshot(env.DB, row.project_id);
     const user = (snapshot?.state?.settings?.users ?? []).find((item) => item.id === row.system_user_id && item.status !== 'disabled');
-    if (!snapshot || !user) {
+    if (!snapshot || !user || ['sales','coordinator'].includes(user.role)) {
       await telegramSend(env.TELEGRAM_BOT_TOKEN, chat.id, 'Участник или проект больше не доступны. Попросите руководителя проверить настройки.');
       return;
     }
