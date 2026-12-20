@@ -31,6 +31,7 @@ export function SimpleCash(props: Props & {escrowOpen: boolean; onCloseEscrow: (
   const cash = projectCash(state);
   const todayKey=financeToday();
   const reconciliation = role === 'management' ? ledgerEffect(state, {today: todayKey}).warnings : [];
+  const undated = cash.rows.filter(row=>!row.date);
   const openingMissing = !state.treasury?.enabled || !state.treasury.accounts.length ||
     state.treasury.accounts.some(account => !account.opening?.confirmed || account.opening.asOf > todayKey);
   const reviewTasks = state.tasks.filter(t => !['done','canceled'].includes(t.status) && /свести|сверить|сверка|взаимозач[её]т/i.test(t.title));
@@ -48,10 +49,11 @@ export function SimpleCash(props: Props & {escrowOpen: boolean; onCloseEscrow: (
       <button type="button" className="button button--secondary" onClick={()=>setKind('payment')}><Plus size={16}/>Расход</button></div>}
     {role === 'management' && state.financeLedger?.receiptCorrections?.map(item =>
       <p className="ledger-note" key={item.duplicateId}>{item.reason}</p>)}
-    {role === 'management' && (openingMissing || reconciliation.length > 0 || reviewTasks.length > 0) &&
+    {role === 'management' && (openingMissing || undated.length > 0 || reconciliation.length > 0 || reviewTasks.length > 0) &&
       <details className="cash-list" style={{overflowWrap:'anywhere'}}>
         <summary style={{cursor:'pointer'}}>Сверка денег{openingMissing ? ' · остаток не подтверждён' : ''}{reconciliation.length ? ' · замечаний ' + reconciliation.length : ''}</summary>
         {openingMissing && <p>«Пришло» и «Ушло» показывают движение денег. Для расчёта остатка подтвердите начальные суммы по счетам в планировании.</p>}
+        {undated.length>0 && <p>Операции без даты оплаты · {undated.length}. Включены в общий итог, но не в периоды календаря. Для сверки откройте «Операции» и выберите записи без даты.</p>}
         {reviewTasks.map(t => <p key={t.id}>{t.title} · {t.assigneeName || 'Ответственный не назначен'}</p>)}
         {reconciliation.length > 0 && <><p>Перед распределением проверьте, есть ли платёж в реестре. Повторно вносить его не нужно.</p>
           <ul>{reconciliation.map((warning,i) => <li key={i}>{warning}</li>)}</ul></>}

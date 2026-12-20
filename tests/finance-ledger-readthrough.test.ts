@@ -1,3 +1,4 @@
+import { financeWorkspaceSummary } from '../src/domain/finance-workspace.js';
 import { projectCash } from '../src/domain/project-cash.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,6 +20,18 @@ const entry = (id: string, patch: Partial<FinanceEntry> = {}): FinanceEntry => (
 const fixture = (): AppState => ({ ...structuredClone(seedState), budgetLines: [{ id: 'budget', name: 'Work', plan: 200, forecast: 220, stageIds: ['stage'], costGroup: 'construction' }], financeEntries: [entry('a'), entry('b')], financeLedger: emptyFinanceLedger(), documents: [], treasury: { version: 1, enabled: true, accounts: [{ id: 'bank', name: 'Bank', legalEntityId: 'company', currency: 'RUB' }, { id: 'cash', name: 'Cash', legalEntityId: 'company', currency: 'RUB' }], entryPlans: [], costEstimates: [] } });
 const operation = (id: string, amountCents: number, allocations: LedgerOperation['allocations'], patch: Partial<LedgerOperation> = {}): LedgerOperation => ({ id, kind: 'payment', amountCents, allocations, date: '2026-10-20', accountId: 'bank', counterparty: 'Synthetic vendor', description: id, source: 'Synthetic evidence', confirmation: 'confirmed', ...patch });
 const fact = (amount: number) => ({ entryId: 'a', amount, date: '2026-10-28', document: 'ПП' });
+
+test('project cash and workspace include unassigned money once alongside older payments', () => {
+  const state = fixture();
+  state.financeEntries[0].paidAmount = 10;
+  state.financeLedger!.operations = [
+    operation('partial', 6001, [{ entryId:'a', amountCents:4000 }]),
+    operation('incoming', 9002, [], {kind:'receipt'}),
+  ];
+  const facts = projectCash(state);
+  assert.deepEqual([facts.spent, facts.received, facts.rows.length], [7001,9002,3]);
+  assert.equal(financeWorkspaceSummary(state,'2026-10-28').paidCents, facts.spent);
+});
 
 test('cash, offsets, partial allocations and legacy reconciliation agree across every read total without mutation', () => {
   const state = fixture();

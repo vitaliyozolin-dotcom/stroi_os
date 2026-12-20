@@ -66,7 +66,7 @@ export function FinanceBudgetPanel({ state, onClassify, onOpenLine, onOpenUnallo
 
     <div className="money-budget__totals">
       <div><span>{internal ? 'План себестоимости' : 'Итог загруженных строк'}</span><strong>{budgetLines.length ? money(totals.plan) : 'Нет сметы'}</strong></div>
-      <div><span>Оплачено</span><strong>{money(totals.paid)}</strong></div>
+      <div><span>По обязательствам</span><strong>{money(totals.paid)}</strong></div>
       <div className={summary.forecastCents !== null && summary.internalBudgetCents !== null && summary.forecastCents > summary.internalBudgetCents ? 'money-budget__total--over' : ''}><span>Прогноз себестоимости</span><strong>{summary.forecastCents === null ? 'Нет оценки' : money(summary.forecastCents / 100)}</strong><small>{summary.forecastComplete ? 'По оценке оставшихся затрат' : 'Оценка достройки неполная'}</small></div>
     </div>
     {activeVersion && <p className="money-budget__forecast-note">Действующий план: {activeVersion.name} · {activeVersion.taxBasis === 'gross' ? 'с НДС' : activeVersion.taxBasis === 'net' ? 'без НДС' : 'НДС не применяется'}. {activeVersion.taxNote} Изменение плана — через новую версию бюджета.</p>}

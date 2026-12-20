@@ -1,5 +1,5 @@
 import type { FinanceSettlementContext, FinanceBudgetContext } from './finance/context';
-import { effectiveLedgerConfirmation, ledgerOperationAllocations, ledgerEffect } from './finance-ledger.js';
+import { effectiveLedgerConfirmation, ledgerOperationAllocations } from './finance-ledger.js';
 import type { FinanceEntry, BudgetLine } from '../entities/index';
 import { paidAmountFor, roundMoney } from './finance-totals.js';
 export { acceptedAmountFor, paidAmountFor, settledAmountFor, outstandingAmountFor, payableAmountFor, effectiveBudgetLines, financeTotals, lineTotals, lineForecast,
@@ -42,25 +42,7 @@ export const paymentMovements = (entry: FinanceEntry, state?: FinanceSettlementC
 };
 
 /** Account cash, counted once per operation regardless of allocation count. */
-export const financeCashMovementRows = (state: { financeEntries: FinanceEntry[] } & FinanceSettlementContext & FinanceBudgetContext) => {
-  const ledger = ledgerEffect(state);
-  const rows: { id: string; date: string | null; inflowCents: number; outflowCents: number; accountId: string | null; sourceOperationId?: string; entryId?: string }[] = [...ledger.cashMovements];
-  for (const entry of state.financeEntries) {
-    const plan = state.treasury?.entryPlans.find(row => row.entryId === entry.id);
-    let paymentIndex = 0;
-    for (const movement of legacyPaymentMovements(entry)) {
-      const id = movement.legacy ? `legacy:${entry.id}` : entry.payments![paymentIndex++].id;
-      const linked = ledger.legacyFacts.find(row => row.entryId === entry.id && row.paymentId === id);
-      const fact = linked ?? plan?.paymentFacts?.find(row => row.paymentId === id);
-      if (fact?.confirmation === 'claimed' || (fact?.cashTreatment ?? plan?.cashTreatment) === 'participant_direct' || !movement.amount) continue;
-      const amountCents = Math.round(movement.amount * 100);
-      rows.push({ id: `legacy-cash:${entry.id}:${id}`, entryId: entry.id, date: movement.date,
-        accountId: fact?.accountId ?? plan?.sourceAccountId ?? null,
-        inflowCents: entry.kind === 'income' ? amountCents : 0, outflowCents: entry.kind === 'expense' ? amountCents : 0 });
-    }
-  }
-  return rows;
-};
+export { financeCashMovementRows } from './finance-totals.js';
 
 export const undatedPayments = (state: { financeEntries: FinanceEntry[] } & FinanceSettlementContext) => {
   const result = { expense: 0, income: 0 };

@@ -73,7 +73,21 @@ export const createLeadHandlers = ({
           return json({ ok: false, error: 'project_access_denied' }, 403);
         }
         const result = await env.DB.prepare(`SELECT i.id, i.project_id, i.created_at, i.name, i.phone, i.email, i.source, i.message, i.status, c.entered_at FROM lead_inbox i LEFT JOIN lead_status_clock c ON c.lead_id = i.id WHERE i.project_id = ? ORDER BY i.created_at DESC`).bind(projectId).all();
-        return json({ ok: true, leads: result?.results ?? [] });
+        const leads = result?.results ?? [];
+        // Only the owner can see the shared website inbox. Return references, never other projects' private notes.
+        if (projectId === PUBLIC_LEAD_PROJECT_ID && new URL(request.url).searchParams.get('links') === '1') {
+          const ids = new Set(leads.map(row => row.id));
+          const links = [];
+          const projects = await env.DB.prepare('SELECT project_id, state_json FROM project_state ORDER BY project_id').all();
+          for (const row of projects.results ?? []) {
+            const state = JSON.parse(row.state_json);
+            if (state.project?.id !== row.project_id || !Array.isArray(state.leads)) continue;
+            for (const lead of state.leads) if (ids.has(lead.id)) links.push({ id:lead.id, project:row.project_id,
+              title:state.project.name || state.project.code || row.project_id, linked:!!lead.projectId || state.project.lifecycle?.sourceLeadId === lead.id });
+          }
+          return json({ ok:true, leads, links });
+        }
+        return json({ ok: true, leads });
       } catch {
         return json({ ok: false, error: 'storage_error' }, 500);
       }

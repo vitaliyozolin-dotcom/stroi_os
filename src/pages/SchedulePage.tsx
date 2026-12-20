@@ -115,6 +115,18 @@ function ScheduleWithStages({ state, role, actor, userId, focusId, onChange, emb
   const currentWeek = projectWeekRange(state.project.startDate, todayKey);
   const projectStarted = todayKey >= state.project.startDate;
 
+  const review = state.stages.flatMap(stage=>{
+    const issues:string[]=[];
+    const fact=stage.completedOn || stage.actualEnd;
+    if (stage.status==='accepted' && !fact) issues.push('Принято без даты завершения');
+    if (!fact && stage.status!=='accepted' && stage.planEnd && stage.planEnd < todayKey) issues.push('Срок этапа прошёл');
+    const tasks=state.tasks.filter(t=>t.stageId===stage.id && !taskDone(t));
+    const missing=tasks.filter(t=>!t.assigneeId).length, overdue=tasks.filter(t=>t.dueDate && t.dueDate<todayKey).length;
+    if(missing) issues.push('Без привязки к сотруднику · '+missing);
+    if(overdue) issues.push('Просрочено задач · '+overdue);
+    if(stage.status==='accepted' && tasks.length) issues.push('Открыто задач · '+tasks.length);
+    return issues.length ? [{stage,issues}] : [];
+  });
   const openStage = (id: string) => { setSelectedId(id); setDetailOpen(true); };
 
   const openDateEdit = () => {
@@ -165,6 +177,10 @@ function ScheduleWithStages({ state, role, actor, userId, focusId, onChange, emb
           <div><small>{forecast.kind==='actual'?'Факт':forecast.kind==='observed'?'Готово к':'Прогноз'}</small><strong>{forecast.end ? formatDate(forecast.end,true) : 'Уточнить'}</strong>{deliveryShift!==null && <small>{deliveryShift===0?'В срок':planShiftLabel(deliveryShift)+' к плану'}</small>}</div>
         </div>
         <div className="a-toolbar"><strong>Этапы · {state.stages.length}</strong><button type="button" className="text-button" aria-expanded={expandedPlan} onClick={()=>setExpandedPlan(!expandedPlan)}>{expandedPlan?'Краткий ППР':'Гант, канбан и настройки'}</button></div>
+        {role==='management' && review.length>0 && <details className="compact-group">
+          <summary>Этапы для сверки · {review.length}</summary>
+          {review.map(({stage,issues})=><p key={stage.id}><button className="text-button" type="button" onClick={()=>openStage(stage.id)}>{stage.shortName || stage.name}</button> · {issues.join(' · ')}</p>)}
+        </details>}
         {!expandedPlan && <section className="a-plan" aria-label="Сроки завершения этапов">
           {preparationBlockers.length>0 && <details><summary>Этап 0 · есть незакрытые пункты</summary>{preparationBlockers.join(' · ')}</details>}
           {(forecast.unmappedWork.length>0 || !forecast.end && forecast.issues.length>0) && <details><summary>Требуется уточнить прогноз</summary>{forecast.unmappedWork.join(' · ')} {forecast.issues[0]?.message}</details>}

@@ -1,6 +1,6 @@
 import { ChevronDown } from 'lucide-react';
 import type { AppState } from '../entities/index';
-import { financeCashMovementRows } from '../domain/index';
+import { projectCashFacts } from '../domain/finance-totals.js';
 import { money } from '../presentation/formatting';
 import { financeCalendarToday } from '../domain/finance-calendar';
 const startOfWeek = (date: Date) => {
@@ -22,7 +22,7 @@ const weekLabel = (start: Date, end: Date) => {
 
 export function CashflowPanel({ state }: { state: AppState }) {
  const today = new Date(`${financeCalendarToday()}T12:00:00Z`);
- const movements = financeCashMovementRows(state);
+ const movements = projectCashFacts(state).rows.map(row => ({date:row.date, inflowCents:row.incoming ? row.cents : 0, outflowCents:row.incoming ? 0 : row.cents}));
  const undated = movements.filter(row => !row.date).reduce((total, row) => ({ expense: total.expense + row.outflowCents / 100, income: total.income + row.inflowCents / 100 }), { expense: 0, income: 0 });
   const currentWeek = startOfWeek(today);
   const cashflow = Array.from({ length: 6 }, (_, index) => {
