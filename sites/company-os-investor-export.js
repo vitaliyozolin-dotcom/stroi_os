@@ -1,5 +1,5 @@
 import { FINANCE_RULES_VERSION, financeTotals, outstandingExpenseTotal } from '../src/domain/finance-totals.js';
-import { verifyCompanyOsOidc } from './company-os-export.js';
+import { cashReport, emptyWorkspace, verifyCompanyOsOidc } from './company-os-export.js';
 
 const number = (value) => Number.isFinite(Number(value)) ? Number(value) : 0;
 const cleanDate = (value) => typeof value === 'string' && value ? value : null;
@@ -12,7 +12,7 @@ const bearer = (request) => {
 const parseState = (row) => {
   try {
     const state = JSON.parse(row.state_json);
-    if (!state?.project?.id || String(state.project.id).startsWith('__')) return null;
+    if (!state?.project?.id || emptyWorkspace(state) || String(state.project.id).startsWith('__')) return null;
     return { row, state };
   } catch {
     return null;
@@ -66,7 +66,7 @@ const projectPack = ({ row, state }) => {
     contract_value_rub: Math.round(number(state.project.contractValue)),
     target_cost_rub: Math.round(number(state.project.targetCost)),
     forecast_cost_rub: Math.round(totals.forecast),
-    paid_cost_rub: Math.round(totals.paid),
+    ...cashReport(state, totals),
     accepted_cost_rub: Math.round(totals.accepted),
     // Compatibility alias: this endpoint historically exposed the unpaid
     // remainder as committed_cost_rub. Keep that meaning for existing consumers.

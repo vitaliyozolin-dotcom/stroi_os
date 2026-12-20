@@ -74,18 +74,41 @@ export function ProcurementPage({ state, role, actor, focusId, onChange }: { sta
 
   useQuickEntry(state.project.id,kind=>{if(kind==='supply' && role!=='client'){setRequirementProjectId(state.project.id);setShowForm(true)}});
   const choices = state.budgetLines.filter(line => line.stageIds.includes(form.stageId));
+  const today = planToday();
+  const alerts = useMemo(() => {
+    const rows = new Map<string, Set<string>>();
+    const sources = (item:AppState['procurement'][number]) => item.sourceDocumentId && Array.isArray(item.sourceRows)
+      ? item.sourceRows.map(row=>JSON.stringify([item.sourceDocumentId,row])) : [];
+    for (const item of state.procurement) for (const key of sources(item)) {
+      const ids = rows.get(key) ?? new Set<string>();
+      ids.add(item.id); rows.set(key,ids);
+    }
+    const result = new Map<string,string>();
+    for (const item of state.procurement) {
+      const issues = [item.risk];
+      if (!['accepted','issued'].includes(item.status)) {
+        if(item.neededBy && item.neededBy<today && item.status!=='delivered') issues.push('Срок поставки прошёл');
+        if(item.quantityKnown===false || !item.quantity) issues.push('Уточнить количество');
+        if(role==='management' && (item.budgetKnown===false || !item.budget && !item.budgetKnown)) issues.push('Уточнить бюджет');
+        if(sources(item).some(key=>(rows.get(key)?.size||0)>1)) issues.push('Одна строка сметы в нескольких заявках. Сверьте состав до заказа');
+      }
+      const message = issues.filter(Boolean).join(' · ');
+      if (message) result.set(item.id,message);
+    }
+    return result;
+  }, [state.procurement, today, role]);
   const visibleItems = useMemo(() => state.procurement.filter((item) => {
     if (filter === 'soon' && (['accepted', 'issued'].includes(item.status) || item.neededBy && item.neededBy > dateAfterDays(14))) return false;
     if (statusFilter && item.status !== statusFilter) return false;
     if (filter === 'active' && ['accepted', 'issued'].includes(item.status)) return false;
-    if (filter === 'risk' && !item.risk) return false;
+    if (filter === 'risk' && !alerts.has(item.id)) return false;
     return `${item.item} ${item.supplier}`.toLocaleLowerCase('ru').includes(search.toLocaleLowerCase('ru'));
-  }), [filter, search, state.procurement, statusFilter]);
+  }), [filter, search, state.procurement, statusFilter, alerts]);
 
   const metrics = {
     active: state.procurement.filter((item) => !['accepted', 'issued'].includes(item.status)).length,
     transit: state.procurement.filter((item) => item.status === 'in_transit').length,
-    risks: state.procurement.filter((item) => item.risk).length,
+    risks: alerts.size,
     accepted: state.procurement.filter((item) => ['accepted', 'issued'].includes(item.status)).length,
   };
 
@@ -166,8 +189,8 @@ export function ProcurementPage({ state, role, actor, focusId, onChange }: { sta
             const stage = state.stages.find((stageItem) => stageItem.id === item.stageId);
             const isFinal = item.status === 'issued';
             return (
-              <div className={`supply-table__row supply-table__row--clickable ${item.risk ? 'supply-table__row--risk' : ''}`} role="button" tabIndex={0} key={item.id} onClick={() => setSelectedId(item.id)} onKeyDown={(event) => { if (event.key === 'Enter') setSelectedId(item.id); }}>
-                <div className="supply-item-name"><span className="supply-item-name__icon">{item.status === 'in_transit' ? <Truck size={18} /> : item.status === 'issued' ? <Warehouse size={18} /> : <Boxes size={18} />}</span><span><strong>{supplyTitle(item.item)}</strong><small>{item.quantityKnown === false ? 'Количество уточняется' : `${item.quantity} ${item.unit}`} · {item.owner}</small>{item.risk && <em><AlertTriangle size={13} /> {item.risk}</em>}</span></div>
+              <div className={`supply-table__row supply-table__row--clickable ${alerts.has(item.id) ? 'supply-table__row--risk' : ''}`} role="button" tabIndex={0} key={item.id} onClick={() => setSelectedId(item.id)} onKeyDown={(event) => { if (event.key === 'Enter') setSelectedId(item.id); }}>
+                <div className="supply-item-name"><span className="supply-item-name__icon">{item.status === 'in_transit' ? <Truck size={18} /> : item.status === 'issued' ? <Warehouse size={18} /> : <Boxes size={18} />}</span><span><strong>{supplyTitle(item.item)}</strong><small>{item.quantityKnown === false ? 'Количество уточняется' : `${item.quantity} ${item.unit}`} · {item.owner}</small>{alerts.has(item.id) && <em><AlertTriangle size={13} /> {alerts.get(item.id)}</em>}</span></div>
                 <span data-label="Этап">{stage?.shortName ?? '—'}</span>
                 <span data-label="Нужно к">{formatDate(item.neededBy)}</span>
                 <span data-label="Поставщик">{item.supplier}</span>
@@ -225,7 +248,7 @@ export function ProcurementPage({ state, role, actor, focusId, onChange }: { sta
             <div className="supply-next-action" key={entry.id}>{entry.description} · Оплачено {money(paidAmountFor(entry, state))} · Остаток {money(outstandingAmountFor(entry, state))}</div>)}
           {selected.receivedQuantity !== undefined && <div className="supply-next-action">Получено {selected.receivedQuantity} из {selected.quantityKnown === false ? 'Количество уточняется' : `${selected.quantity} ${selected.unit}`} · принято {selected.acceptedQuantity ?? 0}{selected.expectedDeliveryDate ? ` · ожидаем ${formatDate(selected.expectedDeliveryDate)}` : ''}{selected.receiptNote ? ` · ${selected.receiptNote}` : ''}</div>}
           {role !== 'client' && ['ordered', 'in_transit', 'delivered', 'accepted'].includes(selected.status) && <button type="button" className="button button--secondary" onClick={() => { setReceiptId(selected.id); setReceiptForm({ received: String(selected.receivedQuantity ?? 0), accepted: String(selected.acceptedQuantity ?? 0), expected: selected.expectedDeliveryDate ?? '', note: selected.receiptNote ?? '' }); setSelectedId(null); }}>Уточнить получение и приёмку</button>}
-          {selected.risk && <div className="entity-alert"><AlertTriangle size={18} /><span><strong>Риск поставки</strong>{selected.risk}</span></div>}
+          {alerts.has(selected.id) && <div className="entity-alert"><AlertTriangle size={18} /><span><strong>Риск поставки</strong>{alerts.get(selected.id)}</span></div>}
           <div className="entity-detail-section"><SectionHeader eyebrow="Сравнение" title="Предложения поставщиков" action={<div className="section-action-row"><span className="count-badge">{state.supplierQuotes.filter((item) => item.procurementItemId === selected.id).length}</span>{role !== 'client' && <button type="button" className="button button--secondary button--compact" onClick={() => { setQuoteExpected(procurementSnapshot(state, selected.id)); setWorkflowError(''); setQuoteForId(selected.id); setSelectedId(null); }}><Plus size={15} /> Добавить КП</button>}</div>} />
             <div className="quote-list">{state.supplierQuotes.filter((item) => item.procurementItemId === selected.id).map((quote) => <article key={quote.id} className={quote.status === 'selected' ? 'quote-card quote-card--selected' : 'quote-card'}><div><button type="button" className="entity-link entity-link--compact" disabled={!quote.supplierId} onClick={() => { setSelectedId(null); setCounterpartyId(quote.supplierId ?? null); }}>{quote.supplier}</button><small>{quote.source} · {quote.deliveryDays} дн.</small></div><strong>{money(quote.amount)}</strong><p>{quote.paymentTerms}{quote.comment ? ` · ${quote.comment}` : ''}</p>{quote.status === 'selected' ? <StatusBadge label="Выбрано" tone="positive" /> : role !== 'client' ? <button type="button" className="button button--secondary button--compact" onClick={() => selectQuote(quote.id)}>Выбрать</button> : <StatusBadge label="Предложение" />}</article>)}</div>
             {!state.supplierQuotes.some((item) => item.procurementItemId === selected.id) && <div className="table-empty">Предложения ещё не заведены. Они появятся на этапе сбора цен.</div>}

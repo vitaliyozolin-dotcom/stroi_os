@@ -100,6 +100,8 @@ export function MarketingPage({ isOwner, state, actor, role, focusId, onChange, 
   }, [focusId, state.leads]);
 
   const isActive = (lead: Lead) => !['won', 'escrow_funded', 'lost', 'deferred'].includes(lead.stage);
+  const gaps = (lead:Lead) => isActive(lead) ? [!lead.owner?.trim() && 'Нет ответственного', !lead.nextActionAt ? 'Нет срока' : Date.parse(lead.nextActionAt)<Date.now() ? 'Срок прошёл' : ''].filter(Boolean).join(' · ') : '';
+  const review = state.leads.filter(l=>gaps(l));
   const visible = useMemo(() => projectLeads
     .filter((lead) => stageFilter === 'all' || (stageFilter === 'active' && isActive(lead)) || lead.stage === stageFilter || stageFilter === 'contracted' && ['won', 'escrow_funded'].includes(lead.stage))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [stageFilter, projectLeads]);
@@ -182,6 +184,8 @@ export function MarketingPage({ isOwner, state, actor, role, focusId, onChange, 
           return <div key={lead.id} className="entity-detail-card" style={{overflowWrap:'anywhere'}}>
             <strong>{lead.name} · {stageLabels[local?.stage ?? lead.stage]}</strong>
             <p>{formatDateTime(lead.createdAt)} · {lead.phone}</p>
+            {!local && !links.length && <small>Для назначения ответственного выберите объект.</small>}
+            {links.length>1 && <small>Есть в нескольких объектах · {links.length}. Сверьте привязку перед передачей.</small>}
             {lead.notes && <details><summary>Что выбрал клиент</summary><p style={{whiteSpace:'pre-line'}}>{lead.notes}</p></details>}
             {local && <button className="text-button" type="button" onClick={()=>setSelectedId(lead.id)}>Открыть в этом объекте</button>}
             {links.filter(x=>x.project!==state.project.id).map(x=><p key={x.project}><Link to={workspacePath(x.project,'marketing',lead.id)}>{x.title}</Link></p>)}
@@ -215,6 +219,9 @@ export function MarketingPage({ isOwner, state, actor, role, focusId, onChange, 
       </section>
       </details>
 
+      {!!review.length && <details className="compact-group"><summary>Заявки для контроля · {review.length}</summary>
+        {review.map(lead=><p key={lead.id}><button className="text-button" type="button" onClick={()=>{setHandoffTarget(null);setSelectedId(lead.id)}}>{lead.name}</button> · {gaps(lead)}</p>)}
+      </details>}
       <section className="panel leads-panel">
         <SectionHeader eyebrow="CRM" title={stageFilter === 'all' ? 'Все обращения' : stageFilter === 'active' ? 'Активная воронка' : stageFilter === 'contracted' ? 'Заключённые договоры' : stageLabels[stageFilter]} action={<span className="count-badge">{visible.length}</span>} />
         <div className="lead-list">

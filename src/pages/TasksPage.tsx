@@ -426,7 +426,13 @@ export function TasksPage({
               <div><small>Статус</small><StatusBadge label={taskStatusLabel[selected.status]} tone={statusTone(selected.status)} /></div>
               <div><small>Ответственный</small><strong>{selected.assigneeName || 'Не указан'}</strong>
                 {role==='management' && !selected.assigneeId && !isTaskClosed(selected.status) &&
-                  <button type="button" className="text-button" onClick={()=>openEdit(selected)}>Привязать сотрудника</button>}
+                  <><button type="button" className="text-button" onClick={()=>openEdit(selected)}>Привязать сотрудника</button>
+                  <button type="button" className="text-button" onClick={()=>{
+                    closeTask(); openCreate();
+                    setForm({...emptyForm(), title:('Контроль · '+selected.title).slice(0,120), stageId:selected.stageId || '',
+                      dueDate:selected.dueDate || todayKey, priority:selected.priority,
+                      description:'Исполнитель: '+(selected.assigneeName || 'не указан')+'\nЗадача: '+selected.title+'\n'+selected.id});
+                  }}>Создать задачу контроля</button></>}
               </div>
               <div><small>Срок</small><strong className={isTaskOverdue(selected, todayKey) ? 'danger-text' : ''}>{formatDate(selected.dueDate, true)}</strong></div>
               <div><small>План 0 · исходный срок</small><strong>{taskBaselineEnd(selected) ? formatDate(taskBaselineEnd(selected)!, true) : 'Не сохранён'}</strong><small>{selected.baseline?.note || (selected.originalDueDate ? 'Сохранённый исходный срок' : 'Можно восстановить по документу')}</small></div>

@@ -1,4 +1,5 @@
-import { FINANCE_RULES_VERSION, financeTotals, outstandingExpenseTotal, outstandingAmountFor } from '../src/domain/finance-totals.js';
+import { effectiveLedgerConfirmation, ledgerOperationAllocations } from '../src/domain/finance-ledger.js';
+import { projectCashFacts, FINANCE_RULES_VERSION, financeTotals, outstandingExpenseTotal, outstandingAmountFor } from '../src/domain/finance-totals.js';
 import { treasuryProjection, treasuryCostSummary } from '../src/domain/treasury.js';
 
 const OIDC_ISSUER = 'https://token.actions.githubusercontent.com';
@@ -80,10 +81,43 @@ const mapLeadStage = (stage) => ({
   preparation: 'lead', negotiation: 'negotiation', won: 'won', escrow_funded: 'won', deferred: 'deferred', lost: 'lost',
 })[String(stage || '').toLowerCase()] || String(stage || 'new').toLowerCase();
 
+// Skip only the empty bootstrap workspace. Never hide a renamed or populated project.
+export const emptyWorkspace = state => state.project.id === 'workspace-initial' &&
+  state.project.name === 'Новый проект' && !state.project.contractValue && !state.project.targetCost &&
+  !['tasks','stages','documents','budgetLines','financeEntries','leads','procurement','fieldReports','checkpoints'].some(key => state[key]?.length) &&
+  !state.financeLedger?.operations?.length;
+
+export function cashReport(state, totals = financeTotals(state)) {
+  const cash = projectCashFacts(state);
+  const ledger = state.financeLedger;
+  let payments = 0, receipts = 0, count = 0;
+  for (const op of ledger?.operations ?? []) {
+    if (!['payment','receipt'].includes(op.kind) || op.legacyPayment ||
+        ledger.receiptCorrections?.some(r => r.duplicateId === op.id || r.receiptId === op.id) ||
+        effectiveLedgerConfirmation(ledger, op) === 'claimed') continue;
+    const unassigned = op.amountCents - ledgerOperationAllocations(ledger, op).reduce((sum, a) => sum + a.amountCents, 0);
+    if (unassigned <= 0) continue;
+    count++;
+    if (op.kind === 'payment') payments += unassigned;
+    else receipts += unassigned;
+  }
+  const undated = cash.rows.filter(r => !r.date);
+  return {
+    cash_received_rub: cash.received / 100, cash_spent_rub: cash.spent / 100,
+    net_cash_flow_rub: (cash.received - cash.spent) / 100,
+    paid_against_commitments_rub: totals.paid,
+    // Add only the unpaid-to-entry portion. Transfers and financing are not project costs.
+    paid_cost_rub: (Math.round(totals.paid * 100) + payments) / 100,
+    unallocated_payments_rub: payments / 100, unallocated_receipts_rub: receipts / 100,
+    unallocated_count: count, undated_count: undated.length,
+    undated_amount_rub: undated.reduce((sum, r) => sum + r.cents, 0) / 100,
+  };
+}
+
 const parseStateRow = (row) => {
   try {
     const state = JSON.parse(row.state_json);
-    if (!state?.project?.id || String(state.project.id).startsWith('__')) return null;
+    if (!state?.project?.id || emptyWorkspace(state) || String(state.project.id).startsWith('__')) return null;
     return { row, state };
   } catch {
     return null;
@@ -155,6 +189,7 @@ const financeProject = ({ row, state }, generatedAt) => {
     project: `ИКИОМА · ${state.project.code || state.project.name || state.project.id}`,
     project_id: String(state.project.id), as_of: row.updated_at,
     cash_balance_rub: 0, bank_balance_confirmed: false, minimum_reserve_rub: 0,
+    ...cashReport(state),
     commitments, confirmed_inflows: inflows,
     source_ref: `ikioma:${state.project.id}:revision:${row.revision}`,
     ...(state.treasury?.enabled === true ? { treasury: treasuryExport(state, generatedAt) } : {}),
@@ -221,7 +256,7 @@ const investorProject = ({ row, state }) => {
     committed_cost_rub: Math.round(totals.committed),
     total_committed_cost_rub: Math.round(totals.committed),
     outstanding_cost_rub: Math.round(outstandingExpenseTotal(state)),
-    accepted_cost_rub: Math.round(totals.accepted), paid_cost_rub: Math.round(totals.paid),
+    accepted_cost_rub: Math.round(totals.accepted), ...cashReport(state, totals),
     start_date: cleanDate(state.project.startDate), target_date: cleanDate(state.project.targetDate), forecast_date: cleanDate(state.project.forecastDate),
     physical_progress_pct: weightedProgress(stages, false), accepted_progress_pct: weightedProgress(stages, true),
     stages: stageRows, evidence, risks,
