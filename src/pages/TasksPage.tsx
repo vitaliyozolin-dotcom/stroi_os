@@ -235,7 +235,7 @@ export function TasksPage({
       title: task.title,
       description: task.description ?? '',
       priority: task.priority,
-      assigneeId: task.assigneeId,
+      assigneeId: task.assigneeId || '',
       reviewerId: task.reviewerId ?? '',
       dueDate: task.dueDate,
       plannedStart: task.plannedStart || '',
@@ -294,7 +294,7 @@ export function TasksPage({
     { id: 'overdue', label: 'Просроченные', count: overdueTasks.length },
     { id: 'review', label: 'На проверке', count: reviewTasks.length },
     { id: 'done', label: 'Выполненные' },
-    ...(role === 'management' ? [{ id: 'unassigned' as const, label: 'Без ответственного', count: openTasks.filter(task => !task.assigneeId).length }, { id: 'undated' as const, label: 'Без срока', count: openTasks.filter(task => !task.dueDate).length }] : []),
+    ...(role === 'management' ? [{ id: 'unassigned' as const, label: 'Без привязки к сотруднику', count: openTasks.filter(task => !task.assigneeId).length }, { id: 'undated' as const, label: 'Без срока', count: openTasks.filter(task => !task.dueDate).length }] : []),
   ];
 
   return (
@@ -424,7 +424,10 @@ export function TasksPage({
             {taskError && <p role="alert" className="danger-text">{taskError}</p>}
             <div className="task-detail__summary">
               <div><small>Статус</small><StatusBadge label={taskStatusLabel[selected.status]} tone={statusTone(selected.status)} /></div>
-              <div><small>Ответственный</small><strong>{selected.assigneeName}</strong></div>
+              <div><small>Ответственный</small><strong>{selected.assigneeName || 'Не указан'}</strong>
+                {role==='management' && !selected.assigneeId && !isTaskClosed(selected.status) &&
+                  <button type="button" className="text-button" onClick={()=>openEdit(selected)}>Привязать сотрудника</button>}
+              </div>
               <div><small>Срок</small><strong className={isTaskOverdue(selected, todayKey) ? 'danger-text' : ''}>{formatDate(selected.dueDate, true)}</strong></div>
               <div><small>План 0 · исходный срок</small><strong>{taskBaselineEnd(selected) ? formatDate(taskBaselineEnd(selected)!, true) : 'Не сохранён'}</strong><small>{selected.baseline?.note || (selected.originalDueDate ? 'Сохранённый исходный срок' : 'Можно восстановить по документу')}</small></div>
               <div><small>Перенос относительно Плана 0</small><strong>{planShiftLabel(planDays(selected.dueDate, taskBaselineEnd(selected)))}</strong></div>

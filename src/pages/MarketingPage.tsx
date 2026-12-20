@@ -11,7 +11,7 @@ import type { LeadQualification } from '../domain/marketing';
 import { workspacePath } from '../presentation/navigation';
 import { useModuleRepository } from '../useModuleRepository';
 import { createSalesRepository } from '../infrastructure/module-project';
-import { leadSnapshot, marketingStages as stageOrder, marketingStageLabels as stageLabels, marketingSourceLabels as sourceLabels } from '../domain/marketing';
+import { prepareWebsiteLeads, leadSnapshot, marketingStages as stageOrder, marketingStageLabels as stageLabels, marketingSourceLabels as sourceLabels } from '../domain/marketing';
 import { requestApi } from '../infrastructure/api-http';
 import { createMarketingUseCases } from '../application';
 import { runtimeIdGenerator, systemClock } from '../infrastructure/runtime';
@@ -54,7 +54,7 @@ const stageTone = (stage: LeadStage): 'neutral' | 'positive' | 'warning' | 'dang
   return 'neutral';
 };
 
-export function MarketingPage({ state, actor, role, focusId, onChange, onServerSnapshot }: { state: AppState; actor: string; role: UserRole; focusId?: string | null; onChange: (next: AppState) => void; onServerSnapshot?: (snapshot: RemoteProjectSnapshot) => void }) {
+export function MarketingPage({ isOwner, state, actor, role, focusId, onChange, onServerSnapshot }: { isOwner?: boolean; state: AppState; actor: string; role: UserRole; focusId?: string | null; onChange: (next: AppState) => void; onServerSnapshot?: (snapshot: RemoteProjectSnapshot) => void }) {
   const marketing = createMarketingUseCases(useModuleRepository(createSalesRepository, state, onChange), { name: actor, role }, systemClock, runtimeIdGenerator);
   const latest = useRef(marketing); latest.current = marketing;
   const [handoffBusy, setHandoffBusy] = useState(false);
@@ -68,32 +68,45 @@ export function MarketingPage({ state, actor, role, focusId, onChange, onServerS
   const [stageFilter, setStageFilter] = useState<LeadStage | 'all' | 'contracted' | 'active'>('all');
   const [form, setForm] = useState({ name: '', phone: '', email: '', source: 'manual' as LeadSource, budget: '', houseArea: '', region: '', landStatus: 'unknown' as NonNullable<Lead['landStatus']>, mortgageStatus: 'unknown' as NonNullable<Lead['mortgageStatus']>, nextAction: 'Позвонить и квалифицировать заявку', nextActionAt: '', owner: actor, projectManager: '', notes: '' });
 
+  type LinkRef = {id:string;project:string;title:string;linked:boolean};
+  const [inbox, setInbox] = useState<{incoming:Lead[]; raw:unknown[]; links:LinkRef[]} | null>(null);
   useEffect(() => {
+    if (!isOwner) return;
     const controller = new AbortController();
-    const projectId = state.project.id;
     setImportError('');
-    void requestApi('/api/leads?projectId=ikioma-sales', { cache: 'no-store', signal: controller.signal }).then(async response => {
-      if (!response.ok) throw new Error('Заявки сайта временно недоступны.');
-      const body: unknown = await response.json();
-      if (controller.signal.aborted) return;
-      const result = latest.current.execute({ action: 'import', projectId, response: body });
-      if (!result.ok) setImportError(result.error);
-    }).catch(() => { if (!controller.signal.aborted) setImportError('Не удалось загрузить заявки сайта. Повторите попытку.'); });
+    void requestApi('/api/leads?projectId=ikioma-sales&links=1', { cache:'no-store', signal:controller.signal }).then(async response => {
+      if (!response.ok) throw Error();
+      const body = await response.json();
+      const parsed = prepareWebsiteLeads(body, [], actor);
+      if (!parsed.ok || !Array.isArray(body.links)) throw Error();
+      if (!controller.signal.aborted) setInbox({incoming:parsed.incoming,raw:body.leads,links:body.links});
+    }).catch(() => { if (!controller.signal.aborted) setImportError('Не удалось загрузить заявки сайта.'); });
     return () => controller.abort();
-  }, [state.project.id, importAttempt]);
+  }, [state.project.id, importAttempt, isOwner, actor]);
+  const attach = (lead:Lead) => {
+    if (!inbox || inbox.links.some(row => row.id === lead.id) || state.leads.some(row => row.id === lead.id)) return;
+    const leads = inbox.raw.filter(item => (item as {id:string}).id === lead.id);
+    const result = latest.current.execute({action:'import',projectId:state.project.id,
+      response:{leads}});
+    if (!result.ok) setImportError(result.error);
+    else setSelectedId(lead.id);
+  };
+  const sharedIds = new Set(inbox?.incoming.map(row => row.id));
+  const projectLeads = state.leads.filter(lead => !sharedIds.has(lead.id) || lead.projectId || state.project.lifecycle?.sourceLeadId === lead.id ||
+    !inbox?.links.some(row => row.id === lead.id && row.project !== state.project.id));
 
   useEffect(() => {
     if (focusId && state.leads.some((lead) => lead.id === focusId)) setSelectedId(focusId);
   }, [focusId, state.leads]);
 
   const isActive = (lead: Lead) => !['won', 'escrow_funded', 'lost', 'deferred'].includes(lead.stage);
-  const visible = useMemo(() => state.leads
+  const visible = useMemo(() => projectLeads
     .filter((lead) => stageFilter === 'all' || (stageFilter === 'active' && isActive(lead)) || lead.stage === stageFilter || stageFilter === 'contracted' && ['won', 'escrow_funded'].includes(lead.stage))
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [stageFilter, state.leads]);
-  const active = state.leads.filter(isActive);
-  const won = state.leads.filter((lead) => ['won', 'escrow_funded'].includes(lead.stage));
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [stageFilter, projectLeads]);
+  const active = projectLeads.filter(isActive);
+  const won = projectLeads.filter((lead) => ['won', 'escrow_funded'].includes(lead.stage));
   const pipeline = active.reduce((sum, lead) => sum + (lead.budget ?? 0), 0);
-  const conversion = state.leads.length ? Math.round(won.length / state.leads.length * 100) : 0;
+  const conversion = projectLeads.length ? Math.round(won.length / projectLeads.length * 100) : 0;
   const selected = state.leads.find((lead) => lead.id === selectedId) ?? null;
 
   const addLead = (event: FormEvent) => {
@@ -159,10 +172,27 @@ export function MarketingPage({ state, actor, role, focusId, onChange, onServerS
         <button type="button" className="button button--primary" onClick={() => { setDraftProjectId(state.project.id); setCommandError(''); setShowForm(true); }}><Plus size={18} /> Добавить заявку</button>
       </section>
 
+      {isOwner && inbox && <details className="compact-group">
+        <summary>Заявки сайта · {inbox.incoming.length} · без объекта {inbox.incoming.filter(l=>!inbox.links.some(x=>x.id===l.id)&&!state.leads.some(x=>x.id===l.id)).length}</summary>
+        <p>Одна строка на обращение. Прежние копии доступны по ссылкам. В показатели объекта входят его собственные и связанные заявки.</p>
+        <button type="button" className="text-button" onClick={()=>setImportAttempt(n=>n+1)}>Обновить</button>
+        {inbox.incoming.map(lead=>{
+          const links=inbox.links.filter(x=>x.id===lead.id);
+          const local=state.leads.find(x=>x.id===lead.id);
+          return <div key={lead.id} className="entity-detail-card" style={{overflowWrap:'anywhere'}}>
+            <strong>{lead.name} · {stageLabels[local?.stage ?? lead.stage]}</strong>
+            <p>{formatDateTime(lead.createdAt)} · {lead.phone}</p>
+            {lead.notes && <details><summary>Что выбрал клиент</summary><p style={{whiteSpace:'pre-line'}}>{lead.notes}</p></details>}
+            {local && <button className="text-button" type="button" onClick={()=>setSelectedId(lead.id)}>Открыть в этом объекте</button>}
+            {links.filter(x=>x.project!==state.project.id).map(x=><p key={x.project}><Link to={workspacePath(x.project,'marketing',lead.id)}>{x.title}</Link></p>)}
+            {!links.length && !local && <button type="button" className="text-button" onClick={()=>attach(lead)}>Привязать к объекту «{state.project.name}»</button>}
+          </div>;
+        })}
+      </details>}
       <div className="a-brief"><div><small>В работе</small><strong>{active.length}</strong></div><div><small>Договоры</small><strong>{won.length}</strong></div><div><small>Конверсия</small><strong>{conversion}%</strong></div></div>
       <details className="compact-group"><summary>Показатели продаж</summary>
       <section className="metric-grid">
-        <MetricCard label="Новые заявки" value={`${state.leads.filter((lead) => lead.stage === 'new').length}`} detail={<span>требуют первичного контакта</span>} icon={UsersRound} onClick={() => setStageFilter('new')} />
+        <MetricCard label="Новые заявки" value={`${projectLeads.filter((lead) => lead.stage === 'new').length}`} detail={<span>требуют первичного контакта</span>} icon={UsersRound} onClick={() => setStageFilter('new')} />
         <MetricCard label="Активная воронка" value={shortMoney(pipeline)} detail={<span>{active.length} потенциальных проектов</span>} icon={BadgeRussianRuble} onClick={() => setStageFilter('active')} />
         <MetricCard label="Договоры" value={`${won.length}`} detail={<span>Суммы договоров — в связанных проектах</span>} icon={CheckCircle2} tone="positive" onClick={() => setStageFilter('contracted')} />
         <MetricCard label="Конверсия в договор" value={`${conversion}%`} detail={<span>по всем заведённым обращениям</span>} icon={Target} tone="dark" onClick={() => setStageFilter('contracted')} />
@@ -174,7 +204,7 @@ export function MarketingPage({ state, actor, role, focusId, onChange, onServerS
         <SectionHeader eyebrow="Сквозной путь" title="Воронка заявок" action={<button type="button" className="text-button" onClick={() => setStageFilter('all')}><Filter size={15} /> Сбросить фильтр</button>} />
         <div className="marketing-funnel">
           {salesStages.map(({ key: stage, code, label }) => {
-            const leads = state.leads.filter((lead) => lead.stage === stage);
+            const leads = projectLeads.filter((lead) => lead.stage === stage);
             return (
               <button type="button" className={stageFilter === stage ? 'marketing-funnel__step marketing-funnel__step--active' : 'marketing-funnel__step'} key={stage} onClick={() => setStageFilter(stage)}>
                 <span>{code}</span><div><strong>{label}</strong><small>{leads.length} · {shortMoney(leads.reduce((sum, lead) => sum + (lead.budget ?? 0), 0))}</small></div>

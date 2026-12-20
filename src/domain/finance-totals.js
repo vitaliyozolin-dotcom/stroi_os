@@ -1,8 +1,50 @@
-import { ledgerCashSettledCentsFor, ledgerSettledCentsFor, ledgerEntryBalance, ledgerConfirmedLegacyPaidCents } from './finance-ledger.js';
+import { ledgerEffect, ledgerLegacyPaymentReferences, ledgerCashSettledCentsFor, ledgerSettledCentsFor, ledgerEntryBalance, ledgerConfirmedLegacyPaidCents } from './finance-ledger.js';
 
 // One read-only money contract for the workspace and its exports. Missing legacy
 // amounts may inherit their status; an explicitly recorded zero never does.
 export const FINANCE_RULES_VERSION = 3;
+
+// Cash is grouped by actual payment, never by its allocations to obligations.
+export function financeCashMovementRows(state) {
+  const ledger = ledgerEffect(state);
+  const rows = [...ledger.cashMovements];
+  for (const entry of state.financeEntries ?? []) {
+    const plan = state.treasury?.entryPlans?.find(row => row.entryId === entry.id);
+    for (const movement of ledgerLegacyPaymentReferences(entry)) {
+      const linked = ledger.legacyFacts.find(row => row.entryId === entry.id && row.paymentId === movement.id);
+      const fact = linked ?? plan?.paymentFacts?.find(row => row.paymentId === movement.id);
+      if (fact?.confirmation === 'claimed' || (fact?.cashTreatment ?? plan?.cashTreatment) === 'participant_direct') continue;
+      rows.push({ id: 'legacy-cash:' + entry.id + ':' + movement.id, entryId: entry.id, date: movement.date,
+        accountId: fact?.accountId ?? plan?.sourceAccountId ?? null,
+        inflowCents: entry.kind === 'income' ? movement.amountCents : 0, outflowCents: entry.kind === 'expense' ? movement.amountCents : 0 });
+    }
+  }
+  return rows;
+}
+
+export function projectCashFacts(state) {
+  const entries = new Map((state.financeEntries ?? []).map(row => [row.id, row]));
+  const operations = new Map(state.financeLedger?.operations.map(row => [row.id, row]));
+  const accounts = new Map(state.treasury?.accounts?.map(row => [row.id, row.name]));
+  const escrowId = state.project?.funding?.escrowAccountId;
+  let received = 0, spent = 0;
+  const rows = financeCashMovementRows(state).flatMap(row => {
+    if (escrowId && row.accountId === escrowId) return [];
+    const op = row.sourceOperationId ? operations.get(row.sourceOperationId) : undefined;
+    if (op?.kind === 'transfer' && !(escrowId && [op.accountId, op.toAccountId].includes(escrowId))) return [];
+    const entry = row.entryId ? entries.get(row.entryId) : undefined;
+    const source = op ?? entry;
+    const incoming = row.inflowCents > 0;
+    received += row.inflowCents;
+    spent += row.outflowCents;
+    return [{ id: row.id, entryId: row.entryId, operationId: row.sourceOperationId, incoming, cents: incoming ? row.inflowCents : row.outflowCents, date: row.date,
+      purpose: source?.description || 'Назначение не указано',
+      party: (incoming ? op?.actualPayer : op?.actualPayee) || source?.counterparty || (entry?.counterpartyId ? state.counterparties?.find(p=>p.id===entry.counterpartyId)?.name : '') || 'Контрагент не указан',
+      account: accounts.get(row.accountId || '') || 'Счёт не указан' }];
+  }).sort((a,b) => (b.date || '').localeCompare(a.date || ''));
+  return { received, spent, rows };
+}
+
 const number = (value) => Number.isFinite(Number(value)) ? Number(value) : 0;
 export const roundMoney = (value) => Math.round((number(value) + Number.EPSILON) * 100) / 100;
 export const acceptedAmountFor = (entry) => number(entry?.acceptedAmount

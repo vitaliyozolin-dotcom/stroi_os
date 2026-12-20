@@ -1,5 +1,5 @@
 import { startCommitments, coverageCandidates } from './project-controls.js';
-import { effectiveBudgetLines, financeTotals, outstandingAmountFor } from './finance-totals.js';
+import { effectiveBudgetLines, projectCashFacts, financeTotals, outstandingAmountFor } from './finance-totals.js';
 import { treasuryCostSummary, treasuryProjection, validTreasuryDate } from './treasury.js';
 
 const cents = value => Number.isFinite(value) && value >= 0 && Number.isSafeInteger(Math.round(value * 100)) ? Math.round(value * 100) : null;
@@ -43,14 +43,15 @@ export function financeWorkspaceSummary(state, today) {
   const reserved = enabled ? startCommitments(state,cash.events,today).reserved : null;
   const needsReview = coverageCandidates(state).length > 0;
   const firstDeficit = cash.days.find(day => day.date === cash.firstDeficitDate);
-  const hasExpenseFacts = state.financeEntries.some(entry => entry.kind === 'expense');
+  const facts = projectCashFacts(state);
+  const hasExpenseFacts = facts.rows.some(row => !row.incoming) || state.financeEntries.some(entry => entry.kind === 'expense');
   return {
     estimateKind, contractCents, commercialEstimateCents, internalBudgetCents, internalBudgetApproved,
     forecastCents, forecastComplete: cost.complete, forecastResultCents,
     ownerReview: { reserved, free: reserved!==null && cash.openingKnown ? cash.openingCents-reserved : null,
       seven:horizon(7), thirty:horizon(30), remaining:cost.complete && !needsReview ? cost.etcCents : null, needsReview },
     availableCashCents: cash.openingKnown ? cash.openingCents : null,
-    paidCents: hasExpenseFacts ? cents(totals.paid) : null,
+    paidCents: hasExpenseFacts ? facts.spent : null,
     scheduled14Cents, horizonEnd, undatedExpenseCents,
     needs14Cents: scheduled14Cents > 0 || cash.completeness ? scheduled14Cents : null,
     cashComplete: cash.completeness, firstDeficitDate: cash.firstDeficitDate,

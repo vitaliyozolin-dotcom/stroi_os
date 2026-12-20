@@ -2,6 +2,9 @@ import type { FinanceOwnedState, FinanceSettlementContext, FinanceBudgetContext 
 import type { BudgetLine, FinanceEntry } from '../entities/index';
 
 export const FINANCE_RULES_VERSION: 3;
+type CashState = Pick<FinanceOwnedState, 'financeEntries'> & FinanceSettlementContext;
+export function financeCashMovementRows(state: CashState): {id:string;date:string|null;inflowCents:number;outflowCents:number;accountId:string|null;sourceOperationId?:string;entryId?:string}[];
+export function projectCashFacts(state: CashState): {received:number;spent:number;rows:Array<{id:string;entryId?:string;operationId?:string;incoming:boolean;cents:number;date:string|null;purpose:string;party:string;account:string}>};
 export interface EntryTotals { committed: number; accepted: number; paid: number }
 export interface FinanceTotals extends EntryTotals {
   plan: number;
