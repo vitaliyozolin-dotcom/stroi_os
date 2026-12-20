@@ -5,3 +5,10 @@ export function canWaivePhoto(stage: ConstructionSnapshot['stages'][number], poi
 export function validateStageControl(previous: ConstructionSnapshot | null, next: ConstructionSnapshot, identity: { role: UserRole; id?: string; name?: string }, now?: string): string | null;
 
 export function hasSavedObservation(stage: ConstructionSnapshot['stages'][number], today?: string): boolean;
+
+type Stage = ConstructionSnapshot['stages'][number];
+type Point = ConstructionSnapshot['checkpoints'][number];
+export function qualityShotTemplate(stage?: Partial<Stage>): string[];
+export function plannedShots(stage: Stage | undefined, point: Point): string[];
+export function pendingAfterAcceptance(stage: Stage | undefined, point: Point): boolean;
+export function inspectionHint(stage: Stage, point: Point, mode?: 'waive'|'evidence', reason?: string): string;

@@ -2,16 +2,7 @@
 const active = status => !['done', 'canceled'].includes(status);
 const cleanText = value => String(value ?? '').trim();
 
-export const qualityShotTemplate = stage => {
-  const name = `${stage?.name ?? ''} ${stage?.shortName ?? ''}`.toLocaleLowerCase('ru');
-  if (/фундамент|сва[ийя]/u.test(name)) return ['Общий вид фундамента', 'Узлы и соединения основания', 'Контроль отметок и геометрии'];
-  if (/кровл|крыш/u.test(name)) return ['Общий вид кровли', 'Примыкания и проходки', 'Узлы крепления и водоотвода'];
-  if (/инженер|электр|водоснаб|канализ|отоплен/u.test(name)) return ['Трассы до закрытия конструкций', 'Соединения и маркировка', 'Результат предусмотренного испытания'];
-  if (/контур|перекрыт|обвяз|каркас|sip|сип/u.test(name)) return ['Общий вид конструкций', 'Узлы креплений и соединений', 'Скрываемые слои до закрытия'];
-  if (/отдел|фасад/u.test(name)) return ['Общий вид результата', 'Примыкания и качество поверхности'];
-  // Unknown work requires the engineer to define its own checklist, not seven invented requirements.
-  return [];
-};
+export { qualityShotTemplate } from '../../src/domain/construction/stage-validation.js';
 
 export const missingQualityShots = point => (point?.requiredShots ?? []).slice((point?.photos ?? []).length);
 

@@ -1,3 +1,4 @@
+import { plannedShots } from '../domain/construction/stage-validation.js';
 import type { EvidencePhoto, QualityCheckpoint } from '../entities/index';
 import type { ConstructionSnapshot, ConstructionPatch } from '../domain/contexts.ts';
 import { changeCheckpoint } from '../domain/mutations.ts';
@@ -47,7 +48,8 @@ export const createQualityUseCases = (repository: ModuleRepository<ConstructionS
     const check = () => { if (signal.aborted) throw new Error('Загрузка отменена.'); const read = repository.read(); if (!read.ok) throw new Error(read.error); return { state: read.snapshot, point: current(read.snapshot, input.checkpointId, input.expected) }; };
     const initial = check(), point = initial.point;
     if (point.status === 'accepted') throw new Error('Принятые доказательства сохраняются.');
-    const remaining = Math.max(0, point.requiredShots.length - point.photos.length), replacing = remaining === 0 && point.status === 'rework';
+    const requiredShots = plannedShots(initial.state.stages.find(s => s.id === point.stageId), point);
+    const remaining = Math.max(0, requiredShots.length - point.photos.length), replacing = remaining === 0 && point.status === 'rework';
     const slots = replacing ? point.requiredShots.length : remaining;
     if (!input.files.length || input.files.length > slots || input.files.some(file => file.size <= 0 || file.size > 12*1024*1024 || !/^image\/(jpeg|png|webp)$/.test(file.type))) throw new Error('Выберите обязательные фото JPG, PNG или WebP до 12 МБ.');
     const photos: EvidencePhoto[] = [];
@@ -58,7 +60,9 @@ export const createQualityUseCases = (repository: ModuleRepository<ConstructionS
     }
     const latest = check();
     const summary = `${replacing ? 'Начата повторная фиксация' : `Добавлено ${photos.length} фото`}: ${point.title}`;
-    const change = prepare(latest.state, point.id, { photos: replacing ? photos : [...latest.point.photos, ...photos] }, summary, 'neutral', true);
+    if (JSON.stringify(plannedShots(latest.state.stages.find(s => s.id === point.stageId), latest.point)) !== JSON.stringify(requiredShots))
+      throw new Error('Список кадров изменился. Откройте проверку заново.');
+    const change = prepare(latest.state, point.id, { requiredShots, photos: replacing ? photos : [...latest.point.photos, ...photos] }, summary, 'neutral', true);
     const committed = repository.commit(change);
     return committed.ok ? { ok: true as const, change, photos, replacing } : committed;
    } catch (failure) { return { ok: false as const, error: failure instanceof Error ? failure.message : 'Не удалось загрузить фото.' }; }

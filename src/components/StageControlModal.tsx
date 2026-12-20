@@ -4,7 +4,7 @@ import { createConstructionRepository } from '../infrastructure/module-project';
 import { systemClock, runtimeIdGenerator } from '../infrastructure/runtime';
 import { checkpointSnapshot, createQualityUseCases } from '../application/quality';
 import { qualityUploader } from '../infrastructure/quality-upload';
-import { canWaivePhoto } from '../domain/construction/stage-validation.js';
+import { canWaivePhoto, plannedShots, inspectionHint } from '../domain/construction/stage-validation.js';
 import type { InspectionChoice } from '../application/stage-control';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { AppState, UserRole } from '../entities/index';
@@ -56,8 +56,8 @@ function StageForm({ state, stageId, action, actor, role, userId, onChange, onCl
     const choice = inspections.find(c => c.id === point.id);
     return !choice || (choice.mode === 'waive' && !choice.reason?.trim());
   });
-  const waiting = Boolean(pending);
-  const missingReason = pending && inspections.some(c => c.id === pending.id && c.mode === 'waive');
+
+  const pendingChoice = pending ? inspections.find(c => c.id === pending.id) : undefined;
   const visibleTasks = gaps.tasks.filter(t => t.reviewerId || !reviewing || !gaps.checkpoints.some(p => t.id === 'auto-photo-' + p.id));
   const upload = async (id: string, files: File[]) => {
     if (!files.length || controller.current) return;
@@ -70,7 +70,18 @@ function StageForm({ state, stageId, action, actor, role, userId, onChange, onCl
     } finally { controller.current = null; setBusy(''); }
   };
   const reviewedObservationOn = action === 'accept' && hasSavedObservation(stage) ? stage.completionObservedOn : undefined;
-  const preview = role === 'management' && state.treasury?.enabled ? previewStageControl(state, { stageId, action, input: { inspections, date, note, reviewedObservationOn, tasks: unknownDate ? [] : tasks, completionDateUnknown: unknownDate, blockerResolved: resolved, ...(hasRemaining ? { remainingDays: Number(remaining), readyOn, nextAction, issueOwner } : {}) }, expected: openedState }, { name: actor, role, id: userId }, systemClock.now()) : null;
+  const preview = role === 'management' && (state.treasury?.enabled || reviewing) ? previewStageControl(state, { stageId, action, input: { inspections, date, note, reviewedObservationOn, tasks: unknownDate ? [] : tasks, completionDateUnknown: unknownDate, blockerResolved: resolved, ...(hasRemaining ? { remainingDays: Number(remaining), readyOn, nextAction, issueOwner } : {}) }, expected: openedState }, { name: actor, role, id: userId }, systemClock.now()) : null;
+  const unfinished = visibleTasks.filter(task => !tasks.includes(task.id));
+  const reviewHint = !reviewing ? '' : busy ? 'Дождитесь загрузки фото.' :
+    stageCommandSnapshot(state, stageId) !== openedState ? 'Этап изменился. Закройте форму и проверьте его заново.' :
+    !date || date > planToday() ? 'Откройте дату приёмки и выберите день не позже сегодняшнего.' :
+    !note.trim() ? 'Откройте дату приёмки и заполните результат работы.' :
+    stage.blocker && !resolved ? 'Подтвердите устранение препятствия или верните этап на доработку.' :
+    pending ? (gaps.checkpoints.length > 1 ? pending.title + ' · ' : '') +
+      inspectionHint(stage, pending, pendingChoice?.mode, pendingChoice?.reason) :
+    unfinished.length ? 'Проверьте и отметьте выполненные задачи. Осталось ' + unfinished.length + ' · ' + unfinished[0].title :
+    preview && !preview.ok ? preview.error : '';
+  const waiting = Boolean(reviewHint || pending);
   const labels = { start: 'Работы начались', not_started: 'Работы ещё не начались', complete: 'Подтверждаешь выполнение?', accept: 'Приёмка этапа', owner_accept: 'Подтвердить выполнение', delay: 'Что задерживает этап?', rework: 'Вернуть на доработку' };
   const submit = (event: FormEvent) => { event.preventDefault(); try {
     if (busy || waiting) return;
@@ -88,7 +99,7 @@ function StageForm({ state, stageId, action, actor, role, userId, onChange, onCl
       const result = commands.control({ stageId, action: 'rework', expected: openedState, input: { date: planToday(), tasks: [], note: returnNote } });
       if (!result.ok) setError(result.error); else onClose();
     }}>
-      <Field label="Что нужно исправить"><textarea required rows={3} maxLength={1000} value={returnNote} onChange={e => setReturnNote(e.target.value)}/></Field>
+      <Field label="Что нужно исправить (заполните для возврата)"><textarea required rows={3} maxLength={1000} value={returnNote} onChange={e => setReturnNote(e.target.value)}/></Field>
       {error && <p role="alert" className="danger-text">{error}</p>}
       <div className="modal__actions"><button type="button" className="button button--ghost" onClick={() => { setError(''); setReturnNote(null); }}>Назад</button>
       <button type="submit" className="button button--danger-soft" disabled={!returnNote.trim()}>Вернуть на доработку</button></div>
@@ -126,15 +137,16 @@ function StageForm({ state, stageId, action, actor, role, userId, onChange, onCl
           setError('');
           setChoices(prev => [...prev.filter(c => c.id !== point.id), { id: point.id, expected, mode, reason }]);
         };
-        const missing = point.requiredShots.length - point.photos.length;
-        const ready = point.status !== 'rework' && missing <= 0 && (point.requiredShots.length > 0 || Boolean(point.measurement?.trim()));
+        const shots = plannedShots(stage, point);
+        const missing = shots.length - point.photos.length;
+        const ready = point.status !== 'rework' && missing <= 0 && (shots.length > 0 || Boolean(point.measurement?.trim()));
         const waiver = canWaivePhoto(stage, point) && !ready;
         return <section className="stage-control-list" key={point.id} style={{display:'grid',gap:10,minWidth:0}}>
           <strong>{point.title}</strong>
           {point.status === 'rework' && <small>Точка на доработке. Проверьте исправления в разделе «Качество».</small>}
           {point.note && <p>{point.note}</p>}
           {point.measurement && <p>Замер · {point.measurement}</p>}
-          {point.requiredShots.map((shot, i) => <small key={i}>{point.photos[i] ? '✓' : '○'} {shot}</small>)}
+          {choice?.mode !== 'waive' && shots.map((shot, i) => <small key={i}>{point.photos[i] ? '✓' : '○'} {shot}</small>)}
           {!!point.photos.length && <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>{point.photos.map(photo => {
             const url = photo.fileKey ? '/api/quality/file?projectId=' + encodeURIComponent(state.project.id) + '&key=' + encodeURIComponent(photo.fileKey)
               : /^data:image\/(?:jpeg|png|webp);base64,/i.test(photo.dataUrl ?? '') ? photo.dataUrl : '';
@@ -142,11 +154,11 @@ function StageForm({ state, stageId, action, actor, role, userId, onChange, onCl
           })}</div>}
           {choice?.mode !== 'waive' && missing > 0 && <label className="button button--secondary">{busy === point.id ? 'Загрузка…' : 'Добавить фото · осталось ' + missing}
             <input hidden disabled={!!busy} type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={e => { void upload(point.id, Array.from(e.target.files ?? [])); e.target.value = ''; }}/></label>}
-          {choice?.mode !== 'waive' && !point.requiredShots.length && !point.measurement && !point.photos.length && <details className="shot-settings">
-            <summary>Задать список кадров</summary>
-            <Field label="Каждый кадр с новой строки"><textarea rows={3} value={shotLists[point.id] ?? (waiver ? 'Общий вид результата работ' : '')} onChange={e => setShotLists({...shotLists, [point.id]:e.target.value})}/></Field>
+          {choice?.mode !== 'waive' && !point.requiredShots.length && !point.measurement?.trim() && !point.photos.length && <details className="shot-settings">
+            <summary>{shots.length ? 'Уточнить список кадров' : 'Задать список кадров'}</summary>
+            <Field label="Каждый кадр с новой строки"><textarea rows={3} value={shotLists[point.id] ?? shots.join('\n')} onChange={e => setShotLists({...shotLists, [point.id]:e.target.value})}/></Field>
             <button className="button button--secondary" type="button" disabled={!!busy} onClick={() => {
-            const result = quality.update({ checkpointId: point.id, expected: checkpointSnapshot(state, point.id), patch: { requiredShots: (shotLists[point.id] ?? (waiver ? 'Общий вид результата работ' : '')).split('\n') }, summary: 'Задан список кадров для проверки · ' + point.title });
+            const result = quality.update({ checkpointId: point.id, expected: checkpointSnapshot(state, point.id), patch: { requiredShots: (shotLists[point.id] ?? shots.join('\n')).split('\n') }, summary: 'Задан список кадров для проверки · ' + point.title });
             setError(result.ok ? '' : result.error);
           }}>Сохранить список</button></details>}
           {ready && <label className="stage-check"><input type="checkbox" checked={choice?.mode === 'evidence'} onChange={e => e.target.checked ? choose('evidence') : setChoices(prev => prev.filter(c => c.id !== point.id))}/><span>Проверил, принять {point.photos.length ? 'с фото' : 'по замеру'}<small>Результат будет доступен заказчику</small></span></label>}
@@ -165,7 +177,7 @@ function StageForm({ state, stageId, action, actor, role, userId, onChange, onCl
                 onChange={e => choose('waive', e.target.value)}/></Field>
             </div>}</>}
           {point.status === 'rework' && onNavigate && <button className="text-button" type="button" onClick={() => open('quality')}>Открыть качество</button>}
-          {!ready && !waiver && point.status !== 'rework' && <small>Нужны обязательные подтверждения. Если список кадров не задан, укажите его выше.</small>}
+          {!ready && !shots.length && !waiver && point.status !== 'rework' && <small>{inspectionHint(stage, point)}</small>}
         </section>;
       })}
       {reviewing && <button type="button" className="button button--ghost review-return" disabled={!!busy} onClick={() => { setError(''); setReturnNote(''); }}>Вернуть на доработку</button>}
@@ -174,13 +186,10 @@ function StageForm({ state, stageId, action, actor, role, userId, onChange, onCl
       {!reviewing && <p className="muted">{action === 'complete' ? 'Выполнение будет передано на проверку.' : 'Принятый результат откроет зависимые работы.'}</p>}
 
     </>}
-    <SchedulePaymentImpact before={state} preview={preview} role={role} />
+    <SchedulePaymentImpact before={state} preview={state.treasury?.enabled ? preview : null} role={role} />
     {error && <p className="danger-text" role="alert">{error}</p>}
     <div className="modal__actions">
-      {pending && <small className="review-hint" role="status">
-        {gaps.checkpoints.length > 1 && pending.title + ' · '}
-        {missingReason ? 'Укажите основание приёмки без фото.' : pending.status === 'rework' ? 'Проверьте исправления в разделе «Качество».' : 'Подтвердите результат проверки выше.'}
-      </small>}
+      {reviewHint && <small className="review-hint" role="status">{reviewHint}</small>}
       <button type="button" className="button button--ghost" onClick={onClose}>{action === 'complete' ? 'Не выполнено' : 'Отмена'}</button><button className="button button--primary" type="submit" disabled={!!busy || waiting}>{reviewing && inspections.length ? 'Принять этап' : reviewedObservationOn ? 'Принять без точной даты' : ['complete', 'accept'].includes(action) ? 'Подтверждаю' : 'Сохранить'}</button></div>
   </form></Modal>;
 }
