@@ -20,6 +20,7 @@ type Props = { state: AppState; role: UserRole; actor: string; userId?: string;
 
 export function ConstructionNow({ state, role, actor, userId, onChange, onNavigate }: Props) {
   const route = overviewRoute(state, useScheduleToday());
+  const inspection = state.stages.find(s=>s.status==='awaiting_inspection' && s.schedule?.kind!=='summary');
   const focus = route.current ?? route.next;
   const rail = useRef<HTMLOListElement>(null);
   const [detail, setDetail] = useState<OverviewStep | null>(null);
@@ -41,8 +42,9 @@ export function ConstructionNow({ state, role, actor, userId, onChange, onNaviga
     {src && <img className="home-stage__art" src={src} alt={focus?.label || ''} fetchPriority="high" />}
     </header>}
     <div className="home-stage__body">
-      <small>{route.current ? 'Текущий этап' : 'Следующая работа'}</small>
+      <small>{route.current ? 'Текущий этап' : route.message ? 'Статус проекта' : 'Следующая работа'}</small>
       <h1>{focus?.code && <span>{focus.code} · </span>}{focus?.title || route.message}</h1>
+      {inspection && route.message && role==='management' && <button className="text-button" onClick={()=>onNavigate('schedule',inspection.id)}>На приёмке · {inspection.name}</button>}
       {focus && <div className="home-stage__meta"><span>{statusLabel(focus)}</span>
         {focus.date && <span data-tone={focus.timing.tone}>{focus.timing.text} · {formatDate(focus.date,true)}</span>}
         {owner && owner !== 'Не назначен' && <span>{owner}</span>}

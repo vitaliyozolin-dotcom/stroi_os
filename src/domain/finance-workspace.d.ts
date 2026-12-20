@@ -17,6 +17,8 @@ export interface FinanceWorkspaceSummary {
   cashComplete: boolean;
   firstDeficitDate: string | null;
   firstDeficitCents: number | null;
+  gap14Cents?: number | null;
+  cashWarnings?: string[];
   peakFundingCents: number | null;
   ownerReview?: {reserved:number|null; free:number|null; seven:number; thirty:number; remaining:number|null; needsReview:boolean};
   costWarnings: string[];

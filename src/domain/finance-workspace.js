@@ -42,6 +42,9 @@ export function financeWorkspaceSummary(state, today) {
   };
   const reserved = enabled ? startCommitments(state,cash.events,today).reserved : null;
   const needsReview = coverageCandidates(state).length > 0;
+  const period = cash.days.filter(day => day.date <= horizonEnd);
+  const known = cash.openingKnown && cash.openingCents !== null && period.every(day => day.balanceCents !== null);
+  const gap14Cents = known ? Math.max(0, -cash.openingCents, ...period.map(day => -day.balanceCents)) : null;
   const firstDeficit = cash.days.find(day => day.date === cash.firstDeficitDate);
   const facts = projectCashFacts(state);
   const hasExpenseFacts = facts.rows.some(row => !row.incoming) || state.financeEntries.some(entry => entry.kind === 'expense');
@@ -55,7 +58,7 @@ export function financeWorkspaceSummary(state, today) {
     scheduled14Cents, horizonEnd, undatedExpenseCents,
     needs14Cents: scheduled14Cents > 0 || cash.completeness ? scheduled14Cents : null,
     cashComplete: cash.completeness, firstDeficitDate: cash.firstDeficitDate,
-    firstDeficitCents: firstDeficit?.deficitCents ?? null, peakFundingCents: cash.peakFundingCents,
+    gap14Cents, cashWarnings: cash.warnings, firstDeficitCents: cash.firstDeficitDate === today && known ? Math.max(0,-cash.openingCents) : firstDeficit?.deficitCents ?? null, peakFundingCents: cash.peakFundingCents,
     costWarnings: cost.warnings,
   };
 }

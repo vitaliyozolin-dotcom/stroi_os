@@ -1,5 +1,5 @@
 import { configureLeadChat, savedLeadChat } from './channel.js';
-import { telegramDurableSend } from '../telegram/outbox.js';
+import { prepareTelegramMessage, deliverTelegramOutbox } from '../telegram/outbox.js';
 import { authenticatedIdentity, projectIdentity } from '../access-control.js';
 import { json, publicLeadResponse } from '../lib/http.js';
 import { readJsonBodyLimited } from '../lib/request-body.js';
@@ -194,15 +194,11 @@ export const createLeadHandlers = ({
 
       const id = crypto.randomUUID();
       const createdAt = new Date().toISOString();
-      await env.DB.prepare(`
+      const insert = env.DB.prepare(`
         INSERT INTO lead_inbox (id, project_id, created_at, name, phone, email, source, message, status)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'new')
-      `).bind(id, PUBLIC_LEAD_PROJECT_ID, createdAt, name, phone, email || null, source, message || null).run();
-      let telegramNotified = false;
-      try {
-        const dedicated = env.TELEGRAM_BOT_TOKEN && readObservedTelegramChats ? await savedLeadChat(env.DB,readSnapshot) : null;
-        const connection = dedicated ? {chat:dedicated} : await resolveTelegramConnection(env, { discover: false });
-        if (env.TELEGRAM_BOT_TOKEN && connection.chat?.id) {
+      `).bind(id, PUBLIC_LEAD_PROJECT_ID, createdAt, name, phone, email || null, source, message || null);
+      const dedicated = readObservedTelegramChats ? await savedLeadChat(env.DB,readSnapshot) : null;
           const details = [
             '🏠 Новая заявка с ikioma.ru',
             `Имя: ${name}`,
@@ -212,13 +208,27 @@ export const createLeadHandlers = ({
             message ? `Комментарий: ${message}` : '',
             `Открыть воронку: ${deepLink(telegramOrigin(env), PUBLIC_LEAD_PROJECT_ID, 'marketing', id)}`,
           ].filter(Boolean).join('\n');
-          if (dedicated) telegramNotified=await telegramDurableSend(env,dedicated.id,details,{},'website-lead-'+id);
-          else {
+      const deliveryId = 'website-lead-'+id;
+      if (dedicated) {
+        const queued = prepareTelegramMessage(env.DB, dedicated.id, details, {}, deliveryId);
+        await env.DB.batch([insert, queued.statement]);
+      } else {
+        await insert.run();
+      }
+      let telegramNotified = false;
+      try {
+        if (dedicated && env.TELEGRAM_BOT_TOKEN) {
+          const pending = await env.DB.prepare('SELECT * FROM telegram_outbox WHERE id = ?').bind(deliveryId).first();
+          telegramNotified = pending?.status === 'sent' || await deliverTelegramOutbox(env,pending);
+        } else if (!dedicated && env.TELEGRAM_BOT_TOKEN) {
+          const connection = await resolveTelegramConnection(env, { discover:false });
+          if (connection.chat?.id) {
             const notification = await telegramSend(env.TELEGRAM_BOT_TOKEN, connection.chat.id, details, { timeoutMs: 3_000 });
             telegramNotified = notification.ok;
           }
         }
       } catch {
+        // The committed outbox entry remains available to the delivery worker.
         telegramNotified = false;
       }
       return publicLeadResponse({ ok: true, leadId: id, telegramNotified }, 201, origin);
