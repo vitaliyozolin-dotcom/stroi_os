@@ -116,3 +116,12 @@ test('transport timeout preserves uncertain delivery and does not retry it', asy
    assert.equal(sends, 1);
  } finally { globalThis.fetch = originalFetch; }
 });
+
+test('old IKIOMA photo requests remain usable only for this deployment and this bot', () => {
+ const message = { reply_to_message: { from: { is_bot: true, username: 'ikioma_bot' }, text: 'https://stroios-45-8-96-190.sslip.io/?projectId=project-one&page=quality&entity=quality-one' } };
+ assert.deepEqual(qualityReplyTarget(message, 'ikioma_bot', 'https://os.ikioma.ru'), {projectId:'project-one',checkpointId:'quality-one'});
+ assert.equal(qualityReplyTarget(message, 'other', 'https://os.ikioma.ru'), null);
+ assert.equal(qualityReplyTarget(message, 'ikioma_bot', 'https://other.test'), null);
+ message.reply_to_message.text = message.reply_to_message.text.replace('sslip.io', 'sslip.io.example.org');
+ assert.equal(qualityReplyTarget(message, 'ikioma_bot', 'https://os.ikioma.ru'), null);
+});

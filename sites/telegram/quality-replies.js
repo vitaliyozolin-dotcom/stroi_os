@@ -11,7 +11,10 @@ export const qualityReplyTarget = (message, botUsername, origin) => {
     try {
       const url = new URL(value);
       const projectId = url.searchParams.get('projectId'), checkpointId = url.searchParams.get('entity');
-      return url.origin === new URL(origin).origin && url.searchParams.get('page') === 'quality' && validProjectId(projectId) && validProjectId(checkpointId) ? [{ projectId, checkpointId }] : [];
+      const current = new URL(origin).origin;
+      // Preserve replies to requests this bot sent before the IKIOMA domain change.
+      const legacy = current === 'https://os.ikioma.ru' && url.origin === 'https://stroios-45-8-96-190.sslip.io';
+      return (url.origin === current || legacy) && url.searchParams.get('page') === 'quality' && validProjectId(projectId) && validProjectId(checkpointId) ? [{ projectId, checkpointId }] : [];
     } catch { return []; }
   });
   return targets.length === 1 ? targets[0] : null;
