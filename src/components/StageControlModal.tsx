@@ -17,6 +17,7 @@ import { SchedulePaymentImpact } from './SchedulePaymentImpact';
 import { previewStageControl } from '../application/schedule-payment-preview';
 import { constructionLaunchBlockers } from '../domain/project-lifecycle.js';
 import './project-lifecycle-dashboard.css';
+import './stage-acceptance.css';
 
 export function StageControlModal(props: { state: AppState; stageId: string; action: StageAction; actor: string; role: UserRole; userId?: string; onChange: (s: AppState) => void; onClose: () => void; onNavigate?: (p: PageId) => void }) {
   const stage = props.state.stages.find((s) => s.id === props.stageId);
@@ -51,7 +52,12 @@ function StageForm({ state, stageId, action, actor, role, userId, onChange, onCl
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
   const inspections = reviewing ? choices.filter(c => gaps.checkpoints.some(p => p.id === c.id && JSON.stringify(p) === c.expected)) : [];
-  const waiting = reviewing && (inspections.length !== gaps.checkpoints.length || inspections.some(c => c.mode === 'waive' && !c.reason?.trim()));
+  const pending = reviewing && gaps.checkpoints.find(point => {
+    const choice = inspections.find(c => c.id === point.id);
+    return !choice || (choice.mode === 'waive' && !choice.reason?.trim());
+  });
+  const waiting = Boolean(pending);
+  const missingReason = pending && inspections.some(c => c.id === pending.id && c.mode === 'waive');
   const visibleTasks = gaps.tasks.filter(t => t.reviewerId || !reviewing || !gaps.checkpoints.some(p => t.id === 'auto-photo-' + p.id));
   const upload = async (id: string, files: File[]) => {
     if (!files.length || controller.current) return;
@@ -65,7 +71,7 @@ function StageForm({ state, stageId, action, actor, role, userId, onChange, onCl
   };
   const reviewedObservationOn = action === 'accept' && hasSavedObservation(stage) ? stage.completionObservedOn : undefined;
   const preview = role === 'management' && state.treasury?.enabled ? previewStageControl(state, { stageId, action, input: { inspections, date, note, reviewedObservationOn, tasks: unknownDate ? [] : tasks, completionDateUnknown: unknownDate, blockerResolved: resolved, ...(hasRemaining ? { remainingDays: Number(remaining), readyOn, nextAction, issueOwner } : {}) }, expected: openedState }, { name: actor, role, id: userId }, systemClock.now()) : null;
-  const labels = { start: 'Работы начались', not_started: 'Работы ещё не начались', complete: 'Подтверждаешь выполнение?', accept: 'Подтверждаешь приёмку?', owner_accept: 'Подтвердить выполнение', delay: 'Что задерживает этап?', rework: 'Вернуть на доработку' };
+  const labels = { start: 'Работы начались', not_started: 'Работы ещё не начались', complete: 'Подтверждаешь выполнение?', accept: 'Приёмка этапа', owner_accept: 'Подтвердить выполнение', delay: 'Что задерживает этап?', rework: 'Вернуть на доработку' };
   const submit = (event: FormEvent) => { event.preventDefault(); try {
     if (busy || waiting) return;
     if (stageCommandSnapshot(state, stageId) !== openedState) throw new Error('Этап обновился, пока форма была открыта. Откройте его заново перед сохранением.');
@@ -87,7 +93,7 @@ function StageForm({ state, stageId, action, actor, role, userId, onChange, onCl
       <div className="modal__actions"><button type="button" className="button button--ghost" onClick={() => { setError(''); setReturnNote(null); }}>Назад</button>
       <button type="submit" className="button button--danger-soft" disabled={!returnNote.trim()}>Вернуть на доработку</button></div>
     </form></Modal>;
-  return <Modal title={labels[action]} subtitle={stage.name} onClose={onClose}><form className="modal-form stage-control-form" onSubmit={submit}>
+  return <Modal title={labels[action]} subtitle={stage.name} onClose={onClose}><form className="modal-form stage-control-form" data-review={reviewing || undefined} onSubmit={submit}>
     {action === 'start' && !stageCanStart(state, stage) && <p className="blocker-note">Начало заблокировано: сначала выполните обязательные условия предыдущих работ.</p>}
     {risk && <div className="form-warning" role="alert"><strong>Проверить финансирование</strong><p>{risk}</p>
       <Field label="Основание старта без покрытия"><select required value={decision} onChange={e=>setDecision(e.target.value)}>
@@ -97,16 +103,16 @@ function StageForm({ state, stageId, action, actor, role, userId, onChange, onCl
       </select></Field>
       <small>Решение попадёт в историю этапа. Для переноса нажмите «Отмена».</small></div>}
     {action === 'not_started' && <p className="muted">Дата ниже — дата наблюдения, а не начало работ. Ожидаемый старт и остаток укажите в сверке. Факты выполнения и расходы не создаются.</p>}
-    {['complete', 'accept'].includes(action) && <p className="stage-confirm-question">{stage.name}</p>}
+    {action === 'complete' && <p className="stage-confirm-question">{stage.name}</p>}
     {reviewedObservationOn && <p className="muted">Выполнение уже подтверждено к {reviewedObservationOn.split('-').reverse().join('.')}. Точная дата окончания неизвестна. Приёмку запишем отдельно.</p>}
-    <details className="stage-confirm-details" open={!['complete', 'accept'].includes(action)}><summary>{unknownDate ? 'Дата наблюдения' : action === 'accept' ? 'Дата приёмки' : 'Дата факта'}: {date || 'не указана'} · изменить</summary>
+    <details className="stage-confirm-details" open={!['complete', 'accept'].includes(action)}><summary>{unknownDate ? 'Дата наблюдения' : action === 'accept' ? 'Дата приёмки' : 'Дата факта'}: {date ? date.split('-').reverse().join('.') : 'не указана'} · изменить</summary>
     {action === 'complete' && role === 'management' && !stage.completedOn && stage.schedule?.kind !== 'summary' && <label className="stage-check"><input type="checkbox" checked={unknownDate} onChange={e => setUnknownDate(e.target.checked)} /><span>Работа выполнена, точная дата окончания неизвестна</span></label>}
     <Field label={unknownDate ? 'Дата наблюдения — к этому дню уже сделано' : action === 'delay' ? 'Ожидаемое окончание этапа' : action === 'accept' ? 'Дата приёмки' : action === 'start' ? 'Фактическое начало' : 'Дата факта'}><input required type="date" min={action === 'delay' ? planToday() : undefined} max={action !== 'delay' ? planToday() : undefined} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
     {unknownDate && <p className="muted">Запишем готовность на дату наблюдения. Точная дата выполнения, задачи и приёмка остаются неподтверждёнными.</p>}
     {hasRemaining && <><Field label="Осталось рабочих дней"><input required type="number" min={1} max={730} step={1} value={remaining} onChange={event => setRemaining(event.target.value)} /><small>Остаток на конец сегодня. Общий прогноз учитывает связи и бригады.</small></Field>
       {action === 'delay' && <><Field label="С какого дня можем продолжить"><input required type="date" min={planToday()} value={readyOn} onChange={event => setReadyOn(event.target.value)} /></Field><Field label="Ближайшее действие"><input required maxLength={1000} value={nextAction} onChange={event => setNextAction(event.target.value)} /></Field><Field label="Кто решает"><input required maxLength={120} value={issueOwner} onChange={event => setIssueOwner(event.target.value)} /></Field></>}
     </>}
-    <Field label={risk ? 'Уточнение (без финансовых данных)' : action === 'delay' ? 'Причина · кто решает · ближайшее действие' : 'Результат / основание'}><textarea required={!risk} rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Что сделано или что мешает; акт, замер, ссылка на подтверждение" /></Field>
+    <Field label={risk ? 'Уточнение (без финансовых данных)' : action === 'delay' ? 'Причина · кто решает · ближайшее действие' : reviewing ? 'Результат работы' : 'Результат / основание'}><textarea required={!risk} rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Что сделано или что мешает; акт, замер, ссылка на подтверждение" /></Field>
     </details>
     {stage.blocker && ['start', 'complete', 'accept'].includes(action) && <label className="stage-check"><input type="checkbox" checked={resolved} onChange={(e) => setResolved(e.target.checked)} /><span>Препятствие устранено: {stage.blocker}</span></label>}
     {['complete', 'accept'].includes(action) && <>
@@ -134,9 +140,9 @@ function StageForm({ state, stageId, action, actor, role, userId, onChange, onCl
               : /^data:image\/(?:jpeg|png|webp);base64,/i.test(photo.dataUrl ?? '') ? photo.dataUrl : '';
             return url ? <a key={photo.id} href={url} target="_blank" rel="noreferrer"><img style={{objectFit:'cover',borderRadius:10}} width={76} height={76} src={url} alt={photo.name}/></a> : <small key={photo.id}>{photo.name}</small>;
           })}</div>}
-          {missing > 0 && <label className="button button--secondary">{busy === point.id ? 'Загрузка…' : 'Добавить фото · осталось ' + missing}
+          {choice?.mode !== 'waive' && missing > 0 && <label className="button button--secondary">{busy === point.id ? 'Загрузка…' : 'Добавить фото · осталось ' + missing}
             <input hidden disabled={!!busy} type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={e => { void upload(point.id, Array.from(e.target.files ?? [])); e.target.value = ''; }}/></label>}
-          {!point.requiredShots.length && !point.measurement && !point.photos.length && <details>
+          {choice?.mode !== 'waive' && !point.requiredShots.length && !point.measurement && !point.photos.length && <details className="shot-settings">
             <summary>Задать список кадров</summary>
             <Field label="Каждый кадр с новой строки"><textarea rows={3} value={shotLists[point.id] ?? (waiver ? 'Общий вид результата работ' : '')} onChange={e => setShotLists({...shotLists, [point.id]:e.target.value})}/></Field>
             <button className="button button--secondary" type="button" disabled={!!busy} onClick={() => {
@@ -144,20 +150,37 @@ function StageForm({ state, stageId, action, actor, role, userId, onChange, onCl
             setError(result.ok ? '' : result.error);
           }}>Сохранить список</button></details>}
           {ready && <label className="stage-check"><input type="checkbox" checked={choice?.mode === 'evidence'} onChange={e => e.target.checked ? choose('evidence') : setChoices(prev => prev.filter(c => c.id !== point.id))}/><span>Проверил, принять {point.photos.length ? 'с фото' : 'по замеру'}<small>Результат будет доступен заказчику</small></span></label>}
-          {waiver && <><label className="stage-check"><input type="checkbox" checked={choice?.mode === 'waive'} onChange={e => e.target.checked ? choose('waive','') : setChoices(prev => prev.filter(c => c.id !== point.id))}/><span>{point.photos.length ? 'Принять без остальных фото' : 'Принять без фото'} · решение руководителя</span></label>
-            {choice?.mode === 'waive' && <Field label="На чём основано решение"><textarea required rows={2} maxLength={500} placeholder="Например, лично осмотрел участок" value={choice.reason ?? ''} onChange={e => choose('waive', e.target.value)}/></Field>}</>}
+          {waiver && <><label className="stage-check"><input type="checkbox" checked={choice?.mode === 'waive'} onChange={e => e.target.checked ? choose('waive','') : setChoices(prev => prev.filter(c => c.id !== point.id))}/><span>{point.photos.length ? 'Принять без остальных фото' : 'Принять без фото'}</span></label>
+            {choice?.mode === 'waive' && <div className="waiver-reason">
+              <strong>Основание приёмки без фото</strong>
+              <small>Выберите основание или напишите своё. Оно сохранится в истории этапа.</small>
+              <div className="waiver-options">
+                {['Личный осмотр', 'Отчёт исполнителя'].map(reason =>
+                  <button type="button" className="button button--secondary" key={reason}
+                    aria-pressed={choice.reason === reason}
+                    onClick={() => choose('waive', reason)}>{reason}</button>)}
+              </div>
+              <Field label="Основание (обязательно)"><textarea required rows={2} maxLength={500}
+                placeholder="Как проверили результат?" value={choice.reason ?? ''}
+                onChange={e => choose('waive', e.target.value)}/></Field>
+            </div>}</>}
           {point.status === 'rework' && onNavigate && <button className="text-button" type="button" onClick={() => open('quality')}>Открыть качество</button>}
           {!ready && !waiver && point.status !== 'rework' && <small>Нужны обязательные подтверждения. Если список кадров не задан, укажите его выше.</small>}
         </section>;
       })}
-      {reviewing && <button type="button" className="button button--danger-soft" disabled={!!busy} onClick={() => { setError(''); setReturnNote(''); }}>Вернуть на доработку</button>}
+      {reviewing && <button type="button" className="button button--ghost review-return" disabled={!!busy} onClick={() => { setError(''); setReturnNote(''); }}>Вернуть на доработку</button>}
       {!reviewing && gaps.checkpoints.length > 0 && <div className="stage-control-list"><strong>Осталось принять контрольные точки</strong>{gaps.checkpoints.map((p) => <p key={p.id}>{p.title}</p>)}{onNavigate && <button type="button" className="text-button" onClick={() => open('quality')}>Открыть качество</button>}</div>}
       {role === 'foreman' && <p className="muted">Здесь показаны доступные вам задачи. Полную готовность этапа проверяет сервер; принимает управление.</p>}
-      <p className="muted">{action === 'complete' ? 'Выполнение будет передано на проверку.' : 'Принятый результат откроет зависимые работы.'}</p>
+      {!reviewing && <p className="muted">{action === 'complete' ? 'Выполнение будет передано на проверку.' : 'Принятый результат откроет зависимые работы.'}</p>}
 
     </>}
     <SchedulePaymentImpact before={state} preview={preview} role={role} />
     {error && <p className="danger-text" role="alert">{error}</p>}
-    <div className="modal__actions"><button type="button" className="button button--ghost" onClick={onClose}>{action === 'complete' ? 'Не выполнено' : 'Отмена'}</button><button className="button button--primary" type="submit" disabled={!!busy || waiting}>{inspections.some(c => c.mode === 'waive') ? 'Принять этап по решению' : reviewing && inspections.length ? 'Принять этап' : reviewedObservationOn ? 'Принять без точной даты' : ['complete', 'accept'].includes(action) ? 'Подтверждаю' : 'Сохранить'}</button></div>
+    <div className="modal__actions">
+      {pending && <small className="review-hint" role="status">
+        {gaps.checkpoints.length > 1 && pending.title + ' · '}
+        {missingReason ? 'Укажите основание приёмки без фото.' : pending.status === 'rework' ? 'Проверьте исправления в разделе «Качество».' : 'Подтвердите результат проверки выше.'}
+      </small>}
+      <button type="button" className="button button--ghost" onClick={onClose}>{action === 'complete' ? 'Не выполнено' : 'Отмена'}</button><button className="button button--primary" type="submit" disabled={!!busy || waiting}>{reviewing && inspections.length ? 'Принять этап' : reviewedObservationOn ? 'Принять без точной даты' : ['complete', 'accept'].includes(action) ? 'Подтверждаю' : 'Сохранить'}</button></div>
   </form></Modal>;
 }

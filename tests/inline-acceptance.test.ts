@@ -70,3 +70,21 @@ test('a waived request is withdrawn, never reported as a completed photo or anot
   s.tasks[0].id = 'independent';
   assert.throws(()=>accept(s));
 });
+
+test('preparation without a shot list requires an explicit decision, not a completion note', () => {
+  const s = fixture();
+  s.checkpoints[0].requiredShots = [];
+  s.stages[0].completionNote = 'Исполнитель подтвердил выполнение работы.';
+  const before = structuredClone(s);
+  for (const reason of ['', '   ']) {
+    assert.throws(() => accept(s, decision(s, 'waive', reason)), /основание/);
+    assert.deepEqual(s, before);
+  }
+  for (const reason of ['Личный осмотр', 'Отчёт исполнителя', 'Проверили работы на объекте']) {
+    const next = accept(s, decision(s, 'waive', reason));
+    assert.equal(validateStageControl(s, next, owner, now), null);
+    assert.equal(next.stages[0].status, 'accepted');
+    assert.equal(next.checkpoints[0].photoWaiver?.reason, reason);
+    assert.equal(next.checkpoints[0].photos.length, 0);
+  }
+});
