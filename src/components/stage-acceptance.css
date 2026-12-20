@@ -15,7 +15,7 @@
 .modal-backdrop .modal:has(.stage-control-form[data-review]) > .modal__header,
 .modal .stage-control-form[data-review] > .modal__actions {
   margin:0 calc(-1 * var(--review-pad)); padding:12px var(--review-pad);
-  background:var(--surface-card,#fffdfa); position:sticky; z-index:4;
+  background:var(--surface-card); position:sticky; z-index:4;
 }
 .modal-backdrop .modal:has(.stage-control-form[data-review]) > .modal__header {
   top:0; border-bottom:1px solid var(--border-subtle); margin-bottom:12px;
