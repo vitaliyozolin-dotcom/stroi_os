@@ -197,7 +197,7 @@ jobs:
             -i "$SSH_DIR/id_ed25519" \
             -o BatchMode=yes \
             -o IdentitiesOnly=yes \
-            -o HostKeyAlias="$TIMEWEB_HOST"
+            -o HostKeyAlias="$TIMEWEB_HOST" \
             -o StrictHostKeyChecking=yes \
             -o UserKnownHostsFile="$SSH_DIR/known_hosts" \
             -o ConnectTimeout=15 \
