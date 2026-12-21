@@ -92,3 +92,17 @@ test('recovery scenario uses the same schedule as the existing simulator without
   assert.deepEqual(forecastSchedule(result.state, today), simulateSchedule(state, change, today).forecast);
   assert.deepEqual(state, before);
 });
+
+
+test('start without free text previews and saves the PPR remainder without financial mutations', () => {
+  const state = fixture(), before = structuredClone(state);
+  const command = { stageId: 'a', action: 'start' as const, expected: stageCommandSnapshot(state, 'a'), input: { date: today, note: '', tasks: [], remainingDays: 3, readyOn: today } };
+  const result = previewStageControl(state, command, owner, now);
+  assert.ok(result.ok); if (!result.ok) return;
+  assert.equal(result.state.stages[0].actualStart, today);
+  assert.equal(result.state.stages[0].siteUpdate?.note, 'Начало работ зафиксировано.');
+  assert.equal(result.state.stages[0].siteUpdate?.remainingDays, 3);
+  assert.deepEqual(result.state.financeEntries, before.financeEntries);
+  assert.deepEqual(result.state.treasury, before.treasury);
+  assert.deepEqual(state, before);
+});

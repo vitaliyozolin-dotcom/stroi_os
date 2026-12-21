@@ -49,7 +49,10 @@ export function applyStageControl(state: ConstructionSnapshot, id: string, actio
     return { snapshot: next, event: { id: nextId('activity'), timestamp: now, actor, text: `Владелец подтвердил этап «${stage.name}»: ${note}`, tone: 'positive' } };
   }
   if (role !== 'management' && stage.schedule && (!userId || userId !== stage.schedule.reporterId)) throw new Error('Состояние этой работы подтверждает назначенный сотрудник или управление.');
-  if (!input.note.trim()) throw new Error('Укажите результат или причину.');
+  // Starting is a dated fact, not a result or an explanation. Keep the audit protocol
+  // intact with a system-generated note when no explicit funding decision was supplied.
+  const statusNote = input.note.trim() || (action === 'start' ? 'Начало работ зафиксировано.' : '');
+  if (!statusNote) throw new Error('Укажите результат или причину.');
   if (stage.blocker && ['start', 'complete', 'accept'].includes(action) && !input.blockerResolved) throw new Error('Подтвердите, что препятствие устранено.');
   if (!validPlanDate(input.date)) throw new Error('Укажите дату.');
   if (input.completionDateUnknown && (action !== 'complete' || role !== 'management' || stage.completedOn || input.tasks.length || stage.schedule?.kind === 'summary')) throw new Error('Наблюдение без точной даты фиксирует управление отдельно от закрытия задач и сводных этапов.');
@@ -58,7 +61,7 @@ export function applyStageControl(state: ConstructionSnapshot, id: string, actio
   const today = todayKey, now = timestamp;
   if (action !== 'delay' && input.date > today) throw new Error('Дата факта не может быть в будущем.');
   if (action === 'delay' && (input.date < today || input.date < stage.planStart)) throw new Error('Ожидаемое окончание должно быть сегодня или позже начала этапа.');
-  stage.statusNote = observed ? `Принято по готовности к ${stage.completionObservedOn}. ${input.note.trim()}` : input.note.trim();
+  stage.statusNote = observed ? `Принято по готовности к ${stage.completionObservedOn}. ${statusNote}` : statusNote;
   if (action === 'not_started') {
     if (stage.actualStart || stage.completedOn || !['not_ready', 'ready', 'blocked'].includes(stage.status)) throw new Error('Начатую или выполненную работу нельзя отметить как не начатую.');
     stage.status = 'not_ready'; stage.blocker = input.note.trim();
@@ -129,10 +132,10 @@ export function applyStageControl(state: ConstructionSnapshot, id: string, actio
     if (!Number.isInteger(input.remainingDays) || input.remainingDays < 1 || input.remainingDays > 730) throw new Error('Остаток — от 1 до 730 рабочих дней.');
     if (!validPlanDate(input.readyOn)) throw new Error('Укажите дату доступности работ.');
     if (action === 'delay' && (!input.nextAction?.trim() || !input.issueOwner?.trim())) throw new Error('Укажите ближайшее действие и ответственного за задержку.');
-    stage.siteUpdate = { asOf: today, reviewOn: addScheduleDays(today, 7), remainingDays: input.remainingDays, readyOn: input.readyOn!, acceptanceOn: '', note: input.note.trim(), nextAction: input.nextAction?.trim() || '', issueOwner: input.issueOwner?.trim() || '', requestId: nextId('schedule-review') };
+    stage.siteUpdate = { asOf: today, reviewOn: addScheduleDays(today, 7), remainingDays: input.remainingDays, readyOn: input.readyOn!, acceptanceOn: '', note: statusNote, nextAction: input.nextAction?.trim() || '', issueOwner: input.issueOwner?.trim() || '', requestId: nextId('schedule-review') };
   }
   for (const candidate of next.stages) if (!candidate.schedule && candidate.status === 'not_ready' && (candidate.dependencyId || candidate.dependency) && stageCanStart(next, candidate)) candidate.status = 'ready';
-  return { snapshot: next, event: { id: nextId('activity'), timestamp: now, actor, text: `Этап «${stage.name}»: ${input.note.trim()}`, tone: action === 'delay' || action === 'rework' ? 'warning' : 'positive' } };
+  return { snapshot: next, event: { id: nextId('activity'), timestamp: now, actor, text: `Этап «${stage.name}»: ${statusNote}`, tone: action === 'delay' || action === 'rework' ? 'warning' : 'positive' } };
 }
 
 export const stageCommandSnapshot = (state: ConstructionSnapshot, stageId: string) => { const stage = state.stages.find(row => row.id === stageId); return JSON.stringify([state.project.id, stage ? stageControlFingerprint(stage) : null]); };
