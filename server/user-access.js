@@ -329,14 +329,14 @@ export class UserAccessService {
     const identity = identityFromSessionRow(row);
     if (!identity.isOwner && identity.accountId) {
       const memberships = await this.pool.query(
-        "SELECT project_id,role FROM auth_memberships WHERE auth_user_id=$1 AND status='active' ORDER BY project_id",
+        "SELECT project_id,system_user_id,role FROM auth_memberships WHERE auth_user_id=$1 AND status='active' ORDER BY project_id",
         [identity.accountId],
       );
-      const limited = memberships.rows.filter(item=>['sales','coordinator'].includes(item.role));
-      if (limited.length) {
-        identity.restriction=limited.some(item=>item.role==='sales')?'sales':'coordinator';
-      }
-      identity.projectIds = memberships.rows.filter(item=>!identity.restriction || item.role===identity.restriction).map((item) => clean(item.project_id, 100)).filter(Boolean);
+      identity.memberships = memberships.rows.flatMap(item => {
+        const projectId = clean(item.project_id, 100), userId = clean(item.system_user_id, 100);
+        return projectId && userId && allowedRole(item.role) ? [{ projectId, userId, role: item.role }] : [];
+      });
+      identity.projectIds = identity.memberships.map(item => item.projectId);
     }
     return identity;
   }
@@ -678,7 +678,8 @@ export class UserAccessService {
         const selected = Boolean(membership && membership.status !== 'disabled');
         let status = 'not_issued';
         if (membership?.status === 'disabled') status = 'blocked';
-        else if (selected && accountActive && membership?.status === 'active' && localUser?.status === 'active') status = 'active';
+        else if (selected && accountActive && membership?.status === 'active' && localUser?.status === 'active'
+          && membership.system_user_id === localUser.id && membership.role === localUser.role) status = 'active';
         else if (selected) status = 'pending';
         return {
           id: project.id,
@@ -1267,7 +1268,7 @@ export class UserAccessService {
     const project = await this.loadProject(this.pool, clean(projectId, 100));
     const [result, telegramResult, ownerLogins] = await Promise.all([
       this.pool.query(`
-        SELECT m.system_user_id,m.status AS membership_status,u.status AS account_status,u.email_normalized,
+        SELECT m.system_user_id,m.role AS membership_role,m.status AS membership_status,u.status AS account_status,u.email_normalized,
           u.password_hash,u.activated_at,
           GREATEST(u.last_login_at, (SELECT MAX(s.created_at) FROM auth_sessions s WHERE s.auth_user_id=u.id)) AS last_login_at,
           t.created_at AS invited_at,t.expires_at,t.used_at,t.revoked_at,t.purpose
@@ -1294,7 +1295,7 @@ export class UserAccessService {
       const profileMatchesAccount = normalizeAccessEmail(user.email) === normalizeAccessEmail(row?.email_normalized);
       let status = 'not_issued';
       if (user.status === 'disabled' || row?.membership_status === 'disabled') status = 'blocked';
-      else if (profileMatchesAccount && row?.account_status === 'active' && row?.password_hash && row?.membership_status === 'active' && user.status === 'active') status = 'active';
+      else if (profileMatchesAccount && row?.account_status === 'active' && row?.password_hash && row?.membership_status === 'active' && row.membership_role === user.role && user.status === 'active') status = 'active';
       else if (profileMatchesAccount && row?.expires_at && !row.used_at && !row.revoked_at && row.expires_at > now) status = 'pending';
       else if (profileMatchesAccount && row?.expires_at && !row.used_at) status = 'expired';
       return {

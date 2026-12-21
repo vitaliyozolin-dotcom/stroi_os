@@ -71,7 +71,7 @@ test('portfolio endpoint exposes only management projects, also respecting local
   privateProject.settings.users = []; clientProject.settings.users[0].role = 'client';
   const DB = { prepare: () => ({ all: async () => ({ results: [a, privateProject, clientProject].map(state => ({ state_json: JSON.stringify(state) })) }) }) };
   const handler = createFinancePortfolioHandler({ ensureSchema: async () => {} });
-  const request = new Request(`https://example.test/api/finance/portfolio?asOf=${today}`, { headers: { 'oai-authenticated-user-email': 'manager@example.test', 'oai-authenticated-user-access-mode': 'local-membership', 'oai-authenticated-user-projects': 'a,client' } });
+  const request = new Request(`https://example.test/api/finance/portfolio?asOf=${today}`, { headers: { 'oai-authenticated-user-email': 'manager@example.test', 'oai-authenticated-user-access-mode': 'local-membership', 'oai-authenticated-user-projects': 'a,client', 'oai-authenticated-user-memberships': encodeURIComponent(JSON.stringify([{projectId:'a',userId:'user',role:'management'},{projectId:'client',userId:'user',role:'client'}])) } });
   const response = await handler(request, { DB, OWNER_EMAIL: 'owner@example.test' });
   assert.equal(response.status, 200);
   const body = await response.json(); assert.deepEqual(body.portfolio.projects.map(item => item.projectId), ['a']);

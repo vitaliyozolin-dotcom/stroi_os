@@ -55,9 +55,11 @@ export const createProjectReadHandlers = ({ ensureSchema, readSnapshot }) => {
           if (!member) return [];
           const project = state?.project;
           if (!project?.id || String(project.id).startsWith('__')) return [];
-          if(member.role==='sales') return [{id:project.id,code:clean(project.code,40),name:clean(project.name,120),status:project.status,revision:Number(row.revision),updatedAt:row.updated_at,model:'',area:0,address:'',targetDate:''}];
+          if(member.role==='sales') return [{id:project.id,role:member.role,userId:member.id,code:clean(project.code,40),name:clean(project.name,120),status:project.status,revision:Number(row.revision),updatedAt:row.updated_at,model:'',area:0,address:'',targetDate:''}];
           return [{
             id: project.id,
+            role: member.role,
+            userId: member.id,
             code: clean(project.code, 40),
             name: clean(project.name, 120),
             model: clean(project.model, 120),

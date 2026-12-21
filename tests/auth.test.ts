@@ -101,6 +101,7 @@ test('server strips forged identity headers and uses revocable personal sessions
   ]);
   assert.match(server, /headers\.delete\('oai-authenticated-user-email'\)/);
   assert.match(server, /headers\.delete\('oai-authenticated-user-projects'\)/);
+  assert.match(server, /headers\.delete\('oai-authenticated-user-memberships'\)/);
   assert.match(server, /await userAccess\.fromRequest\(request\)/);
   assert.match(server, /Clear-Site-Data/);
   assert.match(access, /UPDATE auth_sessions SET revoked_at/);

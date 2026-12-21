@@ -24,7 +24,7 @@ test('web and Telegram use shared task and record commands with no runtime TypeS
 test('App and settings compose dedicated session, project, access and integration boundaries', () => {
   const app = source('src/App.tsx'), settings = source('src/pages/SettingsPage.tsx');
   assert.match(app, /useSession\(\)/);
-  assert.match(app, /useWorkspaceProject\(session, role\)/);
+  assert.match(app, /useWorkspaceProject\(accountSession, defaultRole\)/);
   assert.match(app, /<CreateProjectDialog/);
   assert.doesNotMatch(app, /requestApi\(|\/api\/session|setProjectForm|createProjectState\(/);
   for (const name of ['AccessSettings', 'IntegrationSettings', 'NotificationSettingsPanel']) assert.ok(settings.includes(`<${name}`));

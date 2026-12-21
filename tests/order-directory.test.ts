@@ -133,7 +133,7 @@ test('foreman, client, unauthenticated and out-of-scope current project requests
 
 test('local-membership project limits cannot be widened by a stored management role', async () => {
   const db = new AtomicDatabase(); db.seedRecord('hidden', 'party', { name: 'Other customer', partyType: 'person' }, 'two');
-  const headers = { ...headersFor('manager-all@example.test'), 'oai-authenticated-user-access-mode': 'local-membership', 'oai-authenticated-user-projects': 'one' };
+  const headers = { ...headersFor('manager-all@example.test'), 'oai-authenticated-user-access-mode': 'local-membership', 'oai-authenticated-user-projects': 'one', 'oai-authenticated-user-memberships': encodeURIComponent(JSON.stringify([{projectId:'one',userId:'manager-all',role:'management'}])) };
   const response = await send(db, undefined, headers), body = await response.json() as OrderDirectoryResponse;
   assert.deepEqual(body.orders.map(row => row.id), ['one']); assert.equal(body.records.length, 0);
   assert.equal((await send(db, undefined, headers, 'two')).status, 403);

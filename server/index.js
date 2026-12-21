@@ -291,6 +291,7 @@ const server = createServer(async (incoming, outgoing) => {
     headers.delete('oai-authenticated-user-projects');
     headers.delete('oai-authenticated-user-access-mode');
     headers.delete('x-ikioma-restriction');
+    headers.delete('oai-authenticated-user-memberships');
     headers.set('oai-client-ip', clientKey(incoming));
     const request = new Request(url, {
       method: incoming.method,
@@ -402,10 +403,11 @@ const server = createServer(async (incoming, outgoing) => {
           : Response.json({ ok: false, error: 'authentication_required' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
         return writeResponse(outgoing, response);
       }
-      if (identity.restriction) {
-        if (url.pathname.startsWith('/api/') && !restrictedRoute(identity.restriction,request.method,url.pathname))
-          return writeResponse(outgoing, jsonNoStore({ok:false,error:'project_access_denied'},403));
-        headers.set('x-ikioma-restriction',identity.restriction);
+      // Global API admission is only a coarse filter: each project handler must
+      // resolve the actual membership of its target, not a role from another project.
+      if (!identity.isOwner && url.pathname.startsWith('/api/') &&
+        !(identity.memberships ?? []).some(item => restrictedRoute(item.role, request.method, url.pathname))) {
+        return writeResponse(outgoing, jsonNoStore({ok:false,error:'project_access_denied'},403));
       }
       headers.set('oai-authenticated-user-email', identity.email);
       headers.set('oai-authenticated-user-full-name', encodeURIComponent(identity.name));
@@ -414,6 +416,7 @@ const server = createServer(async (incoming, outgoing) => {
       headers.set('oai-authenticated-user-is-owner', identity.isOwner ? 'true' : 'false');
       if (!identity.isOwner) {
         headers.set('oai-authenticated-user-projects', (identity.projectIds ?? []).map((item) => encodeURIComponent(item)).join(','));
+        headers.set('oai-authenticated-user-memberships', encodeURIComponent(JSON.stringify(identity.memberships ?? [])));
         headers.set('oai-authenticated-user-access-mode', 'local-membership');
       }
     }

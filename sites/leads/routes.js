@@ -1,6 +1,6 @@
 import { configureLeadChat, savedLeadChat } from './channel.js';
 import { prepareTelegramMessage, deliverTelegramOutbox } from '../telegram/outbox.js';
-import { authenticatedIdentity, projectIdentity } from '../access-control.js';
+import { authenticatedIdentity, projectIdentity, readProjectDirectory } from '../access-control.js';
 import { json, publicLeadResponse } from '../lib/http.js';
 import { readJsonBodyLimited } from '../lib/request-body.js';
 import { clean, normalizeClientAddress, validProjectId } from '../lib/validation.js';
@@ -76,7 +76,14 @@ export const createLeadHandlers = ({
         const identity = projectId === PUBLIC_LEAD_PROJECT_ID
           ? authenticatedIdentity(request, env)
           : snapshot ? projectIdentity(request, env, snapshot.state) : null;
-        if (!identity || (projectId === PUBLIC_LEAD_PROJECT_ID ? !identity.isOwner && !(env.AUTH_ROSTER_MODE==='local_password' && request.headers.get('x-ikioma-restriction')==='sales' && request.method==='GET') : identity.role !== 'management')) {
+        let salesAccess = false;
+        if (projectId === PUBLIC_LEAD_PROJECT_ID && identity && !identity.isOwner && env.AUTH_ROSTER_MODE === 'local_password') {
+          salesAccess = (await readProjectDirectory(request, env)).some(row => {
+            try { return projectIdentity(request, env, JSON.parse(row.state_json))?.role === 'sales'; }
+            catch { return false; }
+          });
+        }
+        if (!identity || (projectId === PUBLIC_LEAD_PROJECT_ID ? !identity.isOwner && !salesAccess : identity.role !== 'management')) {
           return json({ ok: false, error: 'project_access_denied' }, 403);
         }
         const result = await env.DB.prepare(`SELECT i.id, i.project_id, i.created_at, i.name, i.phone, i.email, i.source, i.message, i.status, c.entered_at FROM lead_inbox i LEFT JOIN lead_status_clock c ON c.lead_id = i.id WHERE i.project_id = ? ORDER BY i.created_at DESC`).bind(projectId).all();
@@ -89,7 +96,7 @@ export const createLeadHandlers = ({
           for (const row of projects.results ?? []) {
             const state = JSON.parse(row.state_json);
             if (state.project?.id !== row.project_id || !Array.isArray(state.leads)) continue;
-            if (!identity.isOwner && !projectIdentity(request, env, state)) continue;
+            if (!identity.isOwner && !['sales','management'].includes(projectIdentity(request, env, state)?.role)) continue;
             for (const lead of state.leads) if (ids.has(lead.id)) links.push({ id:lead.id, project:row.project_id,
               title:state.project.name || state.project.code || row.project_id, linked:!!lead.projectId || state.project.lifecycle?.sourceLeadId === lead.id });
           }

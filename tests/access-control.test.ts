@@ -72,6 +72,7 @@ test('local sessions are limited to explicitly active project memberships', () =
   const allowed = requestFor('foreman@example.test', 'Прораб');
   allowed.headers.set('oai-authenticated-user-access-mode', 'local-membership');
   allowed.headers.set('oai-authenticated-user-projects', 'project-1');
+  allowed.headers.set('oai-authenticated-user-memberships', encodeURIComponent(JSON.stringify([{projectId:'project-1',userId:'foreman',role:'foreman'}])));
   assert.equal(projectIdentity(allowed, env, state())?.role, 'foreman');
 
   const denied = requestFor('foreman@example.test', 'Прораб');

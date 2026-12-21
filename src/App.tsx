@@ -40,7 +40,7 @@ import { HelpCenter } from './components/HelpCenter';
 import { QuestionRegistry } from './components/QuestionRegistry';
 import { Modal, StatusBadge } from './components/Ui';
 import type { UserRole } from './entities/index';
-import { allowedPages, pageLabels, workspacePath, type PageId } from './presentation/navigation';
+import { allowedPages, pageForRole, pageLabels, workspacePath, type PageId } from './presentation/navigation';
 import type { SyncPhase } from './useProjectState';
 import { isTaskOverdue, projectProgressTotals } from './domain/index';
 
@@ -92,8 +92,8 @@ function App({offerTraining=false}:{offerTraining?:boolean} = {}) {
   const todayKey = useScheduleToday();
   const location = useLocation();
   const changeLocation = useNavigate();
-  const { session, role, sessionError, unavailable } = useSession();
-  const { state, updateState, sync, localCache, conflict, retry, useServerVersion, keepLocalVersion, applyServerSnapshot, reconcileServerSnapshot, projects, refreshAccess, createProject, route, page } = useWorkspaceProject(session, role);
+  const { session: accountSession, role: defaultRole, sessionError, unavailable } = useSession();
+  const { state, updateState, sync, localCache, conflict, retry, useServerVersion, keepLocalVersion, applyServerSnapshot, reconcileServerSnapshot, projects, refreshAccess, createProject, route, page, role, projectSession: session, targetRole } = useWorkspaceProject(accountSession, defaultRole);
   const focusEntityId = route.entityId;
   const [mobileMenu, setMobileMenu] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -301,7 +301,6 @@ function App({offerTraining=false}:{offerTraining?:boolean} = {}) {
         )}
         <main className="page-container" id="workspace-page" tabIndex={-1}>
           {!route.valid ? <div className="task-empty" role="alert"><strong>Раздел не найден</strong><button type="button" className="button button--primary" onClick={() => navigate(allowedPages(role)[0])}>На главную</button></div>
-            : !allowedPages(role).includes(page) ? <div role="status">Открываем доступный раздел…</div>
             : route.projectId && route.projectId !== state.project.id ? <div className="task-empty" role="status" aria-live="polite">
               <strong>{sync.phase === 'saving' ? 'Сохраняем изменения перед переходом…'
                 : sync.phase === 'conflict' ? 'Сначала разрешите конфликт версий'
@@ -310,8 +309,9 @@ function App({offerTraining=false}:{offerTraining?:boolean} = {}) {
               {(sync.phase === 'offline' || sync.phase === 'conflict') &&
                 <button type="button" className="button button--primary" onClick={() => navigate(allowedPages(role)[0])}>К текущему проекту</button>}
             </div>
+            : !allowedPages(role).includes(page) ? <div role="status">Открываем доступный раздел…</div>
             : location.pathname === '/' ? <div role="status">Открываем раздел…</div>
-            : <WorkspacePages key={`${state.project.id}:${page}`} state={state} session={session} role={role} focusEntityId={focusEntityId} updateState={updateState} navigate={navigate} applyServerSnapshot={applyServerSnapshot} reconcileServerSnapshot={reconcileServerSnapshot} openQuestions={() => setQuestionsOpen(true)} openProjects={() => { if (state.project.status !== 'workspace') { setProjectOpen(true); void refreshAccess(); return; } if (session.isOwner) { setNewOrderCustomerId(undefined); setCreateProjectOpen(true); } }} openProject={(projectId, targetPage = 'customers') => { if (allowedPages(role).includes(targetPage)) void changeLocation(workspacePath(projectId, targetPage)); }} createOrder={customerId => { if (session.isOwner) { setNewOrderCustomerId(customerId); setCreateProjectOpen(true); } }} syncPhase={sync.phase} />}
+            : <WorkspacePages key={`${state.project.id}:${page}`} state={state} session={session} role={role} focusEntityId={focusEntityId} updateState={updateState} navigate={navigate} applyServerSnapshot={applyServerSnapshot} reconcileServerSnapshot={reconcileServerSnapshot} openQuestions={() => setQuestionsOpen(true)} openProjects={() => { if (state.project.status !== 'workspace') { setProjectOpen(true); void refreshAccess(); return; } if (session.isOwner) { setNewOrderCustomerId(undefined); setCreateProjectOpen(true); } }} openProject={(projectId, targetPage = 'customers') => { if (session.isOwner || projects.some(project => project.id === projectId)) void changeLocation(workspacePath(projectId, pageForRole(targetRole(projectId), targetPage))); }} createOrder={customerId => { if (session.isOwner) { setNewOrderCustomerId(customerId); setCreateProjectOpen(true); } }} syncPhase={sync.phase} />}
         </main>
       </div>
 
@@ -377,7 +377,7 @@ function App({offerTraining=false}:{offerTraining?:boolean} = {}) {
       {projectOpen && (
         <Modal title="Проекты и заказы" subtitle="Откройте существующий заказ или создайте новый." onClose={() => setProjectOpen(false)}>
           {allowedPages(role).includes('project') && <button type="button" className="project-picker__open-card" onClick={() => { setProjectOpen(false); navigate('project'); }}><FolderKanban size={18} /><span><strong>Открыть карточку текущего проекта</strong><small>Реквизиты объекта, команда и документы</small></span></button>}
-          <div className="project-picker__list" data-tour="project-list">{projects.map((project) => <button type="button" key={project.id} className={project.id === state.project.id ? 'project-picker__item project-picker__item--active' : 'project-picker__item'} onClick={() => { setProjectOpen(false); void changeLocation(workspacePath(project.id, page)); }}><span><House size={20} /></span><div><small>{project.code}{project.id === state.project.id ? ' · активный проект' : ''}</small><strong>{projectDisplayName(project, projects)}</strong><p>{[project.model].filter(Boolean).join(' · ')}</p></div><StatusBadge label={project.id === state.project.id ? 'Выбран' : 'Открыть'} tone={project.id === state.project.id ? 'positive' : 'neutral'} /></button>)}</div>
+          <div className="project-picker__list" data-tour="project-list">{projects.map((project) => <button type="button" key={project.id} className={project.id === state.project.id ? 'project-picker__item project-picker__item--active' : 'project-picker__item'} onClick={() => { setProjectOpen(false); void changeLocation(workspacePath(project.id, pageForRole(targetRole(project.id), page))); }}><span><House size={20} /></span><div><small>{project.code}{project.id === state.project.id ? ' · активный проект' : ''}</small><strong>{projectDisplayName(project, projects)}</strong><p>{[project.model].filter(Boolean).join(' · ')}</p></div><StatusBadge label={project.id === state.project.id ? 'Выбран' : 'Открыть'} tone={project.id === state.project.id ? 'positive' : 'neutral'} /></button>)}</div>
           {session.isOwner && <button type="button" data-tour="new-project" className="project-picker__add" onClick={() => {
             setProjectOpen(false);
             setNewOrderCustomerId(undefined);
