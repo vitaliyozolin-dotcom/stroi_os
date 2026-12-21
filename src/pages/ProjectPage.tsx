@@ -9,6 +9,7 @@ import { createDocumentsRepository } from '../infrastructure/module-project';
 import { updateProjectDocumentStatus } from '../application/project-records.js';
 import { ProjectFilePreview } from '../components/ProjectFilePreview';
 import { PreparationWizard } from '../components/PreparationWizard';
+import { constructionOverview } from '../domain/construction-overview';
 import '../components/project-lifecycle-dashboard.css';
 import { FieldReportUpload } from '../components/FieldReportUpload';
 import { automaticSchedule } from '../domain/construction/index.js';
@@ -128,7 +129,9 @@ export function ProjectPage({
   useEffect(() => { setDocumentStatus(selected?.status ?? 'draft'); setSignedOriginal(false); setDocumentError(''); }, [selected?.id, selected?.status]);
   const signedCount = state.documents.filter((item) => item.status === 'signed').length;
   const awaitingCount = state.documents.filter((item) => item.status === 'draft').length;
-  const activeStages = state.stages.filter((item) => ['in_progress', 'blocked', 'awaiting_inspection', 'rework'].includes(item.status));
+  const construction = constructionOverview(state, session.role);
+  const activeStages = construction.active;
+  const currentStage = construction.current;
   const team = state.settings.users.filter((item) => item.status !== 'disabled');
   const fieldReports = useMemo(() => [...state.fieldReports].sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [state.fieldReports]);
 
@@ -169,8 +172,8 @@ export function ProjectPage({
         </div>
   
       </header>
-      <button type="button" className="directory-link project-now" onClick={() => onNavigate('schedule', activeStages[0]?.id)}>
-        <CalendarRange size={19}/><span><small>Работы сейчас</small>{activeStages[0]?.name || 'Открыть график работ'}</span><ChevronRight size={16}/>
+      <button type="button" className="directory-link project-now" onClick={() => onNavigate('schedule', currentStage?.id)}>
+        <CalendarRange size={19}/><span><small>Работы сейчас</small>{currentStage?.name || 'Открыть график работ'}</span><ChevronRight size={16}/>
       </button>
       <ProjectAssignments key={state.project.id} state={state} role={session.role} onChange={onChange} />
       <div className="section-directory">
@@ -194,8 +197,8 @@ export function ProjectPage({
           </div>
         </article>
 
-        <button type="button" className="project-quick-card" onClick={() => onNavigate('schedule', activeStages[0]?.id)}>
-          <span><CalendarRange size={21} /></span><div><small>Работы сейчас</small><strong>{activeStages.length || 'Нет'}</strong><p>{activeStages[0]?.name ?? 'Нет активного этапа'}</p></div>
+        <button type="button" className="project-quick-card" onClick={() => onNavigate('schedule', currentStage?.id)}>
+          <span><CalendarRange size={21} /></span><div><small>Работы сейчас</small><strong>{activeStages.length || 'Нет'}</strong><p>{currentStage?.name ?? 'Нет активного этапа'}</p></div>
         </button>
         <article className="project-quick-card">
           <span><UsersRound size={21} /></span><div><small>Команда проекта</small><strong>{team.length}</strong><p>{team.filter((item) => item.status === 'active').length} с активным доступом</p></div>
@@ -207,7 +210,7 @@ export function ProjectPage({
       </details>
 
       {session.role === 'management' && <button className="directory-link" type="button" onClick={() => onNavigate('customers')}><UsersRound size={20} />Заказчик и условия заказа<ChevronRight size={16} /></button>}
-      <details className="compact-group"><summary><Layers size={20} />Этапы и готовность<ChevronRight size={16} /></summary><div id="project-preparation"><PreparationWizard state={state} actor={session.name} role={session.role} onChange={onChange} /></div></details>
+      <details className="compact-group" open={focusId === 'preparation' || undefined}><summary><Layers size={20} />Этапы и готовность<ChevronRight size={16} /></summary><div id="project-preparation"><PreparationWizard state={state} actor={session.name} role={session.role} onChange={onChange} defaultExpanded={focusId === 'preparation'} /></div></details>
       {showPhotoUpload && <FieldReportUpload state={state} actor={session.name} role={session.role} onChange={onChange} onClose={() => setShowPhotoUpload(false)} />}
       <details className="compact-group"><summary><FolderOpen size={20} />Документы<ChevronRight size={16} /></summary>
       {session.role !== 'client' && <button type="button" className="button button--secondary project-upload" onClick={() => setShowUpload(true)}><UploadCloud size={17} /> Загрузить документ</button>}

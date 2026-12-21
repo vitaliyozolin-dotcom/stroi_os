@@ -57,3 +57,10 @@ test('selects recorded next action or an open real task and hides internal actio
   state.stages[2].siteUpdate!.nextAction = '  ';
   assert.equal(constructionOverview(state, 'management').action?.title, 'Заказать леса');
 });
+
+
+test('an unstarted blocked stage cannot displace actual active construction', () => {
+  const state=fixture();
+  assert.equal(constructionOverview(state,'management').current?.id,'roof');
+  assert.equal(constructionOverview(state,'management').active.length,2);
+});

@@ -6,7 +6,7 @@ import { escrowFundingBlockers } from '../domain/sales-workflow.js';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, ChevronDown, Plus, UserRound, MessageSquare } from 'lucide-react';
 import type { AppState, LifecycleItem, ProjectLifecycle, UserRole } from '../entities/index';
-import { constructionLaunchBlockers, createLifecycle, lifecycleDefinitions, lifecycleDefinitionApplies, lifecycleItemBlockers, stepOwner, lifecycleGroupProgress, lifecyclePhaseLabels, validateLifecycleChanges } from '../domain/project-lifecycle.js';
+import { constructionLaunchBlockers, createLifecycle, lifecycleDefinitions, lifecycleDefinitionApplies, lifecycleItemBlockers, stepOwner, lifecycleGroupProgress, lifecyclePhaseLabels, projectLifecyclePosition, validateLifecycleChanges } from '../domain/project-lifecycle.js';
 import './preparation-wizard.css';
 
 const phaseNext = { preparation: 'construction', construction: 'handover', handover: 'closed', closed: 'warranty' } as const;
@@ -48,13 +48,14 @@ export function PreparationWizard({ state, actor, role, onChange, defaultExpande
   </section>;
 
   const { phase } = lifecycle;
+  const position = projectLifecyclePosition(state);
   const uncovered = unplannedWorks(state);
   const acts = state.documents.filter(d=>d.category==='act' && d.status==='signed' && d.fileKey);
   const group = ['handover', 'closed', 'warranty'].includes(phase) ? 'handover' : 'preparation';
   const progress = lifecycleGroupProgress(state, group);
   const definitions = lifecycleDefinitions.filter(def => def.group === group && (!embedded || !initialStep || def.key === initialStep) && lifecycleDefinitionApplies(lifecycle, def));
   const nextPhase = phase === 'warranty' ? undefined : phaseNext[phase];
-  const pendingReasons = phase === 'preparation' ? constructionLaunchBlockers(state) : [];
+  const pendingReasons = phase === 'preparation' ? constructionLaunchBlockers(state, true) : [];
   const canAdvance = phase === 'preparation' ? pendingReasons.length === 0
     : phase === 'construction' ? state.stages.length > 0 && state.stages.every(stage => stage.status === 'accepted')
     : phase === 'handover' ? progress.pending.length === 0 : true;
@@ -80,11 +81,12 @@ export function PreparationWizard({ state, actor, role, onChange, defaultExpande
 
   return <section className={embedded ? 'preparation-wizard preparation-wizard--embedded' : 'panel preparation-wizard'}>
     {!embedded && <header className="preparation-header">
-      <h2>{lifecyclePhaseLabels[phase]}</h2>
+      <h2>{phase === 'preparation' && position.started ? 'Строительство · сверка допуска' : lifecyclePhaseLabels[phase]}</h2>
       <span>{progress.completed} из {progress.total} выполнено</span>
       <button type="button" className="text-button" onClick={() => setExpanded(value => !value)} aria-expanded={expanded}>Подэтапы <ChevronDown size={16} /></button>
     </header>}
     {error && <p className="form-warning" role="alert">{error}</p>}
+    {!embedded && position.admissionReview && <p className="form-warning">Фактические работы начаты. Допуск проверяется отдельно; неподтверждённые условия не закрываются автоматически.</p>}
     {expanded && <ul className="preparation-steps" aria-label="Подэтапы проекта">
       {definitions.map(def => {
         const item = lifecycle.items.find(row => row.key === def.key);
@@ -153,6 +155,6 @@ export function PreparationWizard({ state, actor, role, onChange, defaultExpande
     {!embedded && phase === 'preparation' && progress.pending.length === 0 && pendingReasons.length > 0 &&
       <p className="form-warning" role="alert">{pendingReasons.join(' ')}</p>}
     {phase==='preparation' && uncovered.length>0 && (!embedded || initialStep==='ppr') && <details className="form-warning"><summary>Без привязанного плана расходов · {uncovered.length}</summary><p>{uncovered.map(s=>s.name).join(' · ')}</p><Link to={workspacePath(state.project.id,'finance','funding-calendar')}>Проверить финансирование</Link></details>}
-    {!embedded && nextPhase && canAdvance && <button type="button" className="button button--primary" onClick={() => commit({ ...lifecycle, phase: nextPhase })}>{phaseButton[phase as keyof typeof phaseButton]} <ArrowRight size={16} /></button>}
+    {!embedded && nextPhase && canAdvance && <button type="button" className="button button--primary" onClick={() => commit({ ...lifecycle, phase: nextPhase })}>{phase === 'preparation' && position.started ? 'Подтвердить допуск' : phaseButton[phase as keyof typeof phaseButton]} <ArrowRight size={16} /></button>}
   </section>;
 }

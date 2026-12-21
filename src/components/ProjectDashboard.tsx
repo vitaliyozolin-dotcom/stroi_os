@@ -10,7 +10,7 @@ import { useState, type ReactNode } from 'react';
 import { Modal } from './Ui';
 import { ProjectFilePreview } from './ProjectFilePreview';
 import { projectScheduleDashboard } from '../domain/project-dashboard.js';
-import { lifecycleDefinitions, lifecycleGroupProgress, lifecyclePhaseLabels, stepOwner } from '../domain/project-lifecycle.js';
+import { lifecycleDefinitions, lifecycleGroupProgress, lifecyclePhaseLabels, projectLifecyclePosition, stepOwner } from '../domain/project-lifecycle.js';
 import './project-lifecycle-dashboard.css';
 
 type Props = { state: AppState; role: UserRole; onNavigate: (page: PageId, id?: string) => void };
@@ -20,7 +20,8 @@ export function ProjectPosition({ state, role, onNavigate }: Props) {
   const current = view.current ?? view.next;
   const task = current ? state.tasks.find(item => item.stageId === current.id && item.status === 'in_progress') : undefined;
   const lifecycle = state.project.lifecycle;
-  const processPhase = lifecycle && lifecycle.phase !== 'construction' && !(lifecycle.legacyReview && view.current);
+  const position = projectLifecyclePosition(state);
+  const processPhase = lifecycle && position.phase !== 'construction' && !(lifecycle.legacyReview && view.current);
   const checklist = lifecycleGroupProgress(state, lifecycle?.phase === 'preparation' ? 'preparation' : 'handover');
   const next = lifecycleDefinitions.find(item => item.key === checklist.pending[0]);
   if (processPhase && lifecycle) return <div className="project-position">
@@ -30,7 +31,7 @@ export function ProjectPosition({ state, role, onNavigate }: Props) {
   </div>;
   if (view.stages.length > 0 && view.accepted === view.stages.length) return <div className="project-position"><div><small>Текущий этап</small><strong>Строительные работы приняты</strong><span>{view.accepted} из {view.stages.length} внесённых работ</span></div><div><small>Следующий шаг</small><strong>Проверить сдачу и расчёты</strong><span>Приёмка заказчиком, документы и условия завершения</span></div><button type="button" className="button button--secondary" onClick={() => onNavigate('project')}>Открыть проект <ArrowUpRight size={16} /></button></div>;
   return <div className="project-position">
-    <div><small>{view.current ? 'Текущий этап' : 'Следующий этап'}</small><strong>{current?.name || 'Подготовка проекта'}</strong><span>{task ? `Сейчас: ${task.title}` : current?.responsible || state.project.foreman || 'Ответственный не назначен'}</span></div>
+    <div><small>{position.phase === 'construction' ? 'Строительство · ' : ''}{view.current ? 'Текущий этап' : 'Следующий этап'}</small><strong>{current?.name || 'Подготовка проекта'}</strong><span>{task ? `Сейчас: ${task.title}` : current?.responsible || state.project.foreman || 'Ответственный не назначен'}</span>{role === 'management' && position.admissionReview && <button type="button" className="text-button" onClick={()=>onNavigate('project','preparation')}>Допуск требует сверки</button>}</div>
     <div><small>{view.active.length > 1 ? 'Параллельно' : 'Ближайшее действие'}</small><strong>{view.active.length > 1 ? view.active.filter(item => item.id !== current?.id).map(item => item.shortName || item.name).join(' · ') : view.action?.title || 'Подготовить данные для следующего шага'}</strong><span>{view.action?.date ? `${view.action.owner || 'Ответственный не указан'} · до ${formatDate(view.action.date)}` : 'Откройте проект, чтобы проверить условия'}</span></div>
     <button type="button" className="button button--secondary" onClick={() => onNavigate(view.action?.page || 'project')}>Перейти <ArrowUpRight size={16} /></button>
   </div>;
@@ -56,7 +57,8 @@ export function ProjectDashboardTimeline({ state, onNavigate }: Props) {
 export function OverviewWorkCards({ state, role, onNavigate, onPreparationStep, afterTasks, compact = false }: Props & { onPreparationStep: (key: string) => void; afterTasks?: ReactNode; compact?: boolean }) {
   const today = useScheduleToday();
   const lifecycle = state.project.lifecycle;
-  const preparing = lifecycle?.phase === 'preparation' && !lifecycle.legacyReview;
+  const position = projectLifecyclePosition(state, today);
+  const preparing = position.phase === 'preparation' && !lifecycle?.legacyReview;
   const pendingSteps = preparing ? lifecycleGroupProgress(state).pending : [];
   const tasks = state.tasks.filter(item => !['done', 'canceled'].includes(item.status) && !item.id.startsWith('auto-stage-'))
     .sort((a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999'));
@@ -88,6 +90,7 @@ export function OverviewWorkCards({ state, role, onNavigate, onPreparationStep, 
       })}
       {currentTasks.slice(0, Math.max(0, 3 - pendingSteps.length - (awaiting && role === 'management' ? 1 : 0))).map(task => taskRow(task))}
       {preparing && pendingSteps.length === 0 && <button type="button" className="overview-work-row" onClick={() => onPreparationStep('ppr')}><strong>Проверить допуск к строительству</strong><small>Открыть этап 00</small></button>}
+      {role === 'management' && position.admissionReview && <button type="button" className="overview-work-row" onClick={() => onNavigate('project','preparation')}><strong>Допуск требует сверки</strong><small>Фактические работы отображаются отдельно</small></button>}
       {!preparing && !currentTasks.length && !(role === 'management' && awaiting) && <p className="overview-work-empty">Открытых задач пока нет.</p>}
       {plannedTasks.length > 0 && <details className="overview-planned-work"><summary>Запланировано после допуска · {plannedTasks.length}</summary>
         {plannedTasks.slice(0, 3).map(task => taskRow(task, true))}
