@@ -69,8 +69,9 @@ function StageForm({ state, stageId, action, actor, role, userId, onChange, onCl
       if (!result.ok) setError(result.error);
     } finally { controller.current = null; setBusy(''); }
   };
+  const commandNote = risk && decision.trim() ? 'Решение руководителя — ' + decision.trim().replace(/\s+/g, ' ') : note;
   const reviewedObservationOn = action === 'accept' && hasSavedObservation(stage) ? stage.completionObservedOn : undefined;
-  const preview = role === 'management' && (state.treasury?.enabled || reviewing) ? previewStageControl(state, { stageId, action, input: { inspections, date, note, reviewedObservationOn, tasks: unknownDate ? [] : tasks, completionDateUnknown: unknownDate, blockerResolved: resolved, ...(hasRemaining ? { remainingDays: Number(remaining), readyOn, nextAction, issueOwner } : {}) }, expected: openedState }, { name: actor, role, id: userId }, systemClock.now()) : null;
+  const preview = role === 'management' && (state.treasury?.enabled || reviewing) ? previewStageControl(state, { stageId, action, input: { inspections, date, note: commandNote, reviewedObservationOn, tasks: unknownDate ? [] : tasks, completionDateUnknown: unknownDate, blockerResolved: resolved, ...(hasRemaining ? { remainingDays: Number(remaining), readyOn, nextAction, issueOwner } : {}) }, expected: openedState }, { name: actor, role, id: userId }, systemClock.now()) : null;
   const unfinished = visibleTasks.filter(task => !tasks.includes(task.id));
   const reviewHint = !reviewing ? '' : busy ? 'Дождитесь загрузки фото.' :
     stageCommandSnapshot(state, stageId) !== openedState ? 'Этап изменился. Закройте форму и проверьте его заново.' :
@@ -82,13 +83,17 @@ function StageForm({ state, stageId, action, actor, role, userId, onChange, onCl
     unfinished.length ? 'Проверьте и отметьте выполненные задачи. Осталось ' + unfinished.length + ' · ' + unfinished[0].title :
     preview && !preview.ok ? preview.error : '';
   const waiting = Boolean(reviewHint || pending);
+  const dateField = <Field label={unknownDate ? 'Дата наблюдения — к этому дню уже сделано' : action === 'delay' ? 'Ожидаемое окончание этапа' : action === 'accept' ? 'Дата приёмки' : action === 'start' ? 'Фактическое начало' : 'Дата факта'}><input required type="date" min={action === 'delay' ? planToday() : undefined} max={action !== 'delay' ? planToday() : undefined} value={date} onChange={(e) => setDate(e.target.value)} /></Field>;
+  const remainingFields = hasRemaining && <><Field label="Осталось рабочих дней"><input required type="number" min={1} max={730} step={1} value={remaining} onChange={event => setRemaining(event.target.value)} /><small>Остаток на конец сегодня. Общий прогноз учитывает связи и бригады.</small></Field>
+      {action === 'delay' && <><Field label="С какого дня можем продолжить"><input required type="date" min={planToday()} value={readyOn} onChange={event => setReadyOn(event.target.value)} /></Field><Field label="Ближайшее действие"><input required maxLength={1000} value={nextAction} onChange={event => setNextAction(event.target.value)} /></Field><Field label="Кто решает"><input required maxLength={120} value={issueOwner} onChange={event => setIssueOwner(event.target.value)} /></Field></>}
+    </>;
   const labels = { start: 'Работы начались', not_started: 'Работы ещё не начались', complete: 'Подтверждаешь выполнение?', accept: 'Приёмка этапа', owner_accept: 'Подтвердить выполнение', delay: 'Что задерживает этап?', rework: 'Вернуть на доработку' };
   const submit = (event: FormEvent) => { event.preventDefault(); try {
     if (busy || waiting) return;
     if (stageCommandSnapshot(state, stageId) !== openedState) throw new Error('Этап обновился, пока форма была открыта. Откройте его заново перед сохранением.');
     if (action === 'start') { const launch = constructionLaunchBlockers(state); if (launch.length) throw new Error(`Сначала завершите подготовку: ${launch.join('; ')}`); }
     if (risk && decision.trim().length<3) throw new Error('Укажите основание старта или отложите работу.');
-    const result = commands.control({ stageId, action, input: { inspections, date, note: risk ? 'Решение руководителя — '+decision.trim().replace(/\s+/g,' ')+(note.trim()?' · '+note:'') : note, reviewedObservationOn, tasks: unknownDate ? [] : tasks, completionDateUnknown: unknownDate, blockerResolved: resolved, ...(hasRemaining ? { remainingDays: Number(remaining), readyOn, nextAction, issueOwner } : {}) }, expected: openedState });
+    const result = commands.control({ stageId, action, input: { inspections, date, note: commandNote, reviewedObservationOn, tasks: unknownDate ? [] : tasks, completionDateUnknown: unknownDate, blockerResolved: resolved, ...(hasRemaining ? { remainingDays: Number(remaining), readyOn, nextAction, issueOwner } : {}) }, expected: openedState });
     if (!result.ok) throw new Error(result.error);
     onClose();
   } catch (e) { setError(e instanceof Error ? e.message : 'Не удалось сохранить'); } };
@@ -116,15 +121,13 @@ function StageForm({ state, stageId, action, actor, role, userId, onChange, onCl
     {action === 'not_started' && <p className="muted">Дата ниже — дата наблюдения, а не начало работ. Ожидаемый старт и остаток укажите в сверке. Факты выполнения и расходы не создаются.</p>}
     {action === 'complete' && <p className="stage-confirm-question">{stage.name}</p>}
     {reviewedObservationOn && <p className="muted">Выполнение уже подтверждено к {reviewedObservationOn.split('-').reverse().join('.')}. Точная дата окончания неизвестна. Приёмку запишем отдельно.</p>}
-    <details className="stage-confirm-details" open={!['complete', 'accept'].includes(action)}><summary>{unknownDate ? 'Дата наблюдения' : action === 'accept' ? 'Дата приёмки' : 'Дата факта'}: {date ? date.split('-').reverse().join('.') : 'не указана'} · изменить</summary>
+    {action === 'start' ? <>{dateField}{remainingFields}</> : <details className="stage-confirm-details" open={!['complete', 'accept'].includes(action)}><summary>{unknownDate ? 'Дата наблюдения' : action === 'accept' ? 'Дата приёмки' : 'Дата факта'}: {date ? date.split('-').reverse().join('.') : 'не указана'} · изменить</summary>
     {action === 'complete' && role === 'management' && !stage.completedOn && stage.schedule?.kind !== 'summary' && <label className="stage-check"><input type="checkbox" checked={unknownDate} onChange={e => setUnknownDate(e.target.checked)} /><span>Работа выполнена, точная дата окончания неизвестна</span></label>}
-    <Field label={unknownDate ? 'Дата наблюдения — к этому дню уже сделано' : action === 'delay' ? 'Ожидаемое окончание этапа' : action === 'accept' ? 'Дата приёмки' : action === 'start' ? 'Фактическое начало' : 'Дата факта'}><input required type="date" min={action === 'delay' ? planToday() : undefined} max={action !== 'delay' ? planToday() : undefined} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+    {dateField}
     {unknownDate && <p className="muted">Запишем готовность на дату наблюдения. Точная дата выполнения, задачи и приёмка остаются неподтверждёнными.</p>}
-    {hasRemaining && <><Field label="Осталось рабочих дней"><input required type="number" min={1} max={730} step={1} value={remaining} onChange={event => setRemaining(event.target.value)} /><small>Остаток на конец сегодня. Общий прогноз учитывает связи и бригады.</small></Field>
-      {action === 'delay' && <><Field label="С какого дня можем продолжить"><input required type="date" min={planToday()} value={readyOn} onChange={event => setReadyOn(event.target.value)} /></Field><Field label="Ближайшее действие"><input required maxLength={1000} value={nextAction} onChange={event => setNextAction(event.target.value)} /></Field><Field label="Кто решает"><input required maxLength={120} value={issueOwner} onChange={event => setIssueOwner(event.target.value)} /></Field></>}
-    </>}
-    <Field label={risk ? 'Уточнение (без финансовых данных)' : action === 'delay' ? 'Причина · кто решает · ближайшее действие' : reviewing ? 'Результат работы' : 'Результат / основание'}><textarea required={!risk} rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Что сделано или что мешает; акт, замер, ссылка на подтверждение" /></Field>
-    </details>
+    {remainingFields}
+    <Field label={action === 'delay' ? 'Причина · кто решает · ближайшее действие' : reviewing ? 'Результат работы' : 'Результат / основание'}><textarea required rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Что сделано или что мешает; акт, замер, ссылка на подтверждение" /></Field>
+    </details>}
     {stage.blocker && ['start', 'complete', 'accept'].includes(action) && <label className="stage-check"><input type="checkbox" checked={resolved} onChange={(e) => setResolved(e.target.checked)} /><span>Препятствие устранено: {stage.blocker}</span></label>}
     {['complete', 'accept'].includes(action) && <>
       {role === 'management' && state.procurement.filter(item => item.stageId === stageId && !['accepted','issued'].includes(item.status)).map(item =>

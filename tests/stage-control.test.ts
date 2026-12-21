@@ -153,3 +153,47 @@ test('saved readiness survives acceptance without fabricating a finish or replac
   bypass.checkpoints = structuredClone(pending.checkpoints);
   assert.ok(validateStageControl(pending, bypass, owner, now));
 });
+
+
+test('starting any object and stage without typed note preserves history, money and independent acceptance', () => {
+  for (const projectId of ['kelosi', 'tsvelodubovo', 'future-object']) {
+    for (const stageId of ['a', 'parallel']) {
+      const base = fixture(); base.project.id = projectId;
+      const stage = base.stages.find(row => row.id === stageId)!;
+      stage.status = 'ready'; delete stage.actualStart;
+      stage.statusHistory = [{ at: now, actor: 'Ранее', status: 'ready', note: 'Сохранённая история', completedOn: null }];
+      const original = structuredClone(base);
+      const next = applyStageControl(base, stageId, 'start', { date: input.date, note: '  ', tasks: [] }, owner.name, 'management');
+      assert.equal(validateStageControl(base, next, owner, now), null);
+      const saved = next.stages.find(row => row.id === stageId)!;
+      assert.equal(saved.status, 'in_progress');
+      assert.equal(saved.actualStart, input.date);
+      assert.equal(saved.statusHistory?.length, 2);
+      assert.deepEqual(saved.statusHistory?.[0], stage.statusHistory[0]);
+      assert.equal(saved.statusHistory?.[1].actor, owner.name);
+      assert.equal(saved.statusHistory?.[1].at, now);
+      assert.equal(saved.statusHistory?.[1].note, 'Начало работ зафиксировано.');
+      assert.equal(saved.completedOn, undefined);
+      assert.equal(saved.acceptedAt, undefined);
+      assert.deepEqual(next.financeEntries, base.financeEntries);
+      assert.deepEqual(next.checkpoints, base.checkpoints);
+      assert.deepEqual(next.tasks, base.tasks);
+      assert.deepEqual(base, original);
+      for (const action of ['complete', 'accept', 'delay', 'not_started', 'rework'] as const) {
+        assert.throws(() => applyStageControl(base, stageId, action, { date: input.date, note: '', tasks: [] }, owner.name, 'management'), /результат или причину/);
+      }
+    }
+  }
+});
+
+test('date-only start retains predecessor, blocker and date checks and permits existing funding decision', () => {
+  const base = fixture(); const noNote = { ...input, note: '' };
+  assert.throws(() => applyStageControl(base, 'b', 'start', noNote, owner.name, 'management'), /предыдущий/);
+  base.stages[1].status = 'ready';
+  assert.throws(() => applyStageControl(base, 'parallel', 'start', { ...noNote, date: '2099-01-01' }, owner.name, 'management'), /будущем/);
+  base.stages[1].blocker = 'Нет поставки';
+  assert.throws(() => applyStageControl(base, 'parallel', 'start', noNote, owner.name, 'management'), /препятствие/i);
+  const started = applyStageControl(base, 'parallel', 'start', { ...noNote, note: 'Решение руководителя — Согласована отсрочка', blockerResolved: true }, owner.name, 'management');
+  assert.equal(validateStageControl(base, started, owner, now), null);
+  assert.equal(started.stages[1].statusHistory?.at(-1)?.note, 'Решение руководителя — Согласована отсрочка');
+});
