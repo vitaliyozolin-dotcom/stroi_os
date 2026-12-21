@@ -69,7 +69,20 @@ export function useSession() {
     const verifySession = async () => {
       try {
         const response = await requestApi('/api/session', { headers: { Accept: 'application/json' }, cache: 'no-store' });
-        if (response.ok) return;
+        if (response.ok) {
+          const body = await response.json() as { user?: AuthenticatedUser };
+          if (body.user) {
+            const updated = body.user;
+            setSession(current => {
+              if (!current) return updated;
+              // Project grants may change while a session remains valid. Do not
+              // reset a working session merely because directory order changed.
+              const key = (user: AuthenticatedUser) => JSON.stringify((user.projectAccess ?? []).slice().sort((a,b) => a.projectId.localeCompare(b.projectId)));
+              return key(current) === key(updated) && current.id === updated.id && current.name === updated.name ? current : updated;
+            });
+          }
+          return;
+        }
         if (response.status !== 401 && response.status !== 403) return;
       } catch {
         return;

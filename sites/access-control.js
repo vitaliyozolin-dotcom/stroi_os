@@ -1,4 +1,4 @@
-import { restricted, restrictedView, restrictedMerge } from './restricted-access.js';
+import { restricted, restrictedView, restrictedMerge, restrictedRoute } from './restricted-access.js';
 const ALLOWED_ROLES = new Set(['management', 'foreman', 'client','sales','coordinator']);
 
 const clean = (value, max = 240) => typeof value === 'string' ? value.trim().slice(0, max) : '';
@@ -40,25 +40,34 @@ export const readProjectDirectory = async (request, env) => {
   return result?.results ?? [];
 };
 
+// The VPS strips this header from incoming HTTP and supplies it from live,
+// active memberships. No role is accepted from a browser or another project.
+export const localProjectMemberships = (request) => {
+  if (request.headers.get('oai-authenticated-user-access-mode') !== 'local-membership') return [];
+  try {
+    const rows = JSON.parse(decodeURIComponent(request.headers.get('oai-authenticated-user-memberships') || ''));
+    if (!Array.isArray(rows)) return [];
+    return rows.filter(row => row && clean(row.projectId,100) === row.projectId && row.projectId
+      && clean(row.userId,100) === row.userId && row.userId && ALLOWED_ROLES.has(row.role));
+  } catch { return []; }
+};
+
 export const projectIdentity = (request, env, state) => {
   const authenticated = authenticatedIdentity(request, env);
   if (!authenticated) return null;
   if (authenticated.isOwner) return { ...authenticated, id: 'owner', role: 'management', status: 'active' };
 
-  if (request.headers.get('oai-authenticated-user-access-mode') === 'local-membership') {
-    const allowedProjects = (request.headers.get('oai-authenticated-user-projects') || '')
-      .split(',')
-      .filter(Boolean)
-      .map((item) => {
-        try { return decodeURIComponent(item); } catch { return ''; }
-      });
-    if (!allowedProjects.includes(clean(state?.project?.id, 100))) return null;
-  }
-
+  const local = request.headers.get('oai-authenticated-user-access-mode') === 'local-membership';
   const user = (state?.settings?.users ?? []).find((item) => normalizeEmail(item.email) === authenticated.email);
   if (!user || user.status !== 'active' || !ALLOWED_ROLES.has(user.role)) return null;
-  const restriction=request.headers.get('x-ikioma-restriction');
-  if ((restriction || restricted(user.role)) && (env.AUTH_ROSTER_MODE!=='local_password' || restriction!==user.role)) return null;
+  if (local) {
+    const grants = localProjectMemberships(request).filter(item => item.projectId === clean(state?.project?.id, 100));
+    // Both authoritative representations must agree. Ambiguity fails closed.
+    if (grants.length !== 1 || grants[0].role !== user.role || grants[0].userId !== clean(user.id,100)) return null;
+  } else if (env.AUTH_ROSTER_MODE === 'local_password' || restricted(user.role)) return null;
+  const path = new URL(request.url).pathname;
+  if (restricted(user.role) && (env.AUTH_ROSTER_MODE !== 'local_password' ||
+    (path.startsWith('/api/') && !restrictedRoute(user.role, request.method, path)))) return null;
   return {
     ...authenticated,
     id: clean(user.id, 100),

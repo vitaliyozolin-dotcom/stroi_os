@@ -23,7 +23,7 @@ const connectionString = process.env.AUTH_TEST_DATABASE_URL || '';
 const profileState = (
   projectId: string,
   status: 'active' | 'invited' | 'disabled' = 'invited',
-  user: Partial<{ id: string; name: string; email: string; role: 'management' | 'foreman' | 'client' }> = {},
+  user: Partial<{ id: string; name: string; email: string; role: 'management' | 'foreman' | 'client' | 'sales' | 'coordinator' }> = {},
 ) => ({
   version: 1,
   schemaVersion: 17,
@@ -863,6 +863,43 @@ test('PostgreSQL auth lifecycle is atomic, revocable and project-scoped', { skip
       assert.match(ownerCookie, /^stroios_session=/);
       const ownerAccess = await fetch(`${origin}/api/access/users?projectId=project-a`, { headers: { cookie: ownerCookie } });
       assert.equal(ownerAccess.status, 200);
+
+      // Exercise the real session-to-project HTTP boundary, not just worker helpers.
+      const mixedRoles = ['management','coordinator','sales','foreman','client'] as const;
+      const mixedEmail = 'mixed-http@example.test';
+      const mixedIds = mixedRoles.map(role => 'mixed-http-'+role);
+      for (const role of mixedRoles) {
+        const id = 'mixed-http-'+role;
+        const fixture = { ...profileState(id,'invited',{id:'user-'+role,name:'Mixed HTTP',email:mixedEmail,role}),
+          budgetMeta:{},budgetLines:[],financeEntries:[],stages:[],procurement:[],checkpoints:[],leads:[],tasks:[] };
+        await pool.query("INSERT INTO project_state VALUES ($1,$2,1,$3,$3,'owner','management')", [id,JSON.stringify(fixture),now]);
+      }
+      await service.setUserProjectAccess({projectId:mixedIds[0],userId:'user-management',projectIds:mixedIds,actorEmail:'owner@example.test',actorName:'Owner'});
+      const mixedInvite=await service.issueToken({projectId:mixedIds[0],userId:'user-management',actorEmail:'owner@example.test'});
+      const mixedSession=await service.activate(new URL(mixedInvite.url).pathname.split('/').pop()!, 'mixed-http-password-strong', 'mixed-http-password-strong', {ip:'198.51.100.245'});
+      assert.deepEqual((await service.fromRequest(sessionRequest(mixedSession.token)))?.projectIds, [...mixedIds].sort());
+      const mixedHeaders={cookie:'stroios_session='+mixedSession.token};
+      const mixedDirectory=await fetch(origin+'/api/projects',{headers:mixedHeaders});
+      assert.equal(mixedDirectory.status,200);
+      const mixedItems=(await mixedDirectory.json()).projects;
+      assert.deepEqual(mixedItems.map(p=>p.id).sort(),[...mixedIds].sort());
+      const sessionBody=await (await fetch(origin+'/api/session',{headers:mixedHeaders})).json();
+      assert.equal(sessionBody.user.projectAccess.length,mixedIds.length);
+      for (const role of mixedRoles) {
+        const id='mixed-http-'+role;
+        const resource=await fetch(origin+'/api/state?projectId='+id,{headers:mixedHeaders});
+        assert.equal(resource.status,200,role);
+        assert.equal((await resource.json()).snapshot.updatedRole,role);
+        assert.equal(mixedItems.find(p=>p.id===id).userId,'user-'+role);
+      }
+      const unauthorized=await fetch(origin+'/api/audit?projectId=mixed-http-coordinator',{headers:{...mixedHeaders,
+        'oai-authenticated-user-memberships':encodeURIComponent(JSON.stringify([{projectId:'mixed-http-coordinator',role:'management',userId:'user-coordinator'}]))
+      }});
+      assert.equal(unauthorized.status,403);
+      assert.equal((await fetch(origin+'/api/audit?projectId=mixed-http-management',{headers:mixedHeaders})).status,200);
+      await service.setUserProjectAccess({projectId:mixedIds[0],userId:'user-management',projectIds:mixedIds.filter(id=>!id.endsWith('sales')),actorEmail:'owner@example.test',actorName:'Owner'});
+      assert.equal((await fetch(origin+'/api/state?projectId=mixed-http-sales',{headers:mixedHeaders})).status,403);
+      assert.equal((await fetch(origin+'/api/state?projectId=mixed-http-management',{headers:mixedHeaders})).status,200);
 
       const httpProfileCreate = await fetch(`${origin}/api/access/users`, {
         method: 'POST',

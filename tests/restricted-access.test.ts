@@ -51,10 +51,10 @@ test('project roster and authenticated membership must agree; routes are limited
     const identity={...user,isOwner:false};
     const view=stateForRole(state,identity);
     assert.deepEqual(mergeStateForRole(state,view,identity).financeLedger,state.financeLedger);
-    const headers={'oai-authenticated-user-email':user.email,'oai-authenticated-user-access-mode':'local-membership','oai-authenticated-user-projects':'p','x-ikioma-restriction':role};
+    const headers={'oai-authenticated-user-email':user.email,'oai-authenticated-user-access-mode':'local-membership','oai-authenticated-user-projects':'p','oai-authenticated-user-memberships':encodeURIComponent(JSON.stringify([{projectId:'p',userId:user.id,role}]))};
     const env={AUTH_ROSTER_MODE:'local_password',OWNER_EMAIL:'owner@example.com'};
     assert.equal(projectIdentity(new Request('https://example.com/api/state',{headers}),env,state)?.role,role);
-    headers['x-ikioma-restriction']='management';
+    headers['oai-authenticated-user-memberships']=encodeURIComponent(JSON.stringify([{projectId:'p',userId:user.id,role:'management'}]));
     assert.equal(projectIdentity(new Request('https://example.com/api/state',{headers}),env,state),null);
   }
 });

@@ -5,19 +5,25 @@ export const createSessionHandler = ({ ensureSchema }) => {
   const findIdentityAcrossProjects = async (request, env) => {
     const authenticated = authenticatedIdentity(request, env);
     if (!authenticated) return null;
-    if (authenticated.isOwner) return { ...authenticated, id: 'owner', role: 'management', status: 'active' };
+    if (authenticated.isOwner) return { ...authenticated, id: 'owner', role: 'management', status: 'active', projectAccess: [] };
     if (!env.DB) return null;
     await ensureSchema(env.DB);
     const rows = await readProjectDirectory(request, env);
+    const projectAccess = [];
+    let first = null;
     for (const row of rows) {
       try {
-        const identity = projectIdentity(request, env, JSON.parse(row.state_json));
-        if (identity) return identity;
+        const state = JSON.parse(row.state_json);
+        const identity = projectIdentity(request, env, state);
+        if (identity && state.project?.id === row.project_id && !String(row.project_id).startsWith('__')) {
+          first ??= identity;
+          projectAccess.push({ projectId: row.project_id, userId: identity.id, role: identity.role });
+        }
       } catch {
         // Повреждённый снимок не должен раскрывать содержимое или ломать остальные membership.
       }
     }
-    return null;
+    return first ? { ...first, projectAccess } : null;
   };
 
   return async (request, env) => {
@@ -32,6 +38,7 @@ export const createSessionHandler = ({ ensureSchema }) => {
           name: identity.name,
           role: identity.role,
           isOwner: identity.isOwner,
+          projectAccess: identity.projectAccess,
         },
       });
     } catch {

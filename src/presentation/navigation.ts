@@ -35,6 +35,9 @@ export const allowedPages = (role: 'management' | 'foreman' | 'client' | 'sales'
   return (Object.keys(pageLabels) as PageId[]).filter((page) => page !== 'client');
 };
 
+export const pageForRole = (role: Parameters<typeof allowedPages>[0], requested?: PageId | null): PageId =>
+  requested && allowedPages(role).includes(requested) ? requested : allowedPages(role)[0];
+
 export interface WorkspaceRoute {
   projectId: string | null;
   page: PageId | null;

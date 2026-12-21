@@ -1,11 +1,14 @@
 export type UserRole = 'management' | 'foreman' | 'client' | 'sales' | 'coordinator';
 
+export interface ProjectAccessGrant { projectId: string; userId: string; role: UserRole; }
+
 export interface AuthenticatedUser {
   id: string;
   email: string;
   name: string;
   role: UserRole;
   isOwner: boolean;
+  projectAccess?: ProjectAccessGrant[];
 }
 
 export type AccountStatus = 'active' | 'invited' | 'disabled';

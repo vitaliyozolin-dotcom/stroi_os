@@ -33,12 +33,14 @@ export interface ProjectStateDependencies {
   repository: ProjectRepository;
   cacheFactory: ProjectCacheFactory;
   normalizeState: (state: AppState) => AppState;
+  onDirectory?: (items: ProjectListItem[]) => void;
+  roleForProject?: (projectId: string) => UserRole | undefined;
 }
 
 const cloneSeedProject = (): CachedProject => ({ state: structuredClone(seedState), revision: 0, dirty: false });
 
 export function useProjectState(role: UserRole, actor: string, storageIdentity: string, dependencies: ProjectStateDependencies, isOwner: boolean, requestedId?: string | null) {
-  const { repository, cacheFactory, normalizeState } = dependencies;
+  const { repository, cacheFactory, normalizeState, onDirectory, roleForProject } = dependencies;
   const initial = useRef(cloneSeedProject());
   initial.current.state = synchronizeDerivedProgress(initial.current.state);
   const [state, setState] = useState<AppState>(initial.current.state);
@@ -110,9 +112,10 @@ export function useProjectState(role: UserRole, actor: string, storageIdentity: 
 
   const refreshProjects = useCallback(async () => {
     const items = await repository.list();
+    onDirectory?.(items);
     setProjects(items);
     return items;
-  }, [repository]);
+  }, [repository, onDirectory]);
 
   useEffect(() => {
     roleRef.current = role;
@@ -147,7 +150,7 @@ export function useProjectState(role: UserRole, actor: string, storageIdentity: 
   const workflow: ProjectSyncWorkflow = {
     repository,
     actor: () => actorRef.current,
-    role: () => roleRef.current,
+    role: () => roleForProject?.(stateRef.current.project.id) ?? roleRef.current,
     readModel,
     writeModel,
     queueCache,
@@ -216,6 +219,7 @@ export function useProjectState(role: UserRole, actor: string, storageIdentity: 
       const normalizedCached = cachedModel.state;
       setProjects(cached.revision > 0 && normalizedCached.project.status !== 'workspace' ? [{
         id: normalizedCached.project.id,
+        role: roleForProject?.(normalizedCached.project.id),
         code: normalizedCached.project.code,
         name: normalizedCached.project.name,
         model: normalizedCached.project.model,

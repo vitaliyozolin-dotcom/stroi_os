@@ -84,11 +84,11 @@ export function AccessSettings({ state, canManageAccess, access, integrations }:
               />
               <span className="project-access-item__icon"><FolderKanban size={18} /></span>
               <span className="project-access-item__copy"><strong>{project.code} · {project.name}</strong><small>{roleLabels[project.role]}{project.id === state.project.id ? ' · текущий проект' : ''}</small></span>
-              <StatusBadge label={checked ? 'Доступ есть' : 'Нет доступа'} tone={checked ? 'positive' : 'neutral'} />
+              <StatusBadge label={!checked ? 'Нет доступа' : !project.selected ? 'Будет выдан' : project.status === 'active' ? 'Доступ есть' : project.status === 'blocked' ? 'Будет открыт' : 'Ожидает активации / сверки'} tone={checked && project.status === 'active' ? 'positive' : 'neutral'} />
             </label>;
           })}
         </div>
-        <div className="settings-note"><ShieldCheck size={18} /><span>Новые проекты не добавляются автоматически. Их можно выдать позже здесь же. Telegram-привязка от выбора проектов не меняется.</span></div>
+        <div className="settings-note"><ShieldCheck size={18} /><span>Роль действует только в выбранном объекте; изменить её можно в настройках этого объекта. Новые проекты выдаются отдельно. Telegram-привязка не меняется.</span></div>
         {accessErrors[projectAccess.user.id] && <div className="access-inline-error" role="alert">{accessErrors[projectAccess.user.id]}</div>}
         <div className="modal__actions"><button type="button" className="button button--ghost" onClick={() => setProjectAccess(null)}>Отмена</button><button type="button" className="button button--primary" disabled={accessBusy?.userId === projectAccess.user.id} onClick={() => void saveProjectAccess()}><Check size={17} /> {projectAccess.mode === 'issue' ? 'Выдать и получить ссылку' : 'Сохранить доступы'}</button></div>
       </Modal>}

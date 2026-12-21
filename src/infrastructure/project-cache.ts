@@ -1,8 +1,8 @@
 import { applyKelosiPpr } from '../kelosiPpr.ts';
 import { mergeProjectStates } from '../domain/merge.ts';
 import { seedState } from '../seed.ts';
-import type { AppState } from '../entities/index.ts';
-import type { CacheWriteStatus, CachedProject, ProjectCacheFactory, ProjectCachePort } from '../application/ports.ts';
+import type { AppState, UserRole } from '../entities/index.ts';
+import type { CacheWriteStatus, CachedProject, ProjectCacheFactory, ProjectCachePort, ProjectCacheSession } from '../application/ports.ts';
 import { ProjectCacheError } from '../application/ports.ts';
 
 const CACHE_ROOT = 'stroios.work.v17.';
@@ -29,16 +29,17 @@ const isAppState = (value: unknown): value is AppState => {
     && Array.isArray(candidate.procurement) && Array.isArray(candidate.checkpoints);
 };
 
-export const normalizeCachedProject = (value: unknown, normalizeState: (state: AppState) => AppState): CachedProject | null => {
+export const normalizeCachedProject = (value: unknown, normalizeState: (state: AppState) => AppState, importPpr = true): CachedProject | null => {
   if (!value || typeof value !== 'object') return null;
   const candidate = value as Partial<CachedProject>;
   if (!isAppState(candidate.state)) return null;
+  const normalize = (state: AppState) => importPpr ? applyKelosiPpr(normalizeState(state)) : normalizeState(state);
   return {
-    state: applyKelosiPpr(normalizeState(candidate.state)),
+    state: normalize(candidate.state),
     revision: Number.isInteger(candidate.revision) && Number(candidate.revision) >= 0 ? Number(candidate.revision) : 0,
     dirty: candidate.dirty === true,
     ...(candidate.dirty && isAppState(candidate.base) && candidate.base.project.id === candidate.state.project.id
-      ? { base: applyKelosiPpr(normalizeState(candidate.base)) } : {}),
+      ? { base: normalize(candidate.base) } : {}),
     updatedAt: typeof candidate.updatedAt === 'string' ? candidate.updatedAt : undefined,
   };
 };
@@ -86,7 +87,7 @@ function drafts(record: StoredProject | undefined, id: string): Draft[] {
   return rows;
 }
 
-export const createProjectCache = (identity: string, normalizeState: (state: AppState) => AppState, browser: Pick<Window, 'indexedDB' | 'localStorage'> = window): ProjectCachePort => {
+export const createProjectCache = (identity: string, normalizeState: (state: AppState) => AppState, browser: Pick<Window, 'indexedDB' | 'localStorage'> = window, importPpr = !/\|(sales|coordinator)$/.test(identity)): ProjectCachePort => {
   const scope = scopeHash(identity.trim().toLocaleLowerCase('en-US'));
   const activeProjectKey = `${CACHE_ROOT}${scope}.active-project`;
   const legacyProjectKey = (projectId: string) => `${CACHE_ROOT}${scope}.project.${projectId}`;
@@ -129,14 +130,14 @@ export const createProjectCache = (identity: string, normalizeState: (state: App
         const db = await database();
         const transaction = db.transaction(PROJECT_STORE, 'readonly');
         const stored = await requestResult(transaction.objectStore(PROJECT_STORE).get(databaseKey(activeProjectId)));
-        const cached = stored === undefined ? null : normalizeCachedProject(stored, normalizeState);
+        const cached = stored === undefined ? null : normalizeCachedProject(stored, normalizeState, importPpr);
         if (stored !== undefined && !cached) throw new ProjectCacheError('corrupt');
         if (cached) {
           const rows = drafts(stored, activeProjectId);
           const used = new Set<string>();
           let result: CachedProject | undefined;
           for (const row of rows) {
-            const draft = normalizeCachedProject(row, normalizeState);
+            const draft = normalizeCachedProject(row, normalizeState, importPpr);
             if (!draft) throw new ProjectCacheError('corrupt');
             if (!result) result = draft;
             else {
@@ -156,7 +157,7 @@ export const createProjectCache = (identity: string, normalizeState: (state: App
         const legacyRaw = browser.localStorage.getItem(legacyProjectKey(activeProjectId));
         if (!legacyRaw) return cloneSeedProject();
         let legacy: CachedProject | null;
-        try { legacy = normalizeCachedProject(JSON.parse(legacyRaw), normalizeState); }
+        try { legacy = normalizeCachedProject(JSON.parse(legacyRaw), normalizeState, importPpr); }
         catch (error) { throw new ProjectCacheError('corrupt', error); }
         if (!legacy) throw new ProjectCacheError('corrupt');
         await put(legacy);
@@ -245,3 +246,37 @@ export const projectCacheFactory: ProjectCacheFactory = {
     };
   },
 };
+
+// Keep existing per-role cache keys (and drafts) when a person has roles in
+// several projects. Only the server-confirmed role of the specific project
+// may select its cache. Never read a former management copy as a coordinator.
+export const scopedProjectCacheFactory = (
+  resolveRole: (projectId?: string) => UserRole | undefined,
+  factory: ProjectCacheFactory = projectCacheFactory,
+): ProjectCacheFactory => ({
+  create(identity, normalizeState, onStatus) {
+    const sessions = new Map<UserRole, ProjectCacheSession>();
+    const forRole = (role: UserRole) => {
+      let session = sessions.get(role);
+      if (!session) {
+        session = factory.create(identity + '|' + role, normalizeState, onStatus);
+        sessions.set(role, session);
+      }
+      return session;
+    };
+    return {
+      async load(projectId) {
+        const role = resolveRole(projectId);
+        if (!role) return cloneSeedProject();
+        const cached = await forRole(role).load(projectId);
+        if (cached.revision > 0 && resolveRole(cached.state.project.id) !== role) return cloneSeedProject();
+        return cached;
+      },
+      schedule(project) {
+        const role = resolveRole(project.state.project.id);
+        if (role) forRole(role).schedule(project);
+      },
+      async flush() { await Promise.all([...sessions.values()].map(item => item.flush())); },
+    };
+  },
+});
