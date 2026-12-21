@@ -42,7 +42,7 @@ export function ConstructionNow({ state, role, actor, userId, onChange, onNaviga
     {src && <img className="home-stage__art" src={src} alt={focus?.label || ''} fetchPriority="high" />}
     </header>}
     <div className="home-stage__body">
-      <small>{route.current ? 'Текущий этап' : route.message ? 'Статус проекта' : 'Следующая работа'}</small>
+      <small>{route.phase === 'construction' ? 'Строительство · ' : ''}{route.current ? 'Текущий этап' : route.message ? 'Статус проекта' : 'Следующая работа'}</small>
       <h1>{focus?.code && <span>{focus.code} · </span>}{focus?.title || route.message}</h1>
       {inspection && route.message && role==='management' && <button className="text-button" onClick={()=>onNavigate('schedule',inspection.id)}>На приёмке · {inspection.name}</button>}
       {focus && <div className="home-stage__meta"><span>{statusLabel(focus)}</span>

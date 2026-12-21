@@ -1,11 +1,12 @@
 import type { ConstructionSnapshot, DocumentsSnapshot } from './contexts';
 import type { UserRole } from '../entities/index';
+import { currentConstructionStage } from './project-lifecycle.js';
 
 export function constructionOverview(state: Pick<ConstructionSnapshot, 'stages' | 'tasks'> & Pick<DocumentsSnapshot, 'fieldReports'>, role: UserRole) {
   const stages = state.stages.filter((stage) => stage.schedule?.kind !== 'summary')
     .slice().sort((a, b) => a.order - b.order);
   const active = stages.filter((stage) => ['in_progress', 'blocked', 'rework', 'awaiting_inspection'].includes(stage.status));
-  const current = active.find(stage => stage.status !== 'awaiting_inspection') ?? active[0];
+  const current = currentConstructionStage(stages);
   const next = stages.find((stage) => stage.status !== 'accepted');
   const activeIds = new Set(active.map((stage) => stage.id));
   const photos = (state.fieldReports ?? [])

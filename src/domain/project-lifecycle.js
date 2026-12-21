@@ -130,6 +130,35 @@ export const lifecycleGroupProgress = (state, group = 'preparation') => {
   });
   return { total: active.length, completed: active.length - pending.length, pending: pending.map(def => def.key) };
 };
+// The formal admission route and the observed construction phase are different facts.
+// Planned dates, a blocked unstarted work, procurement and summary rows alone are not a start.
+const factualWorkStatuses = ['in_progress', 'awaiting_inspection', 'accepted', 'rework'];
+const stageConstructionFact = (stage, today) =>
+  stage.schedule?.kind !== 'summary' && stage.schedule?.kind !== 'supply' && stage.schedule?.kind !== 'control' &&
+  (factualWorkStatuses.includes(stage.status) ||
+    [stage.actualStart, stage.completedOn, stage.actualEnd, stage.completionObservedOn].some(date => validPlanDate(date) && date <= today) ||
+    (stage.statusHistory ?? []).some(row => factualWorkStatuses.includes(row.status) &&
+      Number.isFinite(Date.parse(row.at)) && planToday(new Date(row.at)) <= today));
+export const hasConstructionFact = (state, today = planToday()) => (state.stages ?? []).some(stage => stageConstructionFact(stage, today));
+
+// A pre-start blockage or standalone supply must not displace a real active construction work.
+export const currentConstructionStage = (stages, today = planToday()) => {
+  const active = stages.filter(s => s.schedule?.kind !== 'summary' && ['in_progress','blocked','rework','awaiting_inspection'].includes(s.status));
+  const factual = active.filter(s => stageConstructionFact(s, today));
+  return factual.find(s => s.status !== 'awaiting_inspection') ?? factual[0] ??
+    active.find(s => s.status !== 'awaiting_inspection') ?? active[0];
+};
+
+export const projectLifecyclePosition = (state, today = planToday()) => {
+  const life = state.project?.lifecycle;
+  const started = hasConstructionFact(state, today);
+  const phase = started && (!life || life.phase === 'preparation') ? 'construction' : life?.phase;
+  const pending = life && phase === 'construction' ? lifecycleGroupProgress(state).pending.length : 0;
+  // Read only: a factual start never confirms a document, funding condition or formal permission.
+  const admissionReview = !!life && phase === 'construction' && (life.phase === 'preparation' || pending > 0);
+  return { phase, started, admissionReview, pending };
+};
+
 export const constructionLaunchBlockers = (state, enteringConstruction = false) => {
   const lifecycle = state.project?.lifecycle;
   if (!lifecycle) return []; // Existing construction is not retroactively blocked by a new empty checklist.
