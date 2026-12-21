@@ -176,3 +176,22 @@ test('Telegram CAS store also prevents rewriting the original task date', async 
   await assert.rejects(store.mutate({ DB: { prepare() { writes++; throw new Error('unexpected write'); } } }, before.project.id, 'Виталий', 'management', 'edit', 'edit', (s: ReturnType<typeof state>) => { s.tasks[0].originalDueDate = '2026-10-10'; }), /invalid_baseline_transition/);
   assert.equal(writes, 0);
 });
+
+
+test('a management-added unscheduled stage remains open and does not invent a baseline or a forecast', () => {
+  const before=state();
+  before.stages[0].baseline=baseline();
+  const next=structuredClone(before);
+  next.stages.push({id:'missing-work',order:2,name:'Инженерные системы',shortName:'Инженерия',weight:1,progress:0,status:'not_ready',planStart:'',planEnd:'',forecastEnd:'',responsible:'Не назначен',planChangeReason:'Сверка объёма, сроки не согласованы'});
+  assert.ok(validateBaselineChanges(before,structuredClone(next),{role:'foreman',name:'Прораб'},now));
+  const noReason=structuredClone(next); delete noReason.stages[1].planChangeReason;
+  assert.ok(validateBaselineChanges(before,noReason,owner,now));
+  const partial=structuredClone(next);partial.stages[1].planStart='2026-09-10';
+  assert.ok(validateBaselineChanges(before,partial,owner,now));
+  assert.equal(validateBaselineChanges(before,next,owner,now),null);
+  assert.deepEqual(next.stages[0],before.stages[0]);
+  assert.equal(next.stages[1].baseline,undefined);
+  assert.equal(next.stages[1].status,'not_ready');
+  assert.equal(baselineOverview(next).currentEnd,null);
+  assert.equal(baselineOverview(next).recorded,1);
+});

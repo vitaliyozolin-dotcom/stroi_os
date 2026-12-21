@@ -14,7 +14,7 @@ const applicant = {
   id: 'inbox-1', createdAt: '2026-08-31T12:00:00.000Z', name: 'Клиент', phone: '000000',
   stage: 'qualified', stageEnteredAt: now, owner: 'Агент', projectManager: 'Руководитель',
   source: 'website', budget: 7000000, mortgageStatus: 'approved', landStatus: 'owned', region: 'Район', nextAction: 'Передать в расчёт',
-  qualification: { technology: 'СИП', projectType: 'standard', financingSource: 'Банк и собственные средства',
+  qualification: { electricity: 'connected', technology: 'СИП', projectType: 'standard', financingSource: 'Банк и собственные средства',
     downPaymentMode: 'with', mortgageProgram: 'Семейная', projectModel: 'Вела', completionScope: 'Под ключ',
     plotAction: 'check', plotResult: 'verified', maternityCapital: 100 },
 } as const;
@@ -99,12 +99,13 @@ test('saved project milestones update the source lead; bank funds alone do not c
   const source = workspace('source'); source.leads = [structuredClone(target.leads[0])]; put(source);
   target.budgetMeta.estimateKind='internal_cost';
   target.budgetLines=[{...seedState.budgetLines[0],plan:100000}];
-  const stages = [['estimate','estimate'],['commercial','negotiation'],['contract','won']] as const;
+  const stages = [['estimate','estimate'],['funding_approval','estimate'],['commercial','negotiation'],['contract','won']] as const;
   for (const [key,stage] of stages) {
     const next = structuredClone(target);
     next.project.lifecycle!.primaryFunding='Кредит'; next.project.lifecycle!.reserveFunding='Средства партнёра';
     next.documents = [{id:'contract',name:'Договор',category:'contract',status:'signed',fileKey:'target/agreement',type:'PDF',updatedAt:now,clientVisible:false}];
     next.project.lifecycle!.items.find(item=>item.key===key)!.status='done';
+    if (key === 'funding_approval') next.project.lifecycle!.items.find(item=>item.key===key)!.basis='Источники согласованы';
     assert.equal(validateLifecycleChanges(target,next,owner,now),'');
     assert.equal(await validateSalesWrite(target,next,db,readSnapshot,now),'');
     await syncLeadCopies(db,target,next,owner.name,now);

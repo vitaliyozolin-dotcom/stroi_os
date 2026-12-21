@@ -14,6 +14,9 @@ export interface LifecycleItem {
 }
 export interface ProjectLifecycle {
   version: 1 | 2;
+  projectKind?: 'customer' | 'investment';
+  /** Additional reviews were introduced after the legacy route was recorded. */
+  reviewAddedSteps?: boolean;
   previousItems?: LifecycleItem[];
   primaryFunding?: string;
   reserveFunding?: string;

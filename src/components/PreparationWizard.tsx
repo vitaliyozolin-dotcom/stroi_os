@@ -6,7 +6,7 @@ import { escrowFundingBlockers } from '../domain/sales-workflow.js';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, ChevronDown, Plus, UserRound, MessageSquare } from 'lucide-react';
 import type { AppState, LifecycleItem, ProjectLifecycle, UserRole } from '../entities/index';
-import { constructionLaunchBlockers, createLifecycle, lifecycleDefinitions, lifecycleItemBlockers, stepOwner, lifecycleGroupProgress, lifecyclePhaseLabels, validateLifecycleChanges } from '../domain/project-lifecycle.js';
+import { constructionLaunchBlockers, createLifecycle, lifecycleDefinitions, lifecycleDefinitionApplies, lifecycleItemBlockers, stepOwner, lifecycleGroupProgress, lifecyclePhaseLabels, validateLifecycleChanges } from '../domain/project-lifecycle.js';
 import './preparation-wizard.css';
 
 const phaseNext = { preparation: 'construction', construction: 'handover', handover: 'closed', closed: 'warranty' } as const;
@@ -52,7 +52,7 @@ export function PreparationWizard({ state, actor, role, onChange, defaultExpande
   const acts = state.documents.filter(d=>d.category==='act' && d.status==='signed' && d.fileKey);
   const group = ['handover', 'closed', 'warranty'].includes(phase) ? 'handover' : 'preparation';
   const progress = lifecycleGroupProgress(state, group);
-  const definitions = lifecycleDefinitions.filter(def => def.group === group && (!embedded || !initialStep || def.key === initialStep) && !(def.escrow && lifecycle.usesEscrow === 'no'));
+  const definitions = lifecycleDefinitions.filter(def => def.group === group && (!embedded || !initialStep || def.key === initialStep) && lifecycleDefinitionApplies(lifecycle, def));
   const nextPhase = phase === 'warranty' ? undefined : phaseNext[phase];
   const pendingReasons = phase === 'preparation' ? constructionLaunchBlockers(state) : [];
   const canAdvance = phase === 'preparation' ? pendingReasons.length === 0
@@ -72,7 +72,7 @@ export function PreparationWizard({ state, actor, role, onChange, defaultExpande
     }
     const nextItem = { ...item, status, ...(item.key==='customer_acceptance' && act ? {documentIds:[...new Set([...item.documentIds,act])]} : {}), ...(editing ? { basis: comment.trim(), owner: assignee.trim() } : {}) };
     const usesEscrow = item.key === 'escrow' && status === 'done' && lifecycle.usesEscrow === 'unknown' ? 'yes' : lifecycle.usesEscrow;
-    if (!editing && status === 'done' && (item.key === 'estimate' && (!lifecycle.primaryFunding || !lifecycle.reserveFunding) || item.key === 'escrow' && escrowFundingBlockers(state).length || item.key === 'contract' && lifecycle.sourceLeadId && lifecycleItemBlockers(state, 'contract').length)) {
+    if (!editing && status === 'done' && (['electricity','funding_approval'].includes(item.key) && lifecycleItemBlockers(state,item.key).length || item.key === 'estimate' && (!lifecycle.primaryFunding || !lifecycle.reserveFunding) || item.key === 'escrow' && escrowFundingBlockers(state).length || item.key === 'contract' && lifecycle.sourceLeadId && lifecycleItemBlockers(state, 'contract').length)) {
       open(item); return;
     }
     if (commit({ ...lifecycle, usesEscrow, ...(editing && item.key === 'estimate' ? { primaryFunding: primary.trim(), reserveFunding: reserve.trim() } : {}), items: lifecycle.items.map(row => row.key === item.key ? nextItem : row) })) setOpenStep(focused ? item.key : null);
@@ -115,6 +115,8 @@ export function PreparationWizard({ state, actor, role, onChange, defaultExpande
                 <option value="">Выберите подписанный акт</option>{acts.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}
               </select></label><Link className="text-button" to={workspacePath(state.project.id,'project')+'#project-documents'}>Открыть документы</Link></>}
             {item.key === 'settlement' && <Link className="text-button" to={workspacePath(state.project.id,'finance')}>Сверить расчёты</Link>}
+            {item.key === 'funding_approval' && <p className="muted">Зафиксируйте основание согласования в комментарии. Источники задаются в 0.8.</p>}
+            {item.key === 'electricity' && <p className="muted">Укажите результат проверки в комментарии: электроснабжение есть, отсутствует или планируется. Проверка не означает подключение.</p>}
             {item.key === 'estimate' && <Link className="text-button" to={workspacePath(state.project.id, 'finance', 'internal-budget')}>Открыть смету</Link>}
             {item.key === 'estimate' && <div className="form-grid">
               <label className="field">Основные источники финансирования<input maxLength={1000} value={primary} onChange={event => setPrimary(event.target.value)} /></label>
@@ -145,7 +147,8 @@ export function PreparationWizard({ state, actor, role, onChange, defaultExpande
     </ul>}
     {!embedded && expanded && state.project.funding?.route !== 'escrow' && phase === 'preparation' && <details className="preparation-settings">
       <summary>Настройки этапа</summary>
-      <label>Используем эскроу? <select value={lifecycle.usesEscrow} onChange={event => commit({ ...lifecycle, usesEscrow: event.target.value as ProjectLifecycle['usesEscrow'] })}><option value="unknown">Нужно уточнить</option><option value="yes">Да</option><option value="no">Нет</option></select></label>
+      {!lifecycle.sourceLeadId && <label>Тип проекта <select value={lifecycle.projectKind || 'customer'} onChange={event => {const projectKind = event.target.value as ProjectLifecycle['projectKind']; commit({ ...lifecycle, projectKind, ...(projectKind === 'investment' ? { usesEscrow: 'no' } : {}) });}}><option value="customer">Строительство для заказчика</option><option value="investment">Инвестиционный объект без заказчика</option></select></label>}
+      <label>Используем эскроу? <select disabled={lifecycle.projectKind === 'investment'} value={lifecycle.usesEscrow} onChange={event => commit({ ...lifecycle, usesEscrow: event.target.value as ProjectLifecycle['usesEscrow'] })}><option value="unknown">Нужно уточнить</option><option value="yes">Да</option><option value="no">Нет</option></select></label>
     </details>}
     {!embedded && phase === 'preparation' && progress.pending.length === 0 && pendingReasons.length > 0 &&
       <p className="form-warning" role="alert">{pendingReasons.join(' ')}</p>}
