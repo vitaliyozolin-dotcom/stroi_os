@@ -14,7 +14,6 @@ type Topic = { id: string; title: string; text: string; icon: typeof HelpCircle;
 type FeedbackItem = { id: string; createdAt: string; createdBy: string; page: string; category: string; title: string; details: string; status: string };
 
 const COMPLETED_KEY = 'stroios.help.completed.v2';
-const DISMISSED_KEY = 'stroios.help.dismissed.v2';
 const emptyFeedback = { category: 'Ошибка', title: '', details: '' };
 
 const topics: Topic[] = [
@@ -53,6 +52,8 @@ const topics: Topic[] = [
 ];
 
 interface HelpCenterProps {
+  open: boolean;
+  setOpen: (open:boolean)=>void;
   projectId: string;
   currentPage: PageId;
   pages: PageId[];
@@ -62,15 +63,8 @@ interface HelpCenterProps {
   onOpenQuestions: () => void;
 }
 
-export function HelpCenter({ projectId, currentPage, pages, onNavigate, onOpenProjects, onCloseProjects, onOpenQuestions }: HelpCenterProps) {
-  const [open, setOpen] = useState(false);
+export function HelpCenter({ open, setOpen, projectId, currentPage, pages, onNavigate, onOpenProjects, onCloseProjects, onOpenQuestions }: HelpCenterProps) {
   const [feedbackOpen, setFeedbackOpen] = useState(false);
-  const [welcomeHost, setWelcomeHost] = useState<HTMLElement | null>(null);
-  useEffect(() => {
-    setWelcomeHost(currentPage === 'overview' ? document.getElementById('workspace-page') : null);
-  }, [currentPage, projectId]);
-  const [welcome, setWelcome] = useState(() => window.localStorage.getItem('stroios.help.seen.v1') !== 'yes');
-  const [dismissed, setDismissed] = useState(() => window.localStorage.getItem(DISMISSED_KEY) === 'yes');
   const [completed, setCompleted] = useState<string[]>(() => {
     try { return JSON.parse(window.localStorage.getItem(COMPLETED_KEY) || '[]') as string[]; } catch { return []; }
   });
@@ -82,7 +76,6 @@ export function HelpCenter({ projectId, currentPage, pages, onNavigate, onOpenPr
   const [feedbackItems, setFeedbackItems] = useState<FeedbackItem[]>([]);
   const [feedbackStatus, setFeedbackStatus] = useState('');
   const step = tour?.steps[stepIndex];
-  const trainingFinished = completed.length >= topics.length;
 
   const activate = (topic: Topic, index = 0) => {
     const next = topic.steps[index];
@@ -119,8 +112,7 @@ export function HelpCenter({ projectId, currentPage, pages, onNavigate, onOpenPr
     return { width, left: Math.min(window.innerWidth - width - 16, Math.max(16, rect.left)), top };
   }, [rect]);
 
-  const closeWelcome = () => { window.localStorage.setItem('stroios.help.seen.v1', 'yes'); setWelcome(false); };
-  const dismissTraining = () => { closeWelcome(); window.localStorage.setItem(DISMISSED_KEY, 'yes'); setDismissed(true); setOpen(false); setTour(null); };
+  const dismissTraining = () => { setOpen(false); setTour(null); };
   const next = () => {
     if (!tour) return;
     if (stepIndex >= tour.steps.length - 1) {
@@ -136,7 +128,6 @@ export function HelpCenter({ projectId, currentPage, pages, onNavigate, onOpenPr
   const [slot,setSlot] = useState<HTMLElement|null>(null);
   useEffect(()=>{setSlot(document.getElementById('feedback-slot'))},[]);
   const openFeedback = () => {
-    closeWelcome();
     setFeedbackStatus('');
     setFeedback((draft) => draft.title || draft.details ? draft : { ...draft, page: currentPage });
     setFeedbackOpen(true);
@@ -165,7 +156,6 @@ export function HelpCenter({ projectId, currentPage, pages, onNavigate, onOpenPr
   };
 
   return <>
-    {currentPage === 'overview' && welcomeHost && welcome && !open && !tour && !feedbackOpen && !dismissed && !trainingFinished && createPortal(<div className="help-welcome" style={{position:'static',width:'100%',boxSizing:'border-box',boxShadow:'none'}}><button type="button" onClick={dismissTraining} aria-label="Закрыть обучение"><X size={15} /></button><strong>Я помогу освоиться</strong><p>Покажу ключевые процессы: от заявки и сметы до поставки, качества и уведомлений.</p><button type="button" className="text-button" onClick={() => { closeWelcome(); setOpen(true); }}>Открыть обучение</button></div>, welcomeHost)}
     {slot && createPortal(<div className="help-fab-wrap">
       <button type="button" className="help-fab help-fab--feedback" aria-label="Правки разработчику" aria-haspopup="dialog" onClick={openFeedback}>
         <Pencil size={20} aria-hidden="true" /><span>Правки</span>

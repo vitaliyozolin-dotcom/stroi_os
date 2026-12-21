@@ -366,7 +366,7 @@ const server = createServer(async (incoming, outgoing) => {
         const session = await userAccess.activate(token, password, passwordConfirm, {
           ip: clientKey(incoming), userAgent: request.headers.get('user-agent') || '', rememberDevice,
         });
-        return writeResponse(outgoing, redirect('/', { 'Set-Cookie': session.cookie }));
+        return writeResponse(outgoing, redirect(session.offerTraining ? '/#welcome-training' : '/', { 'Set-Cookie': session.cookie }));
       } catch (error) {
         if (error instanceof AccessError && ['weak_password', 'password_mismatch'].includes(error.code)) {
           try {
