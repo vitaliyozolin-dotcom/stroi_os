@@ -3,6 +3,7 @@ export interface LifecycleDefinition {key: string; number: string; title: string
 export const lifecycleDefinitions: LifecycleDefinition[];
 export const lifecyclePhaseLabels: Record<ProjectLifecycle['phase'], string>;
 export function createLifecycle(now: string, source?: Partial<ProjectLifecycle>): ProjectLifecycle;
+export function lifecycleDefinitionApplies(lifecycle: ProjectLifecycle, def: LifecycleDefinition): boolean;
 export function lifecycleItemBlockers(state: AppState, key: string): string[];
 export function lifecycleGroupProgress(state: AppState, group?: 'preparation'|'handover'): {total:number;completed:number;pending:string[]};
 export function constructionLaunchBlockers(state: AppState): string[];

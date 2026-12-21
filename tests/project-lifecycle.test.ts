@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { seedState } from '../src/seed.ts';
-import { createLifecycle, createLeadProjectState, leadProjectIdentity, leadHandoffBlockers, constructionLaunchBlockers, validateLifecycleChanges, lifecycleGroupProgress, lifecycleItemBlockers } from '../src/domain/project-lifecycle.js';
+import { createLifecycle, createLeadProjectState, leadProjectIdentity, leadHandoffBlockers, constructionLaunchBlockers, validateLifecycleChanges, lifecycleGroupProgress, lifecycleItemBlockers, migrateLifecycle } from '../src/domain/project-lifecycle.js';
 import { createLeadPreparationHandler } from '../sites/leads/preparation.js';
 import { stateForRole } from '../sites/access-control.js';
 import type { Lead } from '../src/entities/index';
@@ -177,4 +177,45 @@ test('a document date does not schedule an expense and the launch rechecks compl
   assert.match(constructionLaunchBlockers(state).join(' '),/внутренняя смета/);
   life.phase='construction';
   assert.deepEqual(constructionLaunchBlockers(state),[]);
+});
+
+
+test('legacy preparation gains two open reviews, without changing completed facts or blocking ongoing construction', () => {
+  const state = fixture();
+  const old = createLifecycle(now, {phase:'construction', usesEscrow:'no', primaryFunding:'Собственные', reserveFunding:'Партнёр'});
+  old.items = old.items.filter(row => !['electricity','funding_approval'].includes(row.key));
+  for (const row of old.items.filter(row => ['brief','site','handoff','estimate','commercial','contract','ppr'].includes(row.key))) {
+    row.status='done'; row.confirmedAt=now; row.confirmedBy='Owner';
+  }
+  state.stages[0].status = 'accepted';
+  const migrated = migrateLifecycle(old)!;
+  assert.equal(migrated.reviewAddedSteps,true);
+  assert.deepEqual(migrated.items.slice(0,old.items.length),old.items);
+  for (const key of ['electricity','funding_approval']) assert.equal(migrated.items.find(row => row.key===key)?.status,'pending');
+  assert.equal(migrateLifecycle(migrated),migrated);
+  state.project.lifecycle=migrated;
+  assert.deepEqual(constructionLaunchBlockers(state),[]);
+  assert.equal(lifecycleGroupProgress(state).pending.length,2);
+  const oldClient = structuredClone(state);
+  oldClient.project.lifecycle!.items=oldClient.project.lifecycle!.items.filter(row=>row.key!=='electricity');
+  assert.equal(validateLifecycleChanges(state,oldClient,owner,now),'');
+  assert.equal(oldClient.project.lifecycle!.items.find(row=>row.key==='electricity')?.status,'pending');
+});
+
+test('investment preparation excludes client-only milestones but never completes them', () => {
+  const before=fixture();
+  before.project.lifecycle=createLifecycle(now);
+  const state=structuredClone(before);
+  state.project.lifecycle!.projectKind='investment';
+  state.project.lifecycle!.usesEscrow='no';
+  assert.equal(validateLifecycleChanges(before,state,owner,now),'');
+  const pending=lifecycleGroupProgress(state).pending;
+  assert.deepEqual(pending,['electricity','site','estimate','funding_approval','ppr']);
+  assert.equal(state.project.lifecycle!.items.find(row=>row.key==='contract')?.status,'pending');
+  const attempted=structuredClone(state);
+  attempted.project.lifecycle!.items.find(row=>row.key==='electricity')!.status='done';
+  assert.match(validateLifecycleChanges(state,attempted,owner,now),/электроснабжения/);
+  const invalid=structuredClone(state);
+  invalid.project.lifecycle!.usesEscrow='yes';
+  assert.match(validateLifecycleChanges(state,invalid,owner,now),/эскроу/);
 });

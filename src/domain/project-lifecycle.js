@@ -30,9 +30,11 @@ const clean = (value, max = 500) => typeof value === 'string' ? value.trim().sli
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 export const lifecycleDefinitions = [
   { key: 'brief', number: '0.5', title: 'Проверить заявку по критериям квалификации', result: 'Параметры клиента зафиксированы, лид квалифицирован', role: 'Владелец лида', group: 'preparation', locked: true },
+  { key: 'electricity', number: '0.55', title: 'Проверить наличие электроснабжения участка', result: 'Наличие, отсутствие или план подключения электроснабжения подтверждены', role: 'Владелец лида', group: 'preparation', locked: true },
   { key: 'site', number: '0.6', title: 'Подобрать или проверить земельный участок', result: 'Участок подобран или имеющийся участок проверен', role: 'Владелец лида', group: 'preparation', locked: true },
   { key: 'handoff', number: '0.7', title: 'Передать заявку руководителю проекта в расчёт', result: 'Руководитель проекта получил заявку', role: 'Менеджер проекта', group: 'preparation', locked: true },
   { key: 'estimate', number: '0.8', title: 'Подготовить внутреннюю смету и определить источники финансирования', result: 'Предложение подрядчика готово, основные и резервные источники определены', role: 'Сметчик', group: 'preparation', locked: true, documents: true },
+  { key: 'funding_approval', number: '0.85', title: 'Согласовать основной и резервный источники финансирования', result: 'Источники финансирования согласованы', role: 'Финансист', group: 'preparation', locked: true },
   { key: 'commercial', number: '0.9', title: 'Собрать и отправить первое КП заказчику', result: 'Заказчику передано коммерческое предложение', role: 'Менеджер проекта', group: 'preparation', locked: true },
   { key: 'contract', number: '0.95', title: 'Подписать договор с заказчиком', result: 'Договор подряда подписан обеими сторонами', role: 'Менеджер проекта', group: 'preparation', locked: true, documents: true },
   { key: 'escrow', number: '1.0', title: 'Открыть и наполнить счёт эскроу', result: 'Вся предусмотренная сумма поступила на счёт', role: 'Банковский специалист', group: 'preparation', locked: true, documents: true, escrow: true },
@@ -48,8 +50,16 @@ export const createLifecycle = (now, source = {}) => ({
   version: 2, phase: 'preparation', usesEscrow: 'unknown', scope: 'unknown', startedAt: now,
   ...source, items: lifecycleDefinitions.map(def => ({ key: def.key, status: 'pending', required: true, basis: '', documentIds: [] })), history: [],
 });
+const addedPreparationKeys = ['electricity', 'funding_approval'];
+const pendingItem = key => ({ key, status: 'pending', required: true, basis: '', documentIds: [] });
 export function migrateLifecycle(route) {
-  if (!route || route.version !== 1 || !Array.isArray(route.items)) return route;
+  if (!route || !Array.isArray(route.items)) return route;
+  if (route.version === 2) {
+    const missing = addedPreparationKeys.filter(key => !route.items.some(item => item?.key === key));
+    if (!missing.length) return route;
+    return { ...route, reviewAddedSteps: true, items: [...route.items, ...missing.map(pendingItem)] };
+  }
+  if (route.version !== 1) return route;
   const previousItems = route.items;
   const items = lifecycleDefinitions.map(def => {
     const old = previousItems.find(row => row.key === def.key);
@@ -70,7 +80,7 @@ export function projectLead(state) {
 export function stepOwner(state, key) {
   const explicit = state.project.lifecycle?.items?.find(row => row.key === key)?.owner;
   const lead = projectLead(state);
-  return explicit || (['brief', 'site'].includes(key) ? state.project.leadOwner || lead?.owner : state.project.projectManager || lead?.projectManager) || '';
+  return explicit || (['brief', 'site', 'electricity'].includes(key) ? state.project.leadOwner || lead?.owner : state.project.projectManager || lead?.projectManager) || '';
 }
 export const milestoneKeys = { preparation: 'handoff', estimate: 'estimate', negotiation: 'commercial', won: 'contract', escrow_funded: 'escrow' };
 export function completedSalesStage(state) {
@@ -81,14 +91,20 @@ export function completedSalesStage(state) {
   }
   return stage;
 }
+const customerOnly = new Set(['brief', 'handoff', 'commercial', 'contract', 'customer_acceptance', 'handover_docs']);
+export function lifecycleDefinitionApplies(lifecycle, def) {
+  return !(def.escrow && lifecycle.usesEscrow === 'no') && !(lifecycle.projectKind === 'investment' && customerOnly.has(def.key));
+}
 export const lifecycleItemBlockers = (state, key) => {
   const lifecycle = state.project?.lifecycle;
   const def = lifecycleDefinitions.find(row => row.key === key);
   const item = lifecycle?.items?.find(row => row.key === key);
   if (!def || !item) return ['Пункт подготовки отсутствует.'];
-  if (def.escrow && lifecycle.usesEscrow === 'no') return [];
+  if (!lifecycleDefinitionApplies(lifecycle, def)) return [];
   const result = [];
   if (def.escrow && lifecycle.usesEscrow === 'unknown') result.push('Уточните, используется ли эскроу.');
+  if (key === 'electricity' && !clean(item.basis) && !['connected', 'planned', 'absent'].includes(projectLead(state)?.qualification?.electricity)) result.push('Зафиксируйте результат проверки электроснабжения: есть, отсутствует или планируется.');
+  if (key === 'funding_approval' && (!clean(lifecycle.primaryFunding) || !clean(lifecycle.reserveFunding) || !clean(item.basis))) result.push('Укажите согласованные основной и резервный источники и основание согласования.');
   if (key === 'site' && !clean(state.project.address)) result.push('Укажите адрес или местонахождение участка в карточке заказа.');
   if (key === 'estimate' && (state.budgetMeta?.estimateKind !== 'internal_cost' || !effectiveBudgetLines(state).some(line => line.plan > 0))) result.push('Нужна внутренняя смета себестоимости; цена договора её не заменяет.');
   if (key === 'ppr') {
@@ -106,7 +122,7 @@ export const lifecycleItemBlockers = (state, key) => {
 export const lifecycleGroupProgress = (state, group = 'preparation') => {
   const lifecycle = state.project?.lifecycle;
   if (!lifecycle) return { total: 0, completed: 0, pending: [] };
-  const active = lifecycleDefinitions.filter(def => def.group === group && !(def.escrow && lifecycle.usesEscrow === 'no')).filter(def => lifecycle.items.find(item => item.key === def.key)?.required !== false);
+  const active = lifecycleDefinitions.filter(def => def.group === group && lifecycleDefinitionApplies(lifecycle, def)).filter(def => lifecycle.items.find(item => item.key === def.key)?.required !== false);
   const pending = active.filter(def => {
     const item = lifecycle.items.find(row => row.key === def.key);
     if (item?.status === 'not_applicable' && !def.locked && clean(item.basis)) return false;
@@ -118,13 +134,21 @@ export const constructionLaunchBlockers = (state, enteringConstruction = false) 
   const lifecycle = state.project?.lifecycle;
   if (!lifecycle) return []; // Existing construction is not retroactively blocked by a new empty checklist.
   if (lifecycle.legacyReview || lifecycle.previousItems && lifecycle.phase !== 'preparation' && !enteringConstruction) return [];
-  const pending = lifecycleGroupProgress(state).pending;
+  const pending = lifecycleGroupProgress(state).pending.filter(key => !(lifecycle.reviewAddedSteps && !enteringConstruction && addedPreparationKeys.includes(key) && state.stages?.some(stage => ['in_progress','awaiting_inspection','accepted','rework'].includes(stage.status))));
   const checks = lifecycle.phase === 'preparation' || enteringConstruction
     ? ['estimate', 'ppr'].filter(key => !pending.includes(key)).flatMap(key => lifecycleItemBlockers(state, key)) : [];
   return [...checks, ...(state.project.funding?.route === 'escrow' && lifecycle.usesEscrow !== 'yes' ? ['Схема финансирования требует эскроу'] : []), ...pending.map(key => lifecycleDefinitions.find(def => def.key === key).title)];
 };
 export const validateLifecycleChanges = (previous, next, identity, now = new Date().toISOString()) => {
-  const before = previous?.project?.lifecycle, after = next?.project?.lifecycle;
+  const before = previous?.project?.lifecycle;
+  let after = next?.project?.lifecycle;
+  // Older clients may omit newly introduced steps; preserve their authoritative results.
+  if (before?.version === 2 && after?.version === 2 && Array.isArray(after.items)) {
+    const missing = addedPreparationKeys.filter(key => !after.items.some(item => item?.key === key));
+    if (missing.length) after = next.project.lifecycle = { ...after, items: [...after.items, ...missing.map(key => before.items.find(item => item.key === key) || pendingItem(key))] };
+    if (after.reviewAddedSteps === undefined && before.reviewAddedSteps) after.reviewAddedSteps = true;
+    if (after.projectKind === undefined && before.projectKind) after.projectKind = before.projectKind;
+  }
   const logError = validateWorkLog(previous,next,identity,now);
   if (logError) return logError;
   for (const stage of next.stages ?? []) {
@@ -158,6 +182,9 @@ export const validateLifecycleChanges = (previous, next, identity, now = new Dat
   }
   if (same(before, after)) return '';
   if (identity.role !== 'management') return 'Подготовку и завершение проекта изменяет управление.';
+  if (after.projectKind !== undefined && !['customer','investment'].includes(after.projectKind)) return 'Уточните тип проекта.';
+  if (after.projectKind === 'investment' && (after.sourceLeadId || after.usesEscrow !== 'no' || next.project.funding?.route === 'escrow')) return 'Инвестиционный объект без заказчика не может использовать клиентский эскроу.';
+  if (Boolean(after.reviewAddedSteps) !== Boolean(before?.reviewAddedSteps)) return 'Признак сверки прежнего маршрута неизменяем.';
   if (after.version !== 2 || !Object.hasOwn(lifecyclePhaseLabels, after.phase) || !['unknown', 'yes', 'no'].includes(after.usesEscrow) || !['unknown', 'warm_shell', 'engineering', 'turnkey', 'custom'].includes(after.scope) || !Array.isArray(after.items) || after.items.length !== lifecycleDefinitions.length) return 'Некорректный маршрут проекта.';
   if (new Set(after.items.map(item => item.key)).size !== lifecycleDefinitions.length) return 'Пункты маршрута не должны повторяться.';
   if ([after.primaryFunding, after.reserveFunding].some(value => value !== undefined && (typeof value !== 'string' || value.length > 1000))) return 'Проверьте источники финансирования.';
@@ -177,6 +204,8 @@ export const validateLifecycleChanges = (previous, next, identity, now = new Dat
     const old = before?.items.find(row => row.key === def.key);
     if (item.owner !== undefined && (typeof item.owner !== 'string' || item.owner.length > 160)) return 'Проверьте имя ответственного.';
     if (item.status === 'done' && old?.status !== 'done') {
+      if (!lifecycleDefinitionApplies(after, def)) return 'Неприменимый подэтап не отмечается выполненным.';
+      if (addedPreparationKeys.includes(def.key)) { const blockers = lifecycleItemBlockers(next, def.key); if (blockers.length) return blockers.join(' '); }
       if (after.phase === 'preparation' && !after.legacyReview && ['estimate', 'ppr'].includes(def.key)) {
         const blockers = lifecycleItemBlockers(next, def.key);
         if (blockers.length) return blockers.join(' ');
@@ -188,7 +217,7 @@ export const validateLifecycleChanges = (previous, next, identity, now = new Dat
         if (blockers.length) return blockers.join(' ');
       }
       if (after.sourceLeadId && def.group === 'preparation') {
-        const prior = lifecycleDefinitions.slice(0, lifecycleDefinitions.indexOf(def)).find(row => !(row.escrow && after.usesEscrow === 'no') && after.items.find(i => i.key === row.key)?.status !== 'done');
+        const prior = lifecycleDefinitions.slice(0, lifecycleDefinitions.indexOf(def)).find(row => lifecycleDefinitionApplies(after, row) && after.items.find(i => i.key === row.key)?.status !== 'done');
         if (prior) return `Сначала завершите подэтап ${prior.number}.`;
       }
       if (def.group === 'handover') {
@@ -249,8 +278,8 @@ export const createLeadProjectState = (base, lead, identity, actor, now) => {
   const sourceDocumentIds = linkedObject ? [...new Set([...(linkedObject.specifications ?? []).flatMap(spec => spec.documentIds ?? []), ...(relations.links ?? []).filter(link => link.kind === 'document' && link.objectId === linkedObject.id).map(link => link.entityId)])].filter(id => base.documents.some(doc => doc.id === id)) : [];
   const name = projectDisplayName({ id: identity.id, code: identity.code, address: address || clean(lead.region, 200) });
   const lifecycle = createLifecycle(now, { sourceLeadId: lead.id, sourceProjectId: base.project.id, sourceDocumentIds });
-  for (const item of lifecycle.items.filter(row => ['brief', 'site', 'handoff'].includes(row.key))) {
-    Object.assign(item, { status: 'done', confirmedBy: actor, confirmedAt: now });
+  for (const item of lifecycle.items.filter(row => ['brief', 'site', 'handoff'].includes(row.key) || row.key === 'electricity' && ['connected','planned','absent'].includes(lead.qualification?.electricity))) {
+    Object.assign(item, { status: 'done', confirmedBy: actor, confirmedAt: now, ...(item.key === 'electricity' ? { basis: `Проверка электроснабжения при квалификации: ${lead.qualification.electricity}` } : {}) });
   }
   return {
     version: 1, schemaVersion: base.schemaVersion ?? 17,

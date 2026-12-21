@@ -66,7 +66,6 @@ export type SchedulePageProps = { state: AppState; role: UserRole; actor: string
 
 export function SchedulePage(props: SchedulePageProps) {
   if (!props.state.stages.length) return <div className="page-stack"><BaselinePanel state={props.state} role={props.role} actor={props.actor} onChange={props.onChange} /><OrderWorkPlanSetup {...props} /><EmptyState icon={CalendarDays} title="График пока не составлен" text="После добавления этапов здесь появятся исходные и действующие сроки." /></div>;
-  if (!props.state.orderRelations) return <ScheduleWithStages key={props.state.project.id} {...props} />;
   return <div className="page-stack"><ScheduleWithStages key={props.state.project.id} {...props} /><OrderWorkPlanSetup {...props} /></div>;
 }
 
@@ -87,7 +86,7 @@ function ScheduleWithStages({ state, role, actor, userId, focusId, onChange, emb
   const selected = state.stages.find((stage) => stage.id === selectedId) ?? defaultStage!;
   const todayKey = useScheduleToday();
   const forecast = useMemo(() => automaticSchedule(state, todayKey), [state, todayKey]);
-  const deliveryPlan = state.stages.map(s=>s.planEnd).filter(Boolean).sort().pop();
+  const deliveryPlan = state.stages.every(s=>s.planEnd) ? state.stages.map(s=>s.planEnd).sort().pop() : undefined;
   const deliveryShift = forecast.kind==='observed'?null:baselineDays(forecast.end,deliveryPlan);
   const calculated = scheduleDisplayRow(selected, forecast);
   const contractEnd = selected.baseline?.source === 'document' && /договор/i.test(selected.baseline.note) ? selected.baseline.end : null;
@@ -122,6 +121,7 @@ function ScheduleWithStages({ state, role, actor, userId, focusId, onChange, emb
     if (stage.status==='accepted' && !fact) issues.push('Принято без даты завершения');
     if (!fact && stage.status!=='accepted' && stage.planEnd && stage.planEnd < todayKey) issues.push('Срок этапа прошёл');
     if(stage.status==='awaiting_inspection') issues.push('Ожидает приёмки');
+    if(stage.status!=='accepted' && (!stage.planStart || !stage.planEnd)) issues.push('Сроки не согласованы');
     if(stage.progress>0 && stage.progress<100 && stage.status!=='accepted' &&
       state.project.siteProgressHistory?.some(r=>r.observedStageIds?.includes(stage.id)))
       issues.push('Есть отметка о выполнении, но прогресс '+stage.progress+'%. Уточните остаток работ');
@@ -180,7 +180,7 @@ function ScheduleWithStages({ state, role, actor, userId, focusId, onChange, emb
       {reviewing && <ScheduleReconciliation state={state} role={role} actor={actor} userId={userId} initialId={selected.id} onChange={onChange} onClose={() => setReviewing(false)} />}
       {!embedded && role !== 'client' && <>
         <div className="a-brief">
-          <div><small>{forecast.unmappedWork.length?'План по этапам':'План сдачи'}</small><strong>{deliveryPlan ? formatDate(deliveryPlan,true) : 'Уточнить'}</strong></div>
+          <div><small>{forecast.unmappedWork.length || !deliveryPlan?'План по этапам':'План сдачи'}</small><strong>{deliveryPlan ? formatDate(deliveryPlan,true) : 'Уточнить'}</strong></div>
           <div><small>{forecast.unmappedWork.length?'Сдача дома':forecast.kind==='actual'?'Факт':forecast.kind==='observed'?'Готово к':'Прогноз'}</small><strong>{forecast.unmappedWork.length?'Не все работы в ППР':forecast.end ? formatDate(forecast.end,true) : 'Уточнить'}</strong>{!forecast.unmappedWork.length && deliveryShift!==null && <small>{deliveryShift===0?'В срок':planShiftLabel(deliveryShift)+' к плану'}</small>}</div>
         </div>
         <div className="a-toolbar"><strong>Этапы · {state.stages.length}</strong><button type="button" className="text-button" aria-expanded={expandedPlan} onClick={()=>setExpandedPlan(!expandedPlan)}>{expandedPlan?'Краткий ППР':'Гант, канбан и настройки'}</button></div>
