@@ -15,6 +15,18 @@ test('management workspace has a real profile logout and no client-cabinet navig
   assert.doesNotMatch(overview, /onNavigate\('client'\)/);
 });
 
+test('training is accessible from the employee profile without an overview banner', () => {
+  const app = source('src/App.tsx');
+  const help = source('src/components/HelpCenter.tsx');
+  assert.doesNotMatch(help + app, /help-welcome|welcomeHost|Я помогу освоиться/);
+  assert.match(app, /role="menuitem" onClick=\{showTraining\}[^<]*<BookOpen[^>]*\/> Обучение/);
+  assert.match(app, /trainingInvite && role !== 'client'/);
+  assert.match(app, /setTrainingInvite\(false\)\}>Пропустить/);
+  assert.match(source('src/main.tsx'), /window\.history\.replaceState/);
+  assert.match(source('server/index.js'), /session\.offerTraining \? '\/#welcome-training' : '\/'/);
+  assert.match(help, /localStorage\.getItem\(COMPLETED_KEY\)/);
+});
+
 test('feedback is available independently of training and submits the chosen workspace section', () => {
   const help = source('src/components/HelpCenter.tsx');
 

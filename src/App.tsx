@@ -81,7 +81,14 @@ const shortTime = (value?: string) => {
 
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).map((part) => part[0]).slice(0, 2).join('').toLocaleUpperCase('ru');
 
-function App() {
+function App({offerTraining=false}:{offerTraining?:boolean} = {}) {
+  const [trainingInvite,setTrainingInvite] = useState(offerTraining);
+  const [trainingOpen,setTrainingOpen] = useState(false);
+  const showTraining = () => {
+    setProfileOpen(false);
+    setTrainingInvite(false);
+    setTrainingOpen(true);
+  };
   const todayKey = useScheduleToday();
   const location = useLocation();
   const changeLocation = useNavigate();
@@ -252,6 +259,7 @@ function App() {
               </button>
               {profileOpen && <div className="profile-menu__dropdown" role="menu">
                 <div><strong>{session.name}</strong><small>{session.email}</small><span>{roleLabels[role]}</span></div>
+                {role !== 'client' && <button type="button" role="menuitem" onClick={showTraining}><BookOpen size={17}/> Обучение</button>}
                 {(role==='management'||role==='foreman') && <button type="button" role="menuitem" onClick={()=>{setProfileOpen(false);setGuideOpen(true)}}><BookOpen size={17}/>Как внести данные</button>}
                 {role === 'management' && <button type="button" role="menuitem" onClick={() => navigate('settings')}><Settings2 size={17} /> Настройки</button>}
                 <form action="/api/auth/logout" method="post"><button type="submit" role="menuitem"><LogOut size={17} /> Выйти из аккаунта</button></form>
@@ -315,7 +323,29 @@ function App() {
       </nav>
 
       {guideOpen && (role==='management'||role==='foreman') && <EntryHelp role={role} current={page} project={state.project.code+' · '+projectDisplayName(state.project,projects)} close={()=>setGuideOpen(false)} go={navigate}/>}
+      {trainingInvite && role !== 'client' && <Modal title="Познакомиться с ИКИОМА ОС?" onClose={()=>setTrainingInvite(false)}>
+        <p>Покажем, с чего начать работу. Вернуться к обучению можно в меню профиля.</p>
+        <div className="modal__actions">
+          <button type="button" className="button button--secondary" onClick={()=>setTrainingInvite(false)}>Пропустить</button>
+          <button type="button" className="button button--primary" onClick={showTraining}>Начать обучение</button>
+        </div>
+      </Modal>}
+      {trainingOpen && role !== 'management' && role !== 'client' && <Modal title="Обучение ИКИОМА ОС" onClose={()=>setTrainingOpen(false)}>
+        {role === 'sales' ? <>
+          <h3>Клиенты и воронка</h3><p>Откройте заявки сайта и проверьте, к какому объекту относится обращение. Если карточка уже есть, откройте её.</p>
+          <p>После разговора укажите менеджера, следующий шаг и дату контакта. Обновите статус заявки.</p>
+        </> : role === 'coordinator' ? <>
+          <h3>Задачи</h3><p>Выберите объект. В задаче укажите ответственного, срок и ожидаемый результат.</p>
+          <h3>Финансы</h3><p>Проверьте, есть ли платёж в реестре. Для новой записи выберите поступление или расход, укажите счёт, сумму, дату и назначение. Исправления проводит руководитель.</p>
+        </> : <>
+          <h3>Работы на объекте</h3><p>Проверьте объект и задачи на сегодня. Откройте этап в графике, отметьте результат и приложите нужные фотографии в разделе «Качество».</p>
+          <button type="button" className="text-button" onClick={()=>{setTrainingOpen(false);setGuideOpen(true)}}>Как внести данные</button>
+        </>}
+        <div className="modal__actions"><button type="button" className="button button--primary" onClick={()=>setTrainingOpen(false)}>Готово</button></div>
+      </Modal>}
       {role === 'management' && <HelpCenter
+        open={trainingOpen}
+        setOpen={setTrainingOpen}
         key={state.project.id}
         projectId={state.project.id}
         currentPage={page}

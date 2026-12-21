@@ -229,8 +229,10 @@ test('PostgreSQL auth lifecycle is atomic, revocable and project-scoped', { skip
       projectId: phoneProfile.projectId, userId: phoneUser.user.id, actorEmail: phoneProfile.actorEmail,
     });
     const phonePassword = 'phone-test-password-2026';
-    await service.activate(new URL(phoneInvite.url).pathname.split('/').pop()!, phonePassword, phonePassword, { ip: '192.0.2.15' });
+    const phoneActivation = await service.activate(new URL(phoneInvite.url).pathname.split('/').pop()!, phonePassword, phonePassword, { ip: '192.0.2.15' });
     const phoneLogin = await service.authenticate('+7 (900) 000-00-00', phonePassword, { ip: '192.0.2.15' });
+    assert.equal(phoneActivation.offerTraining, true);
+    assert.ok(!phoneLogin.offerTraining);
     assert.equal(phoneLogin.identity.email, '+79000000000');
     assert.equal(phoneLogin.identity.isOwner, false);
     assert.equal((await pool.query("SELECT role FROM auth_memberships WHERE project_id='project-phone'")).rows[0].role, 'sales');
@@ -601,6 +603,7 @@ test('PostgreSQL auth lifecycle is atomic, revocable and project-scoped', { skip
     const resetToken = new URL(reset.url).pathname.split('/').pop()!;
     const beforeReset = await service.authenticate('ivan@example.test', 'a-very-strong-password-123', { ip: '198.51.100.4', rememberDevice: true });
     const afterReset = await service.activate(resetToken, 'a-new-strong-password-456', 'a-new-strong-password-456', { ip: '198.51.100.4' });
+    assert.equal(afterReset.offerTraining, false);
     assert.equal(await service.fromRequest(sessionRequest(beforeReset.token)), null);
     assert.equal((await service.fromRequest(sessionRequest(afterReset.token)))?.email, 'ivan@example.test');
 

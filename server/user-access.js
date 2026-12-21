@@ -1149,7 +1149,7 @@ export class UserAccessService {
       const project = lockedProjects.get(inspected.projectId);
       if (!project) throw new AccessError('invite_invalid', 410);
       const account = (await client.query(
-        'SELECT id,email_normalized,name,status FROM auth_users WHERE id=$1 FOR UPDATE',
+        'SELECT id,email_normalized,name,status,activated_at,last_login_at FROM auth_users WHERE id=$1 FOR UPDATE',
         [inspected.accountId],
       )).rows[0];
       const tokenResult = await client.query(`
@@ -1235,7 +1235,9 @@ export class UserAccessService {
         });
       }
       const identity = { accountId: token.auth_user_id, email: user.email, name: user.name, isOwner: false };
-      return this.createSession(identity, context, client);
+      const session = await this.createSession(identity, context, client);
+      const offerTraining = token.purpose === 'activate' && !account.activated_at && !account.last_login_at && user.role !== 'client';
+      return { ...session, offerTraining };
     });
   }
 
