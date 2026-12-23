@@ -12,6 +12,7 @@ import { planDays } from '../domain/construction/index.js';
 import { effectiveBudgetLines } from '../domain/finance-totals.js';
 import { isTaskClosed, isTaskOverdue } from '../domain/index';
 import { overviewRoute } from '../domain/overview-route';
+import { constructionMilestones } from '../domain/construction-milestones.js';
 import { stageStatusLabel } from '../presentation/status-labels';
 import { money } from '../presentation/formatting';
 import { Modal } from './Ui';
@@ -27,6 +28,7 @@ export function OwnerHome({state,today,onNavigate,onOpenProjects}:{
   const route = overviewRoute(state,today);
   const focus = route.current ?? route.next;
   const construction = route.phase === 'construction';
+  const milestone = constructionMilestones(state,today).current;
   const planned = route.phase === 'preparation' && stages.find(s=>s.schedule?.kind!=='summary' && s.status!=='accepted' && !s.actualStart && !s.actualEnd && !s.completedOn && s.planStart && s.planStart<=today && s.planEnd && s.planEnd>=today);
   const focusedWork = focus?.kind === 'work' ? focus : undefined;
   const workLabel = focusedWork ? `${route.current ? '' : 'Следующая работа · '}${focusedWork.title} · ${stageStatusLabel[focusedWork.status as keyof typeof stageStatusLabel]}` : route.message || 'Открыть график';
@@ -52,7 +54,7 @@ export function OwnerHome({state,today,onNavigate,onOpenProjects}:{
     <div className="oa-cover">
       <button onClick={onOpenProjects}>{project.code}{area>0 ? ' · Застройка '+area.toLocaleString('ru-RU')+' м²' : ' · Уточнить площадь'} <ChevronDown size={16}/></button>
       <button onClick={()=>onNavigate('project')} className="oa-name">{projectDisplayName(project)}</button>
-      <button onClick={()=>construction || focusedWork ? onNavigate('schedule',focusedWork?.id) : onNavigate('project', 'preparation')}>{construction ? 'Строительство' : route.message || focus?.title || 'График работ'} <ChevronRight size={16}/></button>
+      <button onClick={()=>construction || focusedWork ? onNavigate('schedule',focusedWork?.id) : onNavigate('project', 'preparation')}>{construction ? (milestone ? 'Строительство · ' + milestone.code : 'Строительство') : route.message || focus?.title || 'График работ'} <ChevronRight size={16}/></button>
     </div>
     <div className="oa-unit">
       <button onClick={()=>onNavigate('schedule',focusedWork?.id)}><span className="oa-dot"/>{construction || focusedWork ? workLabel : focus?.status || 'Открыть график'}<ChevronRight size={16}/></button>

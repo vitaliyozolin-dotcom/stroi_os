@@ -1,16 +1,16 @@
-.construction-milestones{padding:16px;min-width:0}
+.construction-milestones{padding:var(--space-4);min-width:0}
 .construction-milestones summary{list-style:none;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;cursor:pointer;min-width:0}
 .construction-milestones summary::-webkit-details-marker{display:none}
 .construction-milestones summary>svg{flex:none;margin-top:3px;transition:transform .15s}
 .construction-milestones details[open] summary>svg{transform:rotate(180deg)}
 .construction-milestones__heading{display:flex;flex-direction:column;gap:5px;min-width:0;overflow-wrap:anywhere}
-.construction-milestones__heading small,.construction-milestones__heading span{font-size:13px;color:var(--muted,#68715c);line-height:1.4}
+.construction-milestones__heading small,.construction-milestones__heading span{font-size:13px;color:var(--text-secondary);line-height:1.4}
 .construction-milestones__heading strong{font-size:16px;line-height:1.4}
-.construction-milestones__heading .construction-milestones__review{color:#876321}
+.construction-milestones__heading .construction-milestones__review{color:var(--warning-text)}
 .construction-milestones ol{list-style:none;padding:0;margin:12px 0 0}
-.construction-milestones li{padding:12px 0;border-top:1px solid var(--border,#e5e8de)}
+.construction-milestones li{padding:12px 0;border-top:1px solid var(--border-subtle)}
 .construction-milestones li:last-child{padding-bottom:0}
 .construction-milestones__row{display:grid;grid-template-columns:42px minmax(0,1fr);gap:10px;font-size:14px;line-height:1.4;overflow-wrap:anywhere}
 .construction-milestones__code{font-variant-numeric:tabular-nums}
 .construction-milestones__row>div{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0}
-.construction-milestones__row p{font-size:13px;color:var(--muted,#68715c);margin:0}
+.construction-milestones__row p{font-size:13px;color:var(--text-secondary);margin:0}
