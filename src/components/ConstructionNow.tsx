@@ -54,7 +54,7 @@ export function ConstructionNow({ state, role, actor, userId, onChange, onNaviga
         {focus?.kind === 'milestone' ? 'Открыть чек-лист' : focus ? 'Карточка работы' : state.project.lifecycle ? 'Открыть маршрут' : 'График строительства'} <ArrowUpRight size={15}/>
       </button>
     </div>
-    {!!route.steps.length && <ol ref={rail} className="stage-rail home-stage__rail" aria-label="Статусы проекта">
+    {!!route.steps.length && <ol ref={rail} className="stage-rail home-stage__rail" aria-label={route.steps.some(s => s.kind === 'milestone') ? 'Подэтапы проекта' : 'Этапы ППР'}>
       {route.steps.map(s => <li key={s.id}><button type="button" aria-current={route.current?.id === s.id ? 'step' : undefined}
         data-tone={s.timing.tone} title={[s.code,s.title,statusLabel(s),s.date && s.timing.text].filter(Boolean).join(' · ')} onClick={() => setDetail(s)}>
         <b>{s.code || (s.done ? <Check size={14} aria-label="Завершено"/> : <span aria-hidden="true">•</span>)}
