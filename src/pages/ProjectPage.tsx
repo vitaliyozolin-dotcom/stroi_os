@@ -9,6 +9,7 @@ import { createDocumentsRepository } from '../infrastructure/module-project';
 import { updateProjectDocumentStatus } from '../application/project-records.js';
 import { ProjectFilePreview } from '../components/ProjectFilePreview';
 import { PreparationWizard } from '../components/PreparationWizard';
+import { ConstructionMilestones } from '../components/ConstructionMilestones';
 import { constructionOverview } from '../domain/construction-overview';
 import '../components/project-lifecycle-dashboard.css';
 import { FieldReportUpload } from '../components/FieldReportUpload';
@@ -175,6 +176,7 @@ export function ProjectPage({
       <button type="button" className="directory-link project-now" onClick={() => onNavigate('schedule', currentStage?.id)}>
         <CalendarRange size={19}/><span><small>Работы сейчас</small>{currentStage?.name || 'Открыть график работ'}</span><ChevronRight size={16}/>
       </button>
+      {session.role === 'management' && state.project.status !== 'workspace' && <ConstructionMilestones key={state.project.id} {...{state,today,onNavigate}} />}
       <ProjectAssignments key={state.project.id} state={state} role={session.role} onChange={onChange} />
       <div className="section-directory">
       <details className="compact-group" open={focusId === 'areas' || undefined}><summary><House size={20} />Паспорт объекта<ChevronRight size={16} /></summary>

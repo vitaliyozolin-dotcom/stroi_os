@@ -9,6 +9,7 @@ import { formatDate, money } from '../presentation/formatting';
 import type { AppState, UserRole } from '../entities/index';
 import type { PageId } from '../presentation/navigation';
 import { ConstructionNow } from '../components/ConstructionNow';
+import { ConstructionMilestones } from '../components/ConstructionMilestones';
 import './overview-dashboard.css';
 
 export function OverviewPage({ state, role, actor, userId, onChange, onNavigate, onOpenProjects }: { state: AppState; role: UserRole; actor: string; userId?: string; onChange: StateChangeSink; onNavigate: (page: PageId, entityId?: string) => void; onOpenProjects?: () => void }) {
@@ -24,6 +25,7 @@ export function OverviewPage({ state, role, actor, userId, onChange, onNavigate,
   return <div className="page-stack overview-page home-overview">
     <Daily {...{state,role,today,userId,actor,onNavigate}}/>
     {role === 'management' && <OwnerHome {...{state,today,onNavigate,onOpenProjects}} />}
+    {role === 'management' && <ConstructionMilestones key={state.project.id} {...{state,today,onNavigate}} />}
     <ConstructionNow {...{state, role, actor, userId, onChange, onNavigate}} />
     <div className="home-directory">
     {role === 'foreman' && <section className="home-tasks" aria-label="Задачи проекта">

@@ -27,6 +27,7 @@ export function PreparationWizard({ state, actor, role, onChange, defaultExpande
     if (embedded && initialStep) selectedRow.current?.scrollIntoView({ block: 'nearest' });
   }, [embedded, initialStep]);
   const [act, setAct] = useState('');
+  const [registrationDoc, setRegistrationDoc] = useState('');
   const [error, setError] = useState('');
   if (role !== 'management') return null;
 
@@ -51,6 +52,7 @@ export function PreparationWizard({ state, actor, role, onChange, defaultExpande
   const position = projectLifecyclePosition(state);
   const uncovered = unplannedWorks(state);
   const acts = state.documents.filter(d=>d.category==='act' && d.status==='signed' && d.fileKey);
+  const registrationDocs = state.documents.filter(d=>d.fileKey && ['current','signed'].includes(d.status));
   const group = ['handover', 'closed', 'warranty'].includes(phase) ? 'handover' : 'preparation';
   const progress = lifecycleGroupProgress(state, group);
   const definitions = lifecycleDefinitions.filter(def => def.group === group && (!embedded || !initialStep || def.key === initialStep) && lifecycleDefinitionApplies(lifecycle, def));
@@ -62,7 +64,7 @@ export function PreparationWizard({ state, actor, role, onChange, defaultExpande
   const canReopen = phase === 'preparation' || phase === 'handover';
   const people = state.settings.users.filter(user => user.status === 'active' && user.role !== 'client').map(user => user.name);
   const open = (item: LifecycleItem) => {
-    setError(''); setAct(''); setOpenStep(item.key);
+    setError(''); setAct(''); setRegistrationDoc(''); setOpenStep(item.key);
     setAssignee(item.owner || ''); setComment(item.basis);
     setPrimary(lifecycle.primaryFunding || ''); setReserve(lifecycle.reserveFunding || '');
   };
@@ -71,7 +73,7 @@ export function PreparationWizard({ state, actor, role, onChange, defaultExpande
     if (item.key === 'customer_acceptance' && status === 'done' && !act && lifecycleItemBlockers(state,item.key).length) {
       open(item); setError('Выберите подписанный акт передачи.'); return;
     }
-    const nextItem = { ...item, status, ...(item.key==='customer_acceptance' && act ? {documentIds:[...new Set([...item.documentIds,act])]} : {}), ...(editing ? { basis: comment.trim(), owner: assignee.trim() } : {}) };
+    const nextItem = { ...item, status, ...(item.key==='customer_acceptance' && act ? {documentIds:[...new Set([...item.documentIds,act])]} : {}), ...(item.key==='registration' && registrationDoc ? {documentIds:[...new Set([...item.documentIds,registrationDoc])]} : {}), ...(editing ? { basis: comment.trim(), owner: assignee.trim() } : {}) };
     const usesEscrow = item.key === 'escrow' && status === 'done' && lifecycle.usesEscrow === 'unknown' ? 'yes' : lifecycle.usesEscrow;
     if (!editing && status === 'done' && (['electricity','funding_approval'].includes(item.key) && lifecycleItemBlockers(state,item.key).length || item.key === 'estimate' && (!lifecycle.primaryFunding || !lifecycle.reserveFunding) || item.key === 'escrow' && escrowFundingBlockers(state).length || item.key === 'contract' && lifecycle.sourceLeadId && lifecycleItemBlockers(state, 'contract').length)) {
       open(item); return;
@@ -96,7 +98,7 @@ export function PreparationWizard({ state, actor, role, onChange, defaultExpande
         const notApplicable = item.status === 'not_applicable';
         const owner = stepOwner(state, item.key);
         const blockers = item.key === 'escrow' && !done && !notApplicable ? escrowFundingBlockers(state) : [];
-        const changed = (item.key==='customer_acceptance' && !!act && !item.documentIds.includes(act)) || assignee.trim() !== (item.owner || '') || comment.trim() !== (item.basis || '') ||
+        const changed = (item.key==='customer_acceptance' && !!act && !item.documentIds.includes(act)) || (item.key==='registration' && !!registrationDoc && !item.documentIds.includes(registrationDoc)) || assignee.trim() !== (item.owner || '') || comment.trim() !== (item.basis || '') ||
           (item.key === 'estimate' && (primary.trim() !== (lifecycle.primaryFunding || '') || reserve.trim() !== (lifecycle.reserveFunding || '')));
         const complete = <button type="button" className="button button--primary" aria-label={`Готово: ${def.title}`} onClick={() => mark(item, 'done')}>Отметить выполненным</button>;
         return <li ref={initialStep === item.key ? selectedRow : undefined} key={item.key} className={focused ? 'preparation-step step-card' : 'preparation-step'} data-current={initialStep === item.key && !done}>
@@ -116,6 +118,10 @@ export function PreparationWizard({ state, actor, role, onChange, defaultExpande
               <select value={act || acts.find(d=>item.documentIds.includes(d.id))?.id || ''} onChange={e=>{setAct(e.target.value); setError('')}}>
                 <option value="">Выберите подписанный акт</option>{acts.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}
               </select></label><Link className="text-button" to={workspacePath(state.project.id,'project')+'#project-documents'}>Открыть документы</Link></>}
+            {item.key === 'registration' && <><label className="field">Документ, подтверждающий регистрацию объекта
+              <select value={registrationDoc || registrationDocs.find(d=>item.documentIds.includes(d.id))?.id || ''} onChange={e=>{setRegistrationDoc(e.target.value); setError('')}}>
+                <option value="">Выберите подтверждение регистрации</option>{registrationDocs.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}
+              </select></label><p className="muted">Статус стройки 2.6 подтверждается только после отметки 3.3 и привязки документа о регистрации.</p><Link className="text-button" to={workspacePath(state.project.id,'project')+'#project-documents'}>Открыть документы</Link></>}
             {item.key === 'settlement' && <Link className="text-button" to={workspacePath(state.project.id,'finance')}>Сверить расчёты</Link>}
             {item.key === 'funding_approval' && <p className="muted">Зафиксируйте основание согласования в комментарии. Источники задаются в 0.8.</p>}
             {item.key === 'electricity' && <p className="muted">Укажите результат проверки в комментарии: электроснабжение есть, отсутствует или планируется. Проверка не означает подключение.</p>}
