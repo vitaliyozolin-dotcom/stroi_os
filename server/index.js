@@ -1,3 +1,4 @@
+import { agency } from './agency.js';
 import { restrictedRoute } from '../sites/restricted-access.js';
 import { initializeLandBank, workspaceCatalog } from './workspace-catalog.js';
 import { maintainLeadFunnel } from '../sites/leads/funnel.js';
@@ -43,6 +44,7 @@ try {
 }
 
 const database = new PostgresDatabase(databaseUrl);
+const reports=agency(database.pool,databaseUrl);
 const userAccess = new UserAccessService({
   database,
   ownerEmail,
@@ -300,6 +302,10 @@ const server = createServer(async (incoming, outgoing) => {
       duplex: 'half',
     });
 
+    if (url.pathname === '/api/agency/setup' && request.method==='POST') {
+      const result=await reports.provision(request.headers.get('x-setup-key')||'',()=>readBodyLimited(request,1024)).catch(()=>({failed:true}));
+      return writeResponse(outgoing,jsonNoStore(result||{},result?result.failed?502:200:404));
+    }
     if (url.pathname === '/api/company-os/export') {
       return writeResponse(outgoing, await handleCompanyOsExport(request, env));
     }
@@ -421,6 +427,11 @@ const server = createServer(async (incoming, outgoing) => {
       }
     }
 
+    if(url.pathname==='/api/agency'){
+      if(!identity?.isOwner || request.method!=='GET')return writeResponse(outgoing,jsonNoStore({},403));
+      const data=await reports.read(url.searchParams.get('id'));
+      return writeResponse(outgoing,jsonNoStore(data||{},data?200:404));
+    }
     if (url.pathname.startsWith('/api/access/')) {
       return writeResponse(outgoing, await handleAccessApi(request, identity));
     }
@@ -487,6 +498,10 @@ server.listen(port, '0.0.0.0', () => {
     trackBackground,
   );
   const refreshSales = createExclusiveTaskRunner(() => maintainLeadFunnel(database), trackBackground);
+  const refreshAgency=createExclusiveTaskRunner(()=>reports.refresh(),trackBackground);
+  const pollAgency=()=>void refreshAgency().catch(()=>console.warn('agency sync unavailable'));
+  pollAgency();
+  setInterval(pollAgency,3600000).unref();
   void refreshSales().catch(() => {});
   leadFunnelTimer = setInterval(() => void refreshSales().catch(() => {}), 60_000);
   void flushOutbox();
