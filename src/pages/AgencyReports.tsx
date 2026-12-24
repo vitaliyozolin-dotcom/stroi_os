@@ -83,6 +83,11 @@ function Viewer({pictures,start,close}:{pictures:Picture[];start:number;close:()
    return ()=>{el.removeEventListener('touchstart',begin);el.removeEventListener('touchmove',pinch);el.removeEventListener('touchend',end)};
  },[scale]);
  useEffect(()=>{area.current?.scrollTo(0,0)},[i]);
+ const oldScale=useRef(1);
+ useEffect(()=>{const el=area.current;if(el){const f=scale/oldScale.current;
+ el.scrollLeft=(el.scrollLeft+el.clientWidth/2)*f-el.clientWidth/2;
+ el.scrollTop=(el.scrollTop+el.clientHeight/2)*f-el.clientHeight/2;
+ oldScale.current=scale}},[scale]);
  return <dialog className="ar-view" ref={ref} onCancel={close} aria-label="Просмотр карт" onKeyDown={e=>{if(e.key==='ArrowRight')move(1);if(e.key==='ArrowLeft')move(-1)}}>
  <header><strong>{pictures[i].label} · {i+1}/{pictures.length}</strong><button onClick={close}>Закрыть</button></header>
  <div ref={area} className="ar-canvas"><img src={pictures[i].src} alt={pictures[i].label} style={{width:scale*100+'%'}} onDoubleClick={()=>zoom(scale>1?1:2)}/></div>
@@ -146,6 +151,8 @@ export function AgencyReports({projectId,projectName}:{projectId:string;projectN
  const trends=all.filter(b=>b.type==='trend');
  const contacts=all.find(b=>/взаимодействия на сайт/i.test(heading(b.props)));
  const summary=all.find(b=>/главное за весь период/i.test(heading(b.props)));
+ const sales=str(contacts?.props.text).match(/из рекламы\s*[—–-]\s*(\d+) визит[^,]*,\s*(\d+) целевых визит/i);
+ const sourceCount=Number(cards.find(c=>/визиты на сайт/i.test(c.label))?.note.match(/(\d+) визитов из рекламы/i)?.[1]);
  const version=(v:Version)=>'№'+v.id+' · '+date(v.saved);
  return <div className="ar page-stack">
  <section className="page-title-row"><div><h1>Маркетинг</h1><small>ИКИОМА · Отчёты агентства</small></div>
@@ -158,6 +165,7 @@ export function AgencyReports({projectId,projectName}:{projectId:string;projectN
  <div className="ar-meta"><strong>{versions.find(v=>v.id===id)?.title}</strong><small>{str(all[0]?.props.text)}</small></div>
  {tab===0&&<>
  <div className="ar-cards">{cards.map((v,i)=><article key={i}><span>{v.label}</span><b>{v.value}</b><small>{v.note}</small></article>)}</div>
+ {sales&&sourceCount>0&&<div className="ar-box"><h2>Конверсии из рекламы</h2><p>Скачивания — {sales[1]} из {sourceCount} визитов ({fmt(Number(sales[1])/sourceCount*100)}%). Контактные действия — {sales[2]} ({fmt(Number(sales[2])/sourceCount*100)}%).</p><small>Стоимость обращения — {Number(sales[2])===0?'нет целевых визитов':'требуется подтверждение источника заявки'}</small></div>}
  {trends[0]&&<Chart p={trends[0].props}/>}
  {contacts&&<div className="ar-box"><Section block={contacts}/></div>}
  {summary&&<div className="ar-box"><Section block={summary}/></div>}

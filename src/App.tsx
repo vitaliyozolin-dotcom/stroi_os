@@ -149,7 +149,7 @@ function App({offerTraining=false}:{offerTraining?:boolean} = {}) {
     if (role === 'sales' || role === 'coordinator') return fullNavigation.filter(item=>allowedPages(role).includes(item.id));
     if (role === 'client') return fullNavigation.filter((item) => item.id === 'client');
     if (role === 'foreman') return fullNavigation.filter((item) => ['overview', 'project', 'tasks', 'all-tasks', 'schedule', 'procurement', 'quality'].includes(item.id));
-    return fullNavigation.filter((item) => item.id !== 'settings' && item.id !== 'client' && (item.id !== 'agency' || session?.isOwner));
+    return fullNavigation.filter((item) => item.id !== 'settings' && item.id !== 'client').filter(item=>item.id !== 'agency' || session?.isOwner);
   }, [role,session?.isOwner]);
 
   const funding = useMemo(() => fundingAlerts(state, todayKey, role), [state, todayKey, role]);
