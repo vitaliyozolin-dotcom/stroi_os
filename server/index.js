@@ -302,10 +302,6 @@ const server = createServer(async (incoming, outgoing) => {
       duplex: 'half',
     });
 
-    if (url.pathname === '/api/agency/setup' && request.method==='POST') {
-      const result=await reports.provision(request.headers.get('x-setup-key')||'',()=>readBodyLimited(request,1024)).catch(()=>({failed:true}));
-      return writeResponse(outgoing,jsonNoStore(result||{},result?result.failed?502:200:404));
-    }
     if (url.pathname === '/api/company-os/export') {
       return writeResponse(outgoing, await handleCompanyOsExport(request, env));
     }
@@ -428,6 +424,10 @@ const server = createServer(async (incoming, outgoing) => {
     }
 
     if(url.pathname==='/api/agency'){
+      if(identity?.isOwner && request.method==='POST' && request.headers.has('origin') && hasValidOrigin(request) && request.headers.get('content-type')==='application/json'){
+        const ok=await reports.decide(await readJsonLimited(request,2048)||{});
+        return writeResponse(outgoing,jsonNoStore({ok},ok?200:400));
+      }
       if(!identity?.isOwner || request.method!=='GET')return writeResponse(outgoing,jsonNoStore({},403));
       const data=await reports.read(url.searchParams.get('id'));
       return writeResponse(outgoing,jsonNoStore(data||{},data?200:404));

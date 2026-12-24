@@ -74,7 +74,8 @@ export function agency(pool,secret){
  const init=()=>pool.query(`CREATE TABLE IF NOT EXISTS agency_source_v1 (
    id int PRIMARY KEY CHECK(id=1), protected bytea NOT NULL, checked timestamptz, ok boolean);
    CREATE TABLE IF NOT EXISTS agency_history_v1 (
-   id bigserial PRIMARY KEY, saved timestamptz DEFAULT now(), title text NOT NULL, hash text NOT NULL, body text NOT NULL)`);
+   id bigserial PRIMARY KEY, saved timestamptz DEFAULT now(), title text NOT NULL, hash text NOT NULL, body text NOT NULL);
+   CREATE TABLE IF NOT EXISTS agency_approval_v1(report bigint REFERENCES agency_history_v1(id), item text, approved timestamptz DEFAULT now(), PRIMARY KEY(report,item))`);
  async function save(r,credential){
    const c=await pool.connect();
    try{
@@ -105,21 +106,16 @@ export function agency(pool,secret){
      return r?JSON.parse(r.body):null;
    }
    const state=(await pool.query('SELECT checked,ok FROM agency_source_v1')).rows[0];
-   return {...state,versions:(await pool.query('SELECT id,title,saved FROM agency_history_v1 ORDER BY id DESC')).rows};
+   return {...state,approvals:(await pool.query('SELECT report,item FROM agency_approval_v1')).rows,versions:(await pool.query('SELECT id,title,saved FROM agency_history_v1 ORDER BY id DESC')).rows};
  }
- // Single-use provisioning capability. No read, overwrite, arbitrary URL or project access.
- async function provision(token,readBody){
-   if(Date.now()>Date.parse('2026-12-24T23:00:00Z')||digest(token)!=='c49c69f8efd50ed7cd8e3ca7df698ba7385d08e2b51a511269671c9ac836008a')return null;
-   await init();
-   if((await pool.query('SELECT id FROM agency_source_v1')).rowCount)return null;
-   const credential=await readBody();
-   if(!/^[A-Za-z0-9+/]+=*$/.test(credential))return null;
-   const report=await download(credential);
-   await save(report,credential);
-   const second=await refresh();
-   const history=await read(null);
-   const stored=await read(history.versions[0].id);
-   return {count:report.count,second,versions:history.versions.length,verified:digest(JSON.stringify(stored))===report.hash};
+ async function decide({id,item,approve}){
+   if(!/^[1-9]\d{0,17}$/.test(id)||typeof item!=='string'||!/^\d{1,5}:\d{1,5}$/.test(item)||typeof approve!=='boolean')return false;
+   const data=await read(id);
+   const [index,pos]=item.split(':').map(Number);
+   const block=data?.pages.flatMap(p=>p.rows.flatMap(r=>r.blocks))[index];
+   if(!block || !(block.type==='list'?block.props.items?.[pos]?.text:pos===0&&block.props.text))return false;
+   await pool.query(approve?'INSERT INTO agency_approval_v1(report,item) VALUES($1,$2) ON CONFLICT DO NOTHING':'DELETE FROM agency_approval_v1 WHERE report=$1 AND item=$2',[id,item]);
+   return true;
  }
- return {refresh,read,provision};
+ return {refresh,read,decide};
 }

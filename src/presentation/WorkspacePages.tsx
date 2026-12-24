@@ -10,6 +10,7 @@ const PortfolioTasks = lazy(() => import('../pages/PortfolioTasks').then(module 
 const LandBank = lazy(() => import('../pages/LandBank').then(module => ({ default: module.LandBank })));
 const ClientPage = lazy(() => import('../pages/ClientPage').then((module) => ({ default: module.ClientPage })));
 const FinancePage = lazy(() => import('../pages/FinancePage').then((module) => ({ default: module.FinancePage })));
+const AgencyReports = lazy(() => import('../pages/AgencyReports').then(m=>({default:m.AgencyReports})));
 const MarketingPage = lazy(() => import('../pages/MarketingPage').then((module) => ({ default: module.MarketingPage })));
 const OverviewPage = lazy(() => import('../pages/OverviewPage').then((module) => ({ default: module.OverviewPage })));
 const ProcurementPage = lazy(() => import('../pages/ProcurementPage').then((module) => ({ default: module.ProcurementPage })));
@@ -44,6 +45,7 @@ export function WorkspacePages({ state, session, role, focusEntityId, updateStat
           <Route path="/projects/:projectId/land" element={<LandBank />} />
           <Route path="/projects/:projectId/project" element={<ProjectPage state={state} session={session} focusId={focusEntityId} onChange={updateState} onNavigate={navigate} />} />
           <Route path="/projects/:projectId/tasks" element={<TasksPage state={state} role={role==='coordinator'?'management':role} session={session} focusId={focusEntityId} onChange={updateState} onNavigate={navigate} />} />
+          <Route path="/projects/:projectId/agency" element={session.isOwner ? <AgencyReports projectId={state.project.id} projectName={state.project.name}/> : <p>Раздел доступен владельцу</p>} />
           <Route path="/projects/:projectId/marketing" element={<MarketingPage isOwner={session.isOwner} state={state} role={session.role==='sales'?'management':session.role} salesOnly={session.role==='sales'} actor={session.name} focusId={focusEntityId} onChange={updateState} onServerSnapshot={reconcileServerSnapshot} />} />
           <Route path="/projects/:projectId/counterparties" element={<CounterpartiesPage state={state} actor={session.name} focusId={focusEntityId} onChange={updateState} />} />
           <Route path="/projects/:projectId/customers" element={<CustomerOrdersPage key={state.project.id} state={state} session={session} focusId={focusEntityId} onChange={updateState} onNavigate={navigate} onOpenProject={openProject} onCreateOrder={createOrder} syncPhase={syncPhase} />} />

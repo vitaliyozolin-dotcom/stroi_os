@@ -5,6 +5,7 @@ export type PageId =
   | 'project'
   | 'tasks'
   | 'marketing'
+  | 'agency'
   | 'counterparties'
   | 'customers'
   | 'finance'
@@ -16,7 +17,7 @@ export type PageId =
 
 export const pageLabels: Record<PageId, string> = {
   overview: 'Главная', land: 'Банк земли', 'all-tasks': 'Все задачи', project: 'Карточка проекта', tasks: 'Задачи',
-  marketing: 'Клиенты и воронка', counterparties: 'Подрядчики и поставщики',
+  agency: 'Маркетинг', marketing: 'Клиенты и воронка', counterparties: 'Подрядчики и поставщики',
   customers: 'Заказчики и заказы',
   finance: 'Финансы', schedule: 'График строительства', procurement: 'Снабжение',
   quality: 'Контроль качества', client: 'Кабинет клиента', settings: 'Настройки',

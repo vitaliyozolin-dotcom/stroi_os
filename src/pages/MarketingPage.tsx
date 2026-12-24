@@ -1,4 +1,3 @@
-import {AgencyReports} from './AgencyReports';
 import './marketing-funnel.css';
 import { nextSalesStage, salesStages, escrowFundingBlockers } from '../domain/sales-workflow.js';
 import { PersonField } from '../components/ProjectAssignments';
@@ -184,7 +183,7 @@ export function MarketingPage({ salesOnly, isOwner, state, actor, role, focusId,
       </section>
 
       {isOwner && <LeadChatSettings/>}
-      {isOwner && state.project.id==='ikioma-sales' && <AgencyReports/>}
+      {isOwner && <Link className="text-button" to={workspacePath(state.project.id,'agency')}>Маркетинг · Отчёты агентства →</Link>}
       {(isOwner || salesOnly) && inbox && <details className="compact-group">
         <summary>Заявки сайта · {inbox.incoming.length} · без объекта {inbox.incoming.filter(l=>!inbox.links.some(x=>x.id===l.id)&&!state.leads.some(x=>x.id===l.id)).length}</summary>
         <p>Одна строка на обращение. Прежние копии доступны по ссылкам. В показатели объекта входят его собственные и связанные заявки.</p>
