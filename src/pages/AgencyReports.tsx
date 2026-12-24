@@ -1,3 +1,4 @@
+import {requestApi} from '../infrastructure/api-http';
 import {useEffect,useState} from 'react';
 import './agency.css';
 
@@ -28,7 +29,7 @@ function Section({block}:{block:Block}){
  </section>
 }
 async function request(path:string,signal:AbortSignal){
- const r=await fetch('/api/agency'+path,{signal,cache:'no-store'});
+ const r=await requestApi('/api/agency'+path,{signal,cache:'no-store'});
  if(!r.ok)throw Error();
  return r.json();
 }
