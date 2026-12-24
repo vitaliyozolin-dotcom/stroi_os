@@ -1,0 +1,12 @@
+.agency{min-width:0;max-width:100%;overflow:hidden;overflow-wrap:anywhere;line-height:1.55}
+.agency label,.agency select{display:block;width:100%;min-width:0;margin:10px 0;font:inherit;color:inherit}
+.agency section{margin:16px 0;padding-top:12px;border-top:1px solid #87948838}
+.agency section h3{margin:0 0 8px;font-size:1.05em}
+.agency section p{white-space:pre-line;margin:6px 0}
+.agency-grid,.agency-img{overflow:auto;max-width:100%;margin-top:10px}
+.agency-grid table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.agency-grid :is(th,td){min-width:105px;max-width:340px;padding:8px;text-align:left;border-bottom:1px solid #87948838;white-space:normal}
+.agency-img button{background:none;border:none;padding:0;width:100%;cursor:zoom-in}
+.agency-img img{display:block;width:100%;height:auto}
+.agency-img button[aria-pressed=true]{width:max-content;max-width:none;cursor:zoom-out}
+.agency-img button[aria-pressed=true] img{width:auto;max-width:none}
