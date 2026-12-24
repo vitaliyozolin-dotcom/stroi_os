@@ -224,7 +224,14 @@ export function TasksPage({
   useEffect(() => {
     if (intentSeen.current === location.key || !location.state) return;
     intentSeen.current = location.key;
-    if (location.state.createTask) openCreate();
+    if (location.state.createTask) {
+      openCreate();
+      const draft=location.state.agencyDraft;
+      if(role==='management' && session.isOwner && draft?.projectId===state.project.id &&
+        typeof draft.title==='string' && typeof draft.description==='string'){
+        setForm(current=>({...current,title:draft.title.slice(0,120),description:draft.description.slice(0,3000)}));
+      }
+    }
     if (focusId && Object.hasOwn(taskStatusLabel, location.state.moveTask)) setMove({id:focusId,status:location.state.moveTask,observed:location.state.observed});
   }, [location.key, focusId]);
   const openEdit = (task: ProjectTask) => {

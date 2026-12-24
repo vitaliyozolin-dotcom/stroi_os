@@ -10,3 +10,52 @@
 .agency-img img{display:block;width:100%;height:auto}
 .agency-img button[aria-pressed=true]{width:max-content;max-width:none;cursor:zoom-out}
 .agency-img button[aria-pressed=true] img{width:auto;max-width:none}
+.ar{min-width:0;max-width:100%;gap:16px!important;overflow-wrap:anywhere;line-height:1.45}
+.ar>*{min-width:0}
+.ar .page-title-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.ar .page-title-row h1{margin:0}
+.ar small,.ar-meta small{color:var(--muted);font-size:13px}
+.ar select,.ar-controls button,.ar-view button{background:var(--surface-card);color:var(--ink);font:inherit;font-size:14px;border:1px solid var(--border-strong);padding:10px 15px;border-radius:var(--radius-control);cursor:pointer;max-width:100%}
+.ar-controls,.ar-cards,.ar-pics{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ar-controls button[aria-pressed=true],.ar-view button{background:var(--ink);color:var(--surface-card);border-color:transparent}
+.ar-meta,.ar-cards article{display:grid;gap:5px}
+.ar-meta strong{font-size:18px;font-weight:510}
+.ar-cards,.ar-pics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;gap:14px}
+.ar-pics{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ar-cards article,.ar-pics article,.ar-box{padding:20px;background:var(--surface-card);border:1px solid var(--border);border-radius:var(--radius-surface);min-width:0}
+.ar-cards article{grid-template-rows:auto 1fr auto}
+.ar-cards b{font-size:clamp(23px,2.1vw,36px);font-weight:490;letter-spacing:-.04em}
+.ar-cards span{font-size:14px}
+.ar-cards article:first-child{background:var(--ink);color:var(--surface-card)}
+.ar-cards article:first-child small{color:inherit}
+.ar-box h2,.ar h2{font-size:19px;margin:0 0 12px}
+.ar-box p,.ar-pics p{white-space:pre-line;font-size:15px}
+.ar-pics button{width:100%;cursor:zoom-in;text-align:left;background:none;border:0;padding:0;color:inherit;font:inherit}
+.ar-pics img{width:100%;display:block;border-radius:var(--radius-control);margin-bottom:14px}
+.ar-plot{height:210px;display:flex;align-items:end;gap:8px;overflow-x:auto;background:repeating-linear-gradient(0deg,transparent 0 49px,var(--border) 49px 50px)}
+.ar-plot button{position:relative;display:flex;align-items:end;justify-content:center;flex:1;min-width:70px;height:100%;padding:0 0 38px;border:none;background:none;cursor:pointer;color:inherit;font:inherit}
+.ar-plot button span{width:68%;background:var(--border-strong);position:relative;border-radius:var(--radius-control) var(--radius-control) 0 0}
+.ar-plot button[aria-pressed=true] span{background:var(--action-primary)}
+.ar-plot b,.ar-plot small{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:13px;font-weight:440}
+.ar-plot b{top:-24px}
+.ar-plot small{bottom:8px}
+.ar-read{margin:18px 0 4px;font-size:14px}
+dialog.ar-view[open]{position:fixed;inset:0;margin:0;box-sizing:border-box;width:100vw;height:100dvh;max-width:none;max-height:none;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:var(--surface-page);color:var(--ink);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);border:none}
+.ar-view header,.ar-view footer{display:flex;justify-content:space-between;gap:6px;align-items:center;padding:12px}
+.ar-view footer{justify-content:center}
+.ar-view button{min-width:44px;min-height:44px;padding:8px 12px}
+.ar-canvas{overflow:auto;overscroll-behavior:contain;touch-action:pan-x pan-y;display:flex}
+.ar-canvas img{max-width:none;flex:none;margin:auto;height:auto;display:block}
+@media(max-width:760px){
+.ar-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ar-pics{grid-template-columns:minmax(0,1fr)}
+.ar-cards article,.ar-pics article,.ar-box{padding:12px}
+.ar-cards b{font-size:clamp(17px,5vw,24px)}
+.ar-controls button{padding:9px 10px;font-size:13px;min-height:41px}
+.ar small,.ar-cards span{font-size:12px}
+.ar-plot{gap:2px}
+.ar-plot button{min-width:60px}
+.ar-plot b,.ar-plot small{font-size:10px}
+.ar-plot small{white-space:normal;width:58px}
+.ar-view header strong{font-size:14px}
+}

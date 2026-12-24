@@ -1,3 +1,4 @@
+import { ChartColumn } from 'lucide-react';
 import { fundingAlerts } from './domain/finance-calendar';
 import { useScheduleToday } from './components/ProjectScheduleDates';
 import { projectDisplayName } from './domain/project-naming.js';
@@ -56,6 +57,7 @@ const fullNavigation: Array<{ id: PageId; label: string; icon: typeof LayoutDash
   { id: 'customers', label: 'Заказчики и заказы', icon: UsersRound },
   { id: 'tasks', label: 'Задачи проекта', icon: ListTodo },
   { id: 'marketing', label: 'Клиенты и воронка', icon: Megaphone },
+  { id: 'agency', label: 'Маркетинг', icon: ChartColumn },
   { id: 'finance', label: 'Финансы', icon: WalletCards },
   { id: 'schedule', label: 'График строительства', icon: CalendarRange },
   { id: 'procurement', label: 'Снабжение', icon: PackageSearch },
@@ -147,8 +149,8 @@ function App({offerTraining=false}:{offerTraining?:boolean} = {}) {
     if (role === 'sales' || role === 'coordinator') return fullNavigation.filter(item=>allowedPages(role).includes(item.id));
     if (role === 'client') return fullNavigation.filter((item) => item.id === 'client');
     if (role === 'foreman') return fullNavigation.filter((item) => ['overview', 'project', 'tasks', 'all-tasks', 'schedule', 'procurement', 'quality'].includes(item.id));
-    return fullNavigation.filter((item) => item.id !== 'settings' && item.id !== 'client');
-  }, [role]);
+    return fullNavigation.filter((item) => item.id !== 'settings' && item.id !== 'client' && (item.id !== 'agency' || session?.isOwner));
+  }, [role,session?.isOwner]);
 
   const funding = useMemo(() => fundingAlerts(state, todayKey, role), [state, todayKey, role]);
   const notificationCount = useMemo(() => {
