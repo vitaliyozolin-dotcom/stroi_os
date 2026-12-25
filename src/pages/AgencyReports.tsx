@@ -111,7 +111,7 @@ function analyze(blocks:Entry[]){
 }
 
 function numberOf(s:string){return Number(s.replace(/[\s₽%]/g,'').replace(',','.'))}
-export function AgencyReports({projectId,projectName}:{projectId:string;projectName:string}){
+export function AgencyReports({projectId,projectName,canApprove}:{canApprove?:boolean;projectId:string;projectName:string}){
  const [history,H]=useState<History>(),[chosen,C]=useState(''),[base,B]=useState('');
  const [blocks,D]=useState<Entry[]>(),[prior,P]=useState<Entry[]>();
  const [tab,T]=useState(0),[pic,V]=useState(-1),[error,E]=useState(''),[busy,S]=useState(false),[attempt,R]=useState(0);
@@ -177,8 +177,8 @@ export function AgencyReports({projectId,projectName}:{projectId:string;projectN
  {ideas.map(t=>{
  const yes=history?.approvals.some(a=>a.report===id&&a.item===t.item);
  return <article className="ar-box" key={t.item}><small>{yes?'Согласовано':'На рассмотрении'}</small><h2>{t.label}</h2><p>{t.text}</p>
- <div className="ar-controls"><button disabled={busy} aria-pressed={!!yes} onClick={()=>approve(t.item,!yes)}>{yes?'Отменить согласование':'Согласовать'}</button>
- {yes&&<Link className="button button--primary" to={workspacePath(projectId,'tasks')} state={{createTask:true,agencyDraft:{projectId,title:t.text.split('.')[0].slice(0,115),description:t.text+'\nМаркетинг · Версия №'+id+' · '+t.label}}}>Создать задачу</Link>}</div></article>})}</>}
+ {canApprove&&<div className="ar-controls"><button disabled={busy} aria-pressed={!!yes} onClick={()=>approve(t.item,!yes)}>{yes?'Отменить согласование':'Согласовать'}</button>
+ {yes&&<Link className="button button--primary" to={workspacePath(projectId,'tasks')} state={{createTask:true,agencyDraft:{projectId,title:t.text.split('.')[0].slice(0,115),description:t.text+'\nМаркетинг · Версия №'+id+' · '+t.label}}}>Создать задачу</Link>}</div>}</article>})}</>}
  {tab===4&&<>
  <section className="ar-box"><h2>Сравнение версий</h2>
  {versions.length<2?<p>Сохранена первая версия. Сравнение появится после изменения отчёта.</p>:<>

@@ -22,8 +22,9 @@ const TasksPage = lazy(() => import('../pages/TasksPage').then((module) => ({ de
 const ProjectPage = lazy(() => import('../pages/ProjectPage').then((module) => ({ default: module.ProjectPage })));
 const CustomerOrdersPage = lazy(() => import('../pages/CustomerOrdersPage').then((module) => ({ default: module.CustomerOrdersPage })));
 
-export function WorkspacePages({ state, session, role, focusEntityId, updateState, navigate, applyServerSnapshot, reconcileServerSnapshot, openQuestions, openProjects, openProject, createOrder, syncPhase }: {
+export function WorkspacePages({ canReadAgency, state, session, role, focusEntityId, updateState, navigate, applyServerSnapshot, reconcileServerSnapshot, openQuestions, openProjects, openProject, createOrder, syncPhase }: {
   state: AppState;
+  canReadAgency?: boolean;
   session: AuthenticatedUser;
   role: UserRole;
   focusEntityId: string | null;
@@ -45,7 +46,7 @@ export function WorkspacePages({ state, session, role, focusEntityId, updateStat
           <Route path="/projects/:projectId/land" element={<LandBank />} />
           <Route path="/projects/:projectId/project" element={<ProjectPage state={state} session={session} focusId={focusEntityId} onChange={updateState} onNavigate={navigate} />} />
           <Route path="/projects/:projectId/tasks" element={<TasksPage state={state} role={role==='coordinator'?'management':role} session={session} focusId={focusEntityId} onChange={updateState} onNavigate={navigate} />} />
-          <Route path="/projects/:projectId/agency" element={session.isOwner ? <AgencyReports projectId={state.project.id} projectName={state.project.name}/> : <p>Раздел доступен владельцу</p>} />
+          <Route path="/projects/:projectId/agency" element={session.isOwner || canReadAgency ? <AgencyReports canApprove={Boolean(session.isOwner)} projectId={state.project.id} projectName={state.project.name}/> : <p>Проверка доступа к маркетингу</p>} />
           <Route path="/projects/:projectId/marketing" element={<MarketingPage isOwner={session.isOwner} state={state} role={session.role==='sales'?'management':session.role} salesOnly={session.role==='sales'} actor={session.name} focusId={focusEntityId} onChange={updateState} onServerSnapshot={reconcileServerSnapshot} />} />
           <Route path="/projects/:projectId/counterparties" element={<CounterpartiesPage state={state} actor={session.name} focusId={focusEntityId} onChange={updateState} />} />
           <Route path="/projects/:projectId/customers" element={<CustomerOrdersPage key={state.project.id} state={state} session={session} focusId={focusEntityId} onChange={updateState} onNavigate={navigate} onOpenProject={openProject} onCreateOrder={createOrder} syncPhase={syncPhase} />} />
