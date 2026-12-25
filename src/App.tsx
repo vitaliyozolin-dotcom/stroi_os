@@ -1,4 +1,4 @@
-import { requestApi } from './infrastructure/api-http';
+import { useAgencyAccess } from './presentation/useAgencyAccess';
 import { ChartColumn } from 'lucide-react';
 import { fundingAlerts } from './domain/finance-calendar';
 import { useScheduleToday } from './components/ProjectScheduleDates';
@@ -146,16 +146,8 @@ function App({offerTraining=false}:{offerTraining?:boolean} = {}) {
     };
   }, [profileOpen]);
 
-  const [reader,setReader]=useState<string>();
-  const candidate=role==='management' && !session?.isOwner ? session?.email : undefined;
-  useEffect(()=>{
-    let active=true;
-    setReader(undefined);
-    if(candidate) void requestApi('/api/agency/access',{cache:'no-store'})
-      .then(r=>r.ok?r.json():null).then(data=>{if(active && data?.allowed===true)setReader(candidate)}).catch(()=>{});
-    return ()=>{active=false};
-  },[candidate]);
-  const canReadAgency=Boolean(session?.isOwner || (candidate && reader===candidate));
+  const reader=useAgencyAccess(role==='management' && !session?.isOwner ? session?.email : undefined);
+  const canReadAgency=Boolean(session?.isOwner || reader);
   const navigation = useMemo(() => {
     if (role === 'sales' || role === 'coordinator') return fullNavigation.filter(item=>allowedPages(role).includes(item.id));
     if (role === 'client') return fullNavigation.filter((item) => item.id === 'client');
