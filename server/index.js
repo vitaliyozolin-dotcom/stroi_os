@@ -44,6 +44,27 @@ try {
 }
 
 const database = new PostgresDatabase(databaseUrl);
+// Resolve the existing managers once. New accounts and later name changes cannot inherit access.
+async function agencyReader(identity) {
+  if (!identity?.accountId || !identity.memberships?.some(m=>m.role==='management')) return false;
+  const pool=database.pool;
+  await pool.query('CREATE TABLE IF NOT EXISTS agency_readers_dec26 (singleton boolean PRIMARY KEY CHECK(singleton), readers text[] NOT NULL)');
+  let result=await pool.query('SELECT readers FROM agency_readers_dec26');
+  if (!result.rowCount) {
+    const {rows}=await pool.query(`SELECT u.id,u.name FROM auth_users u JOIN auth_memberships m ON m.auth_user_id=u.id
+      WHERE u.status='active' AND m.status='active' AND m.role='management'
+      AND u.created_at < '2026-12-24T22:00:55.000Z' AND m.created_at < '2026-12-24T22:00:55.000Z'
+      GROUP BY u.id,u.name HAVING count(DISTINCT m.project_id)>=2`);
+    const readers=[];
+    for (const aliases of [['александр','саша'],['таисия'],['константин','костя']]) {
+      const matches=rows.filter(row=>row.name.toLowerCase().split(/[^а-яё]+/u).some(word=>aliases.includes(word)));
+      if(matches.length===1) readers.push(matches[0].id);
+    }
+    await pool.query('INSERT INTO agency_readers_dec26 VALUES(true,$1::text[]) ON CONFLICT DO NOTHING',[readers]);
+    result=await pool.query('SELECT readers FROM agency_readers_dec26');
+  }
+  return result.rows[0].readers.includes(identity.accountId);
+}
 const reports=agency(database.pool,databaseUrl);
 const userAccess = new UserAccessService({
   database,
@@ -405,6 +426,13 @@ const server = createServer(async (incoming, outgoing) => {
           : Response.json({ ok: false, error: 'authentication_required' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
         return writeResponse(outgoing, response);
       }
+      if(request.method==='GET' && (url.pathname==='/api/agency' || url.pathname==='/api/agency/access')){
+        const allowed=identity.isOwner || await agencyReader(identity);
+        if(url.pathname==='/api/agency/access') return writeResponse(outgoing,jsonNoStore({allowed}));
+        if(!allowed) return writeResponse(outgoing,jsonNoStore({},403));
+        const data=await reports.read(url.searchParams.get('id'));
+        return writeResponse(outgoing,jsonNoStore(data||{},data?200:404));
+      }
       // Global API admission is only a coarse filter: each project handler must
       // resolve the actual membership of its target, not a role from another project.
       if (!identity.isOwner && url.pathname.startsWith('/api/') &&
@@ -428,9 +456,7 @@ const server = createServer(async (incoming, outgoing) => {
         const ok=await reports.decide(await readJsonLimited(request,2048)||{});
         return writeResponse(outgoing,jsonNoStore({ok},ok?200:400));
       }
-      if(!identity?.isOwner || request.method!=='GET')return writeResponse(outgoing,jsonNoStore({},403));
-      const data=await reports.read(url.searchParams.get('id'));
-      return writeResponse(outgoing,jsonNoStore(data||{},data?200:404));
+      return writeResponse(outgoing,jsonNoStore({},403));
     }
     if (url.pathname.startsWith('/api/access/')) {
       return writeResponse(outgoing, await handleAccessApi(request, identity));

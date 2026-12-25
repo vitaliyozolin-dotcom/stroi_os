@@ -1,3 +1,4 @@
+import { requestApi } from './infrastructure/api-http';
 import { ChartColumn } from 'lucide-react';
 import { fundingAlerts } from './domain/finance-calendar';
 import { useScheduleToday } from './components/ProjectScheduleDates';
@@ -145,12 +146,22 @@ function App({offerTraining=false}:{offerTraining?:boolean} = {}) {
     };
   }, [profileOpen]);
 
+  const [reader,setReader]=useState<string>();
+  const candidate=role==='management' && !session?.isOwner ? session?.email : undefined;
+  useEffect(()=>{
+    let active=true;
+    setReader(undefined);
+    if(candidate) void requestApi('/api/agency/access',{cache:'no-store'})
+      .then(r=>r.ok?r.json():null).then(data=>{if(active && data?.allowed===true)setReader(candidate)}).catch(()=>{});
+    return ()=>{active=false};
+  },[candidate]);
+  const canReadAgency=Boolean(session?.isOwner || (candidate && reader===candidate));
   const navigation = useMemo(() => {
     if (role === 'sales' || role === 'coordinator') return fullNavigation.filter(item=>allowedPages(role).includes(item.id));
     if (role === 'client') return fullNavigation.filter((item) => item.id === 'client');
     if (role === 'foreman') return fullNavigation.filter((item) => ['overview', 'project', 'tasks', 'all-tasks', 'schedule', 'procurement', 'quality'].includes(item.id));
-    return fullNavigation.filter((item) => item.id !== 'settings' && item.id !== 'client').filter(item=>item.id !== 'agency' || session?.isOwner);
-  }, [role,session?.isOwner]);
+    return fullNavigation.filter((item) => item.id !== 'settings' && item.id !== 'client').filter(item=>item.id !== 'agency' || canReadAgency);
+  }, [role,canReadAgency]);
 
   const funding = useMemo(() => fundingAlerts(state, todayKey, role), [state, todayKey, role]);
   const notificationCount = useMemo(() => {
@@ -313,7 +324,7 @@ function App({offerTraining=false}:{offerTraining?:boolean} = {}) {
             </div>
             : !allowedPages(role).includes(page) ? <div role="status">Открываем доступный раздел…</div>
             : location.pathname === '/' ? <div role="status">Открываем раздел…</div>
-            : <WorkspacePages key={`${state.project.id}:${page}`} state={state} session={session} role={role} focusEntityId={focusEntityId} updateState={updateState} navigate={navigate} applyServerSnapshot={applyServerSnapshot} reconcileServerSnapshot={reconcileServerSnapshot} openQuestions={() => setQuestionsOpen(true)} openProjects={() => { if (state.project.status !== 'workspace') { setProjectOpen(true); void refreshAccess(); return; } if (session.isOwner) { setNewOrderCustomerId(undefined); setCreateProjectOpen(true); } }} openProject={(projectId, targetPage = 'customers') => { if (session.isOwner || projects.some(project => project.id === projectId)) void changeLocation(workspacePath(projectId, pageForRole(targetRole(projectId), targetPage))); }} createOrder={customerId => { if (session.isOwner) { setNewOrderCustomerId(customerId); setCreateProjectOpen(true); } }} syncPhase={sync.phase} />}
+            : <WorkspacePages canReadAgency={canReadAgency} key={`${state.project.id}:${page}`} state={state} session={session} role={role} focusEntityId={focusEntityId} updateState={updateState} navigate={navigate} applyServerSnapshot={applyServerSnapshot} reconcileServerSnapshot={reconcileServerSnapshot} openQuestions={() => setQuestionsOpen(true)} openProjects={() => { if (state.project.status !== 'workspace') { setProjectOpen(true); void refreshAccess(); return; } if (session.isOwner) { setNewOrderCustomerId(undefined); setCreateProjectOpen(true); } }} openProject={(projectId, targetPage = 'customers') => { if (session.isOwner || projects.some(project => project.id === projectId)) void changeLocation(workspacePath(projectId, pageForRole(targetRole(projectId), targetPage))); }} createOrder={customerId => { if (session.isOwner) { setNewOrderCustomerId(customerId); setCreateProjectOpen(true); } }} syncPhase={sync.phase} />}
         </main>
       </div>
 
