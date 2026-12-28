@@ -416,6 +416,10 @@ const server = createServer(async (incoming, outgoing) => {
       return writeResponse(outgoing, await assets.fetch(request));
     }
 
+    // Retired standalone analytics paths must never fall back to the app shell.
+    if (/^\/(?:visits(?:\.html|\.js)?|api\/visit-report)(?:\/|$)/i.test(url.pathname)) {
+      return writeResponse(outgoing, new Response(null, {status:404,headers:{'Cache-Control':'private, no-store'}}));
+    }
     if (url.pathname === '/api/public/visit') {
       return writeResponse(outgoing, await receiveVisit(database.pool,request,readJsonLimited));
     }
@@ -430,7 +434,7 @@ const server = createServer(async (incoming, outgoing) => {
           : Response.json({ ok: false, error: 'authentication_required' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
         return writeResponse(outgoing, response);
       }
-      if (['/visits','/visits.js','/api/visit-report'].includes(url.pathname)) {
+      if (url.pathname === '/api/agency/visits') {
         if (!identity.isOwner || request.method !== 'GET') return writeResponse(outgoing,jsonNoStore({},403));
         return writeResponse(outgoing, await visitRoutes(database.pool,url));
       }

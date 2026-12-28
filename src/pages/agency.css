@@ -66,3 +66,8 @@ dialog.ar-view[open]{position:fixed;inset:0;margin:0;box-sizing:border-box;width
 .ar-box .agency-grid{overflow:auto}
 .ar .ar-box small{color:var(--ink)}
 @media(max-width:760px){.ar .page-title-row{align-items:flex-start!important;justify-content:flex-start!important;gap:12px!important}.ar-meta strong{font-size:16px}.ar .ar-controls{gap:6px}.ar .ar-controls button{font-size:12px;padding:8px 9px}}
+
+.ar .ar-switch {padding-bottom:14px;border-bottom:1px solid var(--border)}
+.ar .ar-switch button {font-weight:520}
+.ar .ar-visits {display:block;min-width:0;width:100%}
+@media(max-width:550px){.ar .ar-switch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.ar .ar-switch button{min-height:42px;padding:8px 4px}}
