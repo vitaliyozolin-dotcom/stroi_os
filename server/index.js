@@ -1,3 +1,4 @@
+import { visitRoutes, receiveVisit, conversion } from './visit-stats.mjs';
 import { agency } from './agency.js';
 import { restrictedRoute } from '../sites/restricted-access.js';
 import { initializeLandBank, workspaceCatalog } from './workspace-catalog.js';
@@ -415,6 +416,9 @@ const server = createServer(async (incoming, outgoing) => {
       return writeResponse(outgoing, await assets.fetch(request));
     }
 
+    if (url.pathname === '/api/public/visit') {
+      return writeResponse(outgoing, await receiveVisit(database.pool,request,readJsonLimited));
+    }
     let identity = null;
     if (!isPublicRoute(url)) {
       identity = await userAccess.fromRequest(request);
@@ -425,6 +429,10 @@ const server = createServer(async (incoming, outgoing) => {
           ? redirect(next === '/' ? '/login' : '/login?next=' + encodeURIComponent(next))
           : Response.json({ ok: false, error: 'authentication_required' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
         return writeResponse(outgoing, response);
+      }
+      if (['/visits','/visits.js','/api/visit-report'].includes(url.pathname)) {
+        if (!identity.isOwner || request.method !== 'GET') return writeResponse(outgoing,jsonNoStore({},403));
+        return writeResponse(outgoing, await visitRoutes(database.pool,url));
       }
       if(request.method==='GET' && (url.pathname==='/api/agency' || url.pathname==='/api/agency/access')){
         const allowed=identity.isOwner || await agencyReader(identity);
@@ -480,6 +488,10 @@ const server = createServer(async (incoming, outgoing) => {
       return writeResponse(outgoing, jsonNoStore({ ...battle, authSchemaVersion: ACCESS_SCHEMA_VERSION, authSchemaReady, ok: Boolean(battle.ok && authSchemaReady) }, authSchemaReady ? 200 : 503));
     }
     const response = await worker.fetch(authenticatedRequest, env, { waitUntil: trackBackground });
+    if (url.pathname === '/api/public/leads' && request.method === 'POST' && response.status===201 && url.searchParams.has('visit')) {
+      const confirmed = response.clone();
+      trackBackground(conversion(database.pool,url,confirmed).catch(()=>console.warn('Analytics conversion unavailable')));
+    }
     await writeResponse(outgoing, response);
   } catch (error) {
     console.error(error);
