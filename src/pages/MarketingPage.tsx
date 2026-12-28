@@ -196,6 +196,7 @@ export function MarketingPage({ salesOnly, isOwner, state, actor, role, focusId,
             <p>{formatDateTime(lead.createdAt)} · {lead.phone}</p>
             {!local && !links.length && <small>Для назначения ответственного выберите объект.</small>}
             {links.length>1 && <small>Есть в нескольких объектах · {links.length}. Сверьте привязку перед передачей.</small>}
+            {gameEstimate(lead.notes)}
             {lead.notes && <details><summary>Что выбрал клиент</summary><p style={{whiteSpace:'pre-line'}}>{lead.notes}</p></details>}
             {local && <button className="text-button" type="button" onClick={()=>setSelectedId(lead.id)}>Открыть в этом объекте</button>}
             {links.filter(x=>x.project!==state.project.id).map(x=><p key={x.project}><Link to={workspacePath(x.project,'marketing',lead.id)}>{x.title}</Link></p>)}
@@ -277,7 +278,7 @@ export function MarketingPage({ salesOnly, isOwner, state, actor, role, focusId,
             <section className="entity-detail-card entity-detail-card--editable"><small>Земельный участок</small><select aria-label="Статус земельного участка" value={selected.landStatus ?? 'unknown'} onChange={(event) => updateLead(selected.id, { landStatus: event.target.value as NonNullable<Lead['landStatus']> })}>{Object.entries(landLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select><span>Можно уточнить прямо в карточке</span></section>
             <section className="entity-detail-card entity-detail-card--editable"><small>Ипотека</small><select aria-label="Статус ипотеки" value={selected.mortgageStatus ?? 'unknown'} onChange={(event) => updateLead(selected.id, { mortgageStatus: event.target.value as NonNullable<Lead['mortgageStatus']> })}>{Object.entries(mortgageLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select><span>Нужна ли помощь с одобрением</span></section>
           </div>
-          <LeadWebsiteConfiguration configuration={readVelaLeadConfiguration(selected.notes)} notes={selected.notes} />
+          {gameEstimate(selected.notes) ?? <LeadWebsiteConfiguration configuration={readVelaLeadConfiguration(selected.notes)} notes={selected.notes} />}
           <LeadQualificationForm people={people} objects={state.orderRelations?.objects} key={selected.id} lead={selected} onSave={patch => updateLead(selected.id, { ...patch, qualification: { ...patch.qualification, updatedAt: new Date().toISOString(), updatedBy: actor } })} />
           {!salesOnly && (selected.projectId || handoffTarget) && <div className="entity-detail-section"><strong>Связанный проект</strong><p><Link to={workspacePath(selected.projectId || handoffTarget!.id, 'project')}>{handoffTarget?.code || 'Открыть'} · {handoffTarget?.name || 'Подготовка объекта'}</Link></p></div>}
           <div className="entity-detail-section"><span className="eyebrow">Статус заявки</span><h3>{stageLabels[selected.stage]}</h3>{selected.stageEnteredAt && <small>В этом статусе с {formatDateTime(selected.stageEnteredAt)}</small>}{selected.previousStage === 'site_visit' && <small>Прежний этап · Выезд</small>}{selected.stage === 'new' && <p>Через календарный месяц без смены статуса заявка перейдёт в отложенный спрос.</p>}<div className="stage-choice">{stageOrder.map((stage) => <button type="button" key={stage} disabled={handoffBusy} className={selected.stage === stage ? 'active' : ''} onClick={() => updateLead(selected.id, { stage })}>{stageLabels[stage]}</button>)}</div></div>
@@ -320,4 +321,60 @@ function LeadChatSettings(){
     <button className="button button--primary" type="button" disabled={busy} onClick={()=>void refresh(true)}>Подключить эту группу</button></>}
     {message && <p role="status">{message}</p>}
   </details>;
+}
+
+// Frozen "До ключей" v5 amounts in thousands of roubles. Only show itemisation
+// when the amounts reconcile with the actual quote carried by the website.
+function gameEstimate(notes?: string | null) {
+  const match = notes?.match(/utm_source=ikioma-game · utm_campaign=(vela|kelosi) · utm_content=≈(\d+) тыс ₽\s+([^\n]{1,90}?)\s+([0-9a-z]{28})(?![0-9a-z])/);
+  if (!match) return null;
+  const [, campaign, amount, description, code] = match;
+  const values = Array.from({length:14}, (_,i)=>parseInt(code.slice(i*2,i*2+2),36)-8);
+  const [lot, preparation, project, pack, roof, facade, yard,  , , , decor, options] = values;
+  if (values.some((v,i)=>v < (i===8||i===9?-8:i>=12?-4:0) || v>[3,15,2,2,2,2,2,3,8,8,2,7,4,4][i])) return null;
+  if (campaign==='vela' ? project!==1 : project!==2 || pack!==2) return null;
+  const title = project===1?'Вела':'Келози';
+  const levels = ['Коробка','С инженерией','Под ключ'];
+  const locations = ['В лесу','У озера','У города','Свой участок'];
+  const land = [790,1650,2300,0][lot];
+  type Line = [string,number,string?];
+  const house: Line[] = project===1 ? [
+    ['Домокомплект',1725],['Фундамент',228],['Монтаж',450],['Кровля',490],['Окна с ламинацией',528],['Фасад',538],
+  ] : [['Коробка с монтажом',4320]];
+  if (pack>=1) house.push(['Инженерия',project===1?1580:1780,'Электрика, отопление, водоснабжение, канализация, скважина и септик']);
+  if (pack===2) house.push(['Отделка и сантехника',project===1?1910:1940,'Чистовая отделка и сантехника']);
+  const site: Line[] = [['Земля · '+locations[lot],land]];
+  const works: Line[] = [['Подключение электричества',240],['Подъезд',310],['Выравнивание',145],['Расчистка',90]];
+  works.forEach((item,i)=>{if(preparation & (1<<i))site.push(item)});
+  const extras: Line[] = [];
+  if (facade) extras.push([facade===1?'Сливочный фасад':'Фасад «Орех»',[0,65,95][facade]]);
+  if (roof) extras.push([roof===1?'Кровля «Терракота»':'Кровля «Хвоя»',[0,35,45][roof]]);
+  if (pack===2 && decor) extras.push([decor===1?'Интерьер «Сканди»':'Интерьер «Графит»',[0,120,180][decor]]);
+  if (yard) extras.push([yard===1?'Сад':'Детская площадка',[0,115,145][yard]]);
+  if (options&1) extras.push(['Гриль с площадкой',95]);
+  if (options&2) extras.push(['Навес для машины',235]);
+  if (options&4) extras.push(['Баня',1290]);
+  const sum = (parts:Line[])=>parts.reduce((n,item)=>n+item[1],0);
+  const total = sum(house)+sum(site)+sum(extras);
+  if(total!==Number(amount) || !description.includes(String(sum(house)))) return null;
+  const price = (n:number)=>(n*1000).toLocaleString('ru-RU')+' ₽';
+  const group = (name:string,parts:Line[])=> <section style={{minWidth:0}}>
+    <div style={{display:'flex',justifyContent:'space-between',gap:8,fontWeight:700,color:'#19523a',padding:'8px 0'}}><span>{name}</span><span style={{whiteSpace:'nowrap'}}>{price(sum(parts))}</span></div>
+    {parts.map(([label,value,info])=><div key={label} style={{padding:'5px 0',borderTop:'1px solid #dfe7df'}}>
+      <div style={{display:'flex',justifyContent:'space-between',gap:8}}><span>{label}</span><span style={{fontWeight:600,whiteSpace:'nowrap'}}>{price(value)}</span></div>
+      {info && <div style={{fontSize:13,color:'#53685c',marginTop:3}}>{info}</div>}
+    </div>)}
+  </section>;
+  return <section aria-label="Расчёт из игры ИКИОМА" style={{gridColumn:'1 / -1',width:'100%',boxSizing:'border-box',borderRadius:16,background:'#f6f8f3',padding:16,color:'#163326',fontSize:15,lineHeight:1.4,textAlign:'left'}}>
+    <div style={{color:'#456552',fontWeight:600}}>ИКИОМА · Заявка из игры «До ключей»</div>
+    <div style={{display:'flex',justifyContent:'space-between',gap:8,flexWrap:'wrap',fontSize:21,fontWeight:750,margin:'4px 0'}}>
+      <span>{title} · {levels[pack]} · {locations[lot]}</span><span>{price(total)}</span>
+    </div>
+    <div>Фасад — {['дерево','сливочный','орех'][facade]} · кровля — {['графит','терракота','хвоя'][roof]}{pack===2?' · интерьер — '+['тёплый','сканди','графит'][decor]:''} · {['лужайка','сад','детский двор'][yard]}</div>
+    <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,290px),1fr))',gap:18,marginTop:6}}>
+      {group('Дом',house)}{group('Участок и работы',site)}{extras.length>0&&group('Дополнения',extras)}
+    </div>
+    <div style={{marginTop:12,color:'#526757',fontSize:14}}>Ориентир из игры без процентов. {pack>0?'Цены пакетов указаны целиком. ':''}Итоговую смету уточняет инженер.</div>
+    <a className="text-button" href={'https://ikioma-keys.ozolin.chatgpt.site/#home='+code} target="_blank" rel="noopener noreferrer">Открыть дом в 3D</a>
+  </section>;
 }
