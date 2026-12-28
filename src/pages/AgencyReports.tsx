@@ -3,6 +3,8 @@ import {workspacePath} from '../presentation/navigation';
 import {requestApi} from '../infrastructure/api-http';
 import {useEffect,useState,useRef} from 'react';
 import './agency.css';
+import {lazy, Suspense} from 'react';
+const SiteVisits = lazy(() => import('./SiteVisits'));
 
 type Version={id:string;title:string;saved:string};
 type History={approvals:{report:string;item:string}[];versions:Version[];ok?:boolean;checked?:string};
@@ -112,6 +114,7 @@ function analyze(blocks:Entry[]){
 
 function numberOf(s:string){return Number(s.replace(/[\s₽%]/g,'').replace(',','.'))}
 export function AgencyReports({projectId,projectName,canApprove}:{canApprove?:boolean;projectId:string;projectName:string}){
+ const [visits,showVisits]=useState(false);
  const [history,H]=useState<History>(),[chosen,C]=useState(''),[base,B]=useState('');
  const [blocks,D]=useState<Entry[]>(),[prior,P]=useState<Entry[]>();
  const [tab,T]=useState(0),[pic,V]=useState(-1),[error,E]=useState(''),[busy,S]=useState(false),[attempt,R]=useState(0);
@@ -155,8 +158,13 @@ export function AgencyReports({projectId,projectName,canApprove}:{canApprove?:bo
  const sourceCount=Number(cards.find(c=>/визиты на сайт/i.test(c.label))?.note.match(/(\d+) визитов из рекламы/i)?.[1]);
  const version=(v:Version)=>'№'+v.id+' · '+date(v.saved);
  return <div className="ar page-stack">
- <section className="page-title-row"><div><h1>Маркетинг</h1><small>ИКИОМА · Отчёты агентства</small></div>
- {id&&<select aria-label="Версия отчёта" value={chosen} onChange={e=>{C(e.target.value);B('')}}><option value="">Последняя версия · №{versions[0].id}</option>{versions.map(v=><option key={v.id} value={v.id}>{version(v)}</option>)}</select>}</section>
+ <section className="page-title-row"><div><h1>Маркетинг</h1><small>ИКИОМА · {canApprove && visits ? 'Посещаемость сайта' : 'Отчёты агентства'}</small></div>
+ {!(canApprove && visits)&&id&&<select aria-label="Версия отчёта" value={chosen} onChange={e=>{C(e.target.value);B('')}}><option value="">Последняя версия · №{versions[0].id}</option>{versions.map(v=><option key={v.id} value={v.id}>{version(v)}</option>)}</select>}</section>
+ {canApprove&&<nav className="ar-controls ar-switch" aria-label="Разделы маркетинга">
+  <button type="button" aria-pressed={!visits} onClick={()=>showVisits(false)}>Отчёты агентства</button>
+  <button type="button" aria-pressed={visits} onClick={()=>showVisits(true)}>Посещаемость</button>
+ </nav>}
+ {canApprove&&visits ? <Suspense fallback={<p role="status">Загружаем посещаемость…</p>}><SiteVisits/></Suspense> : <>
  <nav className="ar-controls" aria-label="Разделы отчёта">{tabs.map((t,i)=><button type="button" key={t} aria-pressed={tab===i} onClick={()=>T(i)}>{t}</button>)}</nav>
  {error&&<button className="text-button" onClick={()=>{E('');R(x=>x+1)}}>{error} · Повторить</button>}
  {history?.ok===false&&<p role="status">Источник недоступен. Показаны сохранённые версии.</p>}
@@ -189,5 +197,6 @@ export function AgencyReports({projectId,projectName,canApprove}:{canApprove?:bo
  {tab===5&&<div className="agency ar-box">{all.map((b,i)=><Section key={id+'-'+i} block={b}/>)}</div>}
  </>}
  {history?.checked&&<small>Проверено {date(history.checked)} МСК · обновление каждый час</small>}
+ </>}
  </div>
 }

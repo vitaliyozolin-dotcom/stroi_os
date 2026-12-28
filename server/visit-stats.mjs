@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises'
 const types=['view','click','depth','project','calc','result','open','preview','tel','chat','pdf','save','share','invalid','package','loan','start','land','error']
 export function clean(d){
  const token=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{16,48}$/.test(x)?x:null
@@ -51,10 +50,7 @@ export async function conversion(pool,url,res){
  await pool.query('INSERT INTO ikioma_web_goals(sid,stamp) VALUES($1,$2) ON CONFLICT DO NOTHING',[sid,Date.now()])
 }
 export async function visitRoutes(pool,url){
- if(url.pathname!=='/api/visit-report'){
- const js=url.pathname==='/visits.js'
- return new Response(await readFile(new URL(js?'./visits.js':'./visits.html',import.meta.url)),{headers:{...headers,'Content-Type':js?'text/javascript; charset=utf-8':'text/html; charset=utf-8','Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}})
- }
+ if(url.pathname!=='/api/agency/visits')return new Response(null,{status:404,headers})
  const now=Date.now(),before=Math.min(now+1000,Math.abs(parseInt(url.searchParams.get('before'),10))||now+1000),cursor=url.searchParams.get('cursor')||''
  await init(pool)
  const result=await pool.query('SELECT v.started,v.updated,v.body,g.stamp FROM ikioma_web_visits v LEFT JOIN ikioma_web_goals g USING(sid) WHERE v.started>=$1 AND (v.started<$2 OR (v.started=$2 AND v.sid<$3)) ORDER BY v.started DESC,v.sid DESC LIMIT 200',[now-day*90,before,cursor.slice(0,48)])
