@@ -6,7 +6,7 @@ import { useModuleRepository } from '../useModuleRepository';
 import { createConstructionRepository } from '../infrastructure/module-project';
 import { stagePlanSnapshot } from '../domain/schedule-planning';
 import { BaselinePanel, planShiftLabel } from '../components/BaselinePanel';
-import { StageControlModal } from '../components/StageControlModal';
+import { StageControlModal, StageHandoff } from '../components/StageControlModal';
 import { SiteProgress } from '../components/SiteProgress';
 import { ScheduleReconciliation } from '../components/ScheduleReconciliation';
 import { constructionLaunchBlockers } from '../domain/project-lifecycle.js';
@@ -256,6 +256,7 @@ function ScheduleWithStages({ state, role, actor, userId, focusId, onChange, emb
                 <div><strong>Есть препятствие</strong><p>{selected.blocker}</p>{role !== 'client' && <button type="button" className="text-button text-button--danger" onClick={clearBlocker}>Отметить устранённым</button>}</div>
               </div>
             )}
+            {role === 'management' && <StageHandoff stage={selected} stages={state.stages} onOpen={openStage} />}
             {selected.ownerAcceptance && <p className="muted">Принято владельцем: {selected.ownerAcceptance.by || selected.acceptedBy}{selected.ownerAcceptance.at ? ' · ' + formatDate(planToday(new Date(selected.ownerAcceptance.at))) : ''}.{!selected.completedOn && ' Точная дата выполнения неизвестна.'}</p>}
             {(openStageTasks.length > 0 || unacceptedCheckpoints.length > 0) && !['not_ready', 'ready', 'accepted'].includes(selected.status) && <div className="blocker-note"><LockKeyhole size={19} /><div><strong>Что проверить перед приёмкой</strong><p>{[openStageTasks.length ? `${openStageTasks.length} задач не завершено` : '', unacceptedCheckpoints.length ? `Контрольных точек для проверки · ${unacceptedCheckpoints.length}. Откройте «Качество» или форму приёмки` : ''].filter(Boolean).join(' · ')}</p></div></div>}
             {dependencyIssue && selected.status !== 'accepted' && <div className="dependency-note"><LockKeyhole size={18} /><span><small>Условие перехода</small><strong>{dependencyIssue}</strong></span></div>}

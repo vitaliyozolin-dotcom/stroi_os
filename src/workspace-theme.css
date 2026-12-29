@@ -61,7 +61,11 @@ button:disabled,button[aria-busy=true] {opacity:.62;cursor:default}
 .sidebar :is(.sidebar__nav,.sidebar__footer) .active svg {stroke:currentColor}
 .mobile-bottom-nav .active {background:var(--surface-selected);color:var(--action-primary);border-radius:var(--radius-control)}
 .user-chip>span {background:var(--action-primary);color:var(--on-action);border-radius:var(--radius-pill)}
-.help-fab--feedback {background:var(--surface-selected);color:var(--action-primary);border:1px solid var(--border-subtle);border-radius:var(--radius-control);box-shadow:none}
+.help-fab--feedback {background:var(--action-primary);color:var(--on-action);border-radius:var(--radius-control);box-shadow:var(--shadow-menu)}
+.help-fab--feedback:hover {background:var(--action-hover)}
+@media(max-width:780px) {
+  .app-shell:has(> .help-fab-wrap) .page-container {padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+}
 .profile-menu__dropdown,[role=menu] {box-shadow:var(--shadow-menu);padding:var(--space-2)}
 [role=menuitem] {min-height:var(--touch-size)}
 .modal,.finance-drawer {box-shadow:var(--shadow-overlay)}
@@ -123,7 +127,6 @@ button:disabled,button[aria-busy=true] {opacity:.62;cursor:default}
   .modal-backdrop:not(.modal-backdrop--side):has(.modal:not(.modal--wide)) {align-items:flex-end}
   .modal__header {position:sticky;top:0;z-index:2}
   .mobile-bottom-nav a {min-height:48px}
-  .help-fab--feedback {bottom:calc(80px + env(safe-area-inset-bottom))}
 }
 @media(prefers-reduced-motion:reduce) {
   *,*::before,*::after {scroll-behavior:auto;transition-duration:0s;animation-duration:.01ms}

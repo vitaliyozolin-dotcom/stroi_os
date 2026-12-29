@@ -2,6 +2,7 @@ export type PageId =
   | 'overview'
   | 'land'
   | 'all-tasks'
+  | 'brand-tasks'
   | 'project'
   | 'tasks'
   | 'marketing'
@@ -16,7 +17,7 @@ export type PageId =
   | 'settings';
 
 export const pageLabels: Record<PageId, string> = {
-  overview: 'Главная', land: 'Банк земли', 'all-tasks': 'Все задачи', project: 'Карточка проекта', tasks: 'Задачи',
+  overview: 'Главная', land: 'Банк земли', 'all-tasks': 'Все задачи', 'brand-tasks': 'Общие задачи', project: 'Карточка проекта', tasks: 'Задачи',
   agency: 'Маркетинг', marketing: 'Клиенты и воронка', counterparties: 'Подрядчики и поставщики',
   customers: 'Заказчики и заказы',
   finance: 'Финансы', schedule: 'График строительства', procurement: 'Снабжение',
@@ -30,9 +31,9 @@ export const pageLabel = (page: string) => isPageId(page) ? pageLabels[page] : p
 
 export const allowedPages = (role: 'management' | 'foreman' | 'client' | 'sales' | 'coordinator'): PageId[] => {
   if (role === 'sales') return ['marketing'];
-  if (role === 'coordinator') return ['tasks','finance'];
+  if (role === 'coordinator') return ['tasks','brand-tasks','finance'];
   if (role === 'client') return ['client'];
-  if (role === 'foreman') return ['overview', 'project', 'tasks', 'all-tasks', 'schedule', 'procurement', 'quality'];
+  if (role === 'foreman') return ['overview', 'project', 'tasks', 'brand-tasks', 'all-tasks', 'schedule', 'procurement', 'quality'];
   return (Object.keys(pageLabels) as PageId[]).filter((page) => page !== 'client');
 };
 
@@ -49,6 +50,9 @@ export interface WorkspaceRoute {
 // Root query links remain supported for notifications and existing bookmarks.
 export const readWorkspaceRoute = (pathname: string, search: string): WorkspaceRoute => {
   const params = new URLSearchParams(search);
+  if (pathname === '/brand-tasks' || pathname === '/brand-tasks/') {
+    return { projectId: null, page: 'brand-tasks', entityId: params.get('entity'), valid: true };
+  }
   if (pathname === '/') {
     const page = params.get('page');
     return {

@@ -10,6 +10,7 @@ export function currentConstructionStage(stages: Stage[], today?: string): Stage
 export function hasConstructionFact(state: Pick<AppState, 'stages'>, today?: string): boolean;
 export function projectLifecyclePosition(state: Pick<AppState, 'project'|'stages'>, today?: string): {phase?: ProjectLifecycle['phase'];started:boolean;admissionReview:boolean;pending:number};
 export function constructionLaunchBlockers(state: AppState, enteringConstruction?: boolean): string[];
+export function automaticStartIssue(previous: import('./contexts').ConstructionSnapshot, candidate: import('./contexts').ConstructionSnapshot, id: string, today: string): string | null;
 export function validateLifecycleChanges(previous: AppState|null, next: AppState, identity: {role: UserRole; name:string}, now?:string): string;
 export function leadProjectIdentity(leadId:string): Promise<{id:string;code:string}>;
 export function leadHandoffBlockers(lead:Lead):string[];

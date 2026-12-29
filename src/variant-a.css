@@ -67,9 +67,6 @@ body .app-shell .page-container .oa{display:flex;flex-direction:column;align-ite
 
 
 /* Compact workspaces. Keep form controls and status colours independent. */
-#feedback-slot .help-fab-wrap,#feedback-slot .help-fab{position:static;inset:auto;transform:none;margin:0;box-shadow:none}
-#feedback-slot .help-fab{min-width:40px;height:40px;padding:0 10px;display:flex;align-items:center;justify-content:center}
-#feedback-slot:empty{display:none}
 .app-shell .page-container .a-brief,.app-shell .page-container .a-funding,
 .app-shell .page-container .simple-cash .cash-totals{display:flex;align-items:center;gap:12px;width:100%;padding:18px 20px;background:var(--cash-bg);color:var(--hero-text);border:none;border-radius:var(--radius-surface)}
 .app-shell .page-container :is(.a-brief,.simple-cash .cash-totals)>div{flex:1;min-width:0;background:transparent;color:inherit;border:0;padding:0;box-shadow:none}
@@ -108,8 +105,6 @@ body .app-shell .page-container .oa{display:flex;flex-direction:column;align-ite
 body .modal :is(.notification-list strong,.field__label,h3){font-weight:440}
 body .modal .notification-list button{border-radius:0}
 @media(max-width:900px){
-#feedback-slot .help-fab span{display:none}
-#feedback-slot .help-fab{padding:0;background:transparent;border:0}
 .app-shell .topbar .topbar__right{gap:2px}
 .app-shell .page-container .page-stack{gap:10px}
 .app-shell .page-container .page-title-row{gap:8px;min-height:0;margin:0;padding:0;flex-wrap:wrap}

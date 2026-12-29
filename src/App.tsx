@@ -15,6 +15,7 @@ import {
   Bell,
   BookOpen,
   CalendarRange,
+  ClipboardList,
   ChevronDown,
   Cloud,
   CloudOff,
@@ -57,6 +58,7 @@ const fullNavigation: Array<{ id: PageId; label: string; icon: typeof LayoutDash
   { id: 'project', label: 'Карточка проекта', icon: FolderKanban },
   { id: 'customers', label: 'Заказчики и заказы', icon: UsersRound },
   { id: 'tasks', label: 'Задачи проекта', icon: ListTodo },
+  { id: 'brand-tasks', label: 'Общие задачи', icon: ClipboardList },
   { id: 'marketing', label: 'Клиенты и воронка', icon: Megaphone },
   { id: 'agency', label: 'Маркетинг', icon: ChartColumn },
   { id: 'finance', label: 'Финансы', icon: WalletCards },
@@ -151,7 +153,7 @@ function App({offerTraining=false}:{offerTraining?:boolean} = {}) {
   const navigation = useMemo(() => {
     if (role === 'sales' || role === 'coordinator') return fullNavigation.filter(item=>allowedPages(role).includes(item.id));
     if (role === 'client') return fullNavigation.filter((item) => item.id === 'client');
-    if (role === 'foreman') return fullNavigation.filter((item) => ['overview', 'project', 'tasks', 'all-tasks', 'schedule', 'procurement', 'quality'].includes(item.id));
+    if (role === 'foreman') return fullNavigation.filter((item) => ['overview', 'project', 'tasks', 'brand-tasks', 'all-tasks', 'schedule', 'procurement', 'quality'].includes(item.id));
     return fullNavigation.filter((item) => item.id !== 'settings' && item.id !== 'client').filter(item=>item.id !== 'agency' || canReadAgency);
   }, [role,canReadAgency]);
 
@@ -210,7 +212,7 @@ function App({offerTraining=false}:{offerTraining?:boolean} = {}) {
           {navigation.map((item) => {
             const Icon = item.icon;
             return (
-              <Link to={workspacePath(state.project.id, item.id)} key={item.id} data-tour={`nav-${item.id}`} className={page === item.id ? 'active' : ''} aria-current={page === item.id ? 'page' : undefined} title={item.label}>
+              <Link to={item.id === 'brand-tasks' ? '/brand-tasks' : workspacePath(state.project.id, item.id)} key={item.id} data-tour={`nav-${item.id}`} className={page === item.id ? 'active' : ''} aria-current={page === item.id ? 'page' : undefined} title={item.label}>
                 <Icon size={19} strokeWidth={1.6} /><span>{item.label}</span>
                 {item.id === 'quality' && state.checkpoints.some((checkpoint) => checkpoint.status === 'rework') && <i className="nav-alert" />}
                 {item.id === 'tasks' && state.tasks.some((task) => isTaskOverdue(task, todayKey)) && <i className="nav-alert" />}
@@ -229,7 +231,7 @@ function App({offerTraining=false}:{offerTraining?:boolean} = {}) {
           <div className="topbar__left">
             <button type="button" className="mobile-menu-button" onClick={() => setMobileMenu(true)} aria-label="Открыть меню"><Menu size={21} /></button>
             <div className="mobile-app-title"><img src="/brand/ikioma-mark-20261019.png" alt="" width="20" height="24" /><span><strong>ИКИОМА</strong><small>{pageLabels[page]}</small></span></div>
-            <div className="breadcrumbs"><span>{state.project.code}</span><i>/</i><strong>{pageLabels[page]}</strong></div>
+            <div className="breadcrumbs"><span>{page === 'brand-tasks' ? 'ИКИОМА' : state.project.code}</span><i>/</i><strong>{pageLabels[page]}</strong></div>
           </div>
           <div className="topbar__right">
             <button
@@ -255,15 +257,13 @@ function App({offerTraining=false}:{offerTraining?:boolean} = {}) {
                 <span><strong>Локальная копия не сохранена</strong><small>{sync.phase === 'offline' ? 'не закрывайте вкладку' : 'серверная копия работает'}</small></span>
               </div>
             )}
-            <span className="session-role"><ShieldCheck size={15} /> {roleLabels[role]}</span>
-            <span id="feedback-slot" />
             <button type="button" className="notification-button" aria-label={`Уведомления: ${notificationCount}`} onClick={() => setNotificationsOpen(true)}><Bell size={19} />{notificationCount > 0 && <i />}</button>
             <div className="profile-menu" ref={profileRef}>
               <button type="button" className="user-chip" data-tour="profile-menu" aria-haspopup="menu" aria-expanded={profileOpen} onClick={() => setProfileOpen((value) => !value)}>
                 <span>{initials(session.name)}</span><div><strong>{session.name}</strong><small>{session.email}</small></div><ChevronDown size={15} />
               </button>
               {profileOpen && <div className="profile-menu__dropdown" role="menu">
-                <div><strong>{session.name}</strong><small>{session.email}</small><span>{roleLabels[role]}</span></div>
+                <div><strong>{session.name}</strong><small>{session.email}</small><small>Роль в проекте — {roleLabels[role]}</small></div>
                 {role !== 'client' && <button type="button" role="menuitem" onClick={showTraining}><BookOpen size={17}/> Обучение</button>}
                 {(role==='management'||role==='foreman') && <button type="button" role="menuitem" onClick={()=>{setProfileOpen(false);setGuideOpen(true)}}><BookOpen size={17}/>Как внести данные</button>}
                 {role === 'management' && <button type="button" role="menuitem" onClick={() => navigate('settings')}><Settings2 size={17} /> Настройки</button>}
@@ -323,7 +323,7 @@ function App({offerTraining=false}:{offerTraining?:boolean} = {}) {
       <nav className="mobile-bottom-nav" aria-label="Разделы приложения">
         {(role === 'management' ? ['overview','project','schedule','finance','tasks'].flatMap(id=>navigation.filter(item=>item.id===id)) : navigation.slice(0,4)).map((item) => {
           const Icon = item.icon;
-          return <Link to={workspacePath(state.project.id, item.id)} key={item.id} className={page === item.id ? 'active' : ''} aria-current={page === item.id ? 'page' : undefined}><Icon size={20} /><span>{item.id==='schedule'?'ППР':item.id==='project'?'Проект':item.label.split(' ')[0]}</span></Link>;
+          return <Link to={item.id === 'brand-tasks' ? '/brand-tasks' : workspacePath(state.project.id, item.id)} key={item.id} className={page === item.id ? 'active' : ''} aria-current={page === item.id ? 'page' : undefined}><Icon size={20} /><span>{item.id==='schedule'?'ППР':item.id==='project'?'Проект':item.label.split(' ')[0]}</span></Link>;
         })}
       </nav>
 
@@ -340,7 +340,7 @@ function App({offerTraining=false}:{offerTraining?:boolean} = {}) {
           <h3>Клиенты и воронка</h3><p>Откройте заявки сайта и проверьте, к какому объекту относится обращение. Если карточка уже есть, откройте её.</p>
           <p>После разговора укажите менеджера, следующий шаг и дату контакта. Обновите статус заявки.</p>
         </> : role === 'coordinator' ? <>
-          <h3>Задачи</h3><p>Выберите объект. В задаче укажите ответственного, срок и ожидаемый результат.</p>
+          <h3>Задачи</h3><p>В «Общие задачи» вносите дела бренда без привязки к дому. Для работ на объекте откройте «Задачи проекта».</p>
           <h3>Финансы</h3><p>Проверьте, есть ли платёж в реестре. Для новой записи выберите поступление или расход, укажите счёт, сумму, дату и назначение. Исправления проводит руководитель.</p>
         </> : <>
           <h3>Работы на объекте</h3><p>Проверьте объект и задачи на сегодня. Откройте этап в графике, отметьте результат и приложите нужные фотографии в разделе «Качество».</p>

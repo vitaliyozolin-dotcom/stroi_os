@@ -44,7 +44,7 @@ import {allowedPages} from '../src/presentation/navigation.ts';
 import {projectIdentity,stateForRole,mergeStateForRole} from '../sites/access-control.js';
 test('project roster and authenticated membership must agree; routes are limited',()=>{
   assert.deepEqual(allowedPages('sales'),['marketing']);
-  assert.deepEqual(allowedPages('coordinator'),['tasks','finance']);
+  assert.deepEqual(allowedPages('coordinator'),['tasks','brand-tasks','finance']);
   for(const role of ['sales','coordinator']){
     const user={role,id:'limited',name:'Test',email:'test@example.com',status:'active'};
     const state={...initial,settings:{users:[user]}};

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { allowedPages, isPageId, pageLabels, readWorkspaceRoute, workspacePath, type PageId } from '../src/presentation/navigation.ts';
+import { loginDestination } from '../server/login-page.js';
 import { serveSpa } from '../sites/worker.js';
 
 test('all workspace sections round-trip through project paths and entity links', () => {
@@ -37,7 +38,7 @@ test('malformed and unknown routes cannot resolve to a business section', () => 
 
 test('route visibility preserves management, foreman and client boundaries', () => {
   assert.deepEqual(allowedPages('client'), ['client']);
-  assert.deepEqual(allowedPages('foreman'), ['overview', 'project', 'tasks', 'all-tasks', 'schedule', 'procurement', 'quality']);
+  assert.deepEqual(allowedPages('foreman'), ['overview', 'project', 'tasks', 'brand-tasks', 'all-tasks', 'schedule', 'procurement', 'quality']);
   assert.ok(allowedPages('management').includes('finance'));
   assert.ok(allowedPages('management').includes('settings'));
   assert.equal(allowedPages('management').includes('client'), false);
@@ -63,4 +64,15 @@ test('direct workspace URLs serve the application shell, including dotted projec
   requests.length = 0;
   assert.equal((await serveSpa(new Request('https://example.test/projects/a/finance', { method: 'POST' }), env)).status, 404);
   assert.deepEqual(requests, ['/projects/a/finance']);
+});
+
+test('brand links survive sign-in without selecting a construction project', () => {
+  const link = '/brand-tasks?entity=task-42';
+  assert.equal(loginDestination(link), link);
+  assert.deepEqual(readWorkspaceRoute('/brand-tasks', '?entity=task-42'),
+    { valid: true, page: 'brand-tasks', projectId: null, entityId: 'task-42' });
+  assert.equal(allowedPages('management').includes('brand-tasks'), true);
+  assert.equal(allowedPages('coordinator').includes('brand-tasks'), true);
+  assert.equal(allowedPages('sales').includes('brand-tasks'), false);
+  assert.equal(allowedPages('client').includes('brand-tasks'), false);
 });

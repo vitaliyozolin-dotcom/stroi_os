@@ -1,7 +1,7 @@
 import { WorkCalendar } from '../components/WorkCalendar';
 import { EntryCheck, normalized, useQuickEntry } from '../components/EntryCheck';
 import { useScheduleToday } from '../components/ProjectScheduleDates';
-import { useLocation, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { useRef } from 'react';
 import { planDays, planToday, taskBaselineDelay, taskBaselineEnd } from '../domain/construction/index.js';
 import { planShiftLabel } from '../components/BaselinePanel';
@@ -38,6 +38,7 @@ import { useModuleRepository } from '../useModuleRepository';
 import { createConstructionRepository } from '../infrastructure/module-project';
 import { formatDate, formatDateTime } from '../presentation/formatting';
 import { taskPriorityLabel, taskStatusLabel } from '../presentation/status-labels';
+import { taskColumns, type TaskColumn } from '../presentation/task-board';
 import type { StateChangeSink } from '../application';
 import { runtimeIdGenerator, systemClock } from '../infrastructure/runtime';
 import type {
@@ -220,7 +221,7 @@ export function TasksPage({
 
   useQuickEntry(state.project.id,kind=>{if(kind==='task')openCreate()});
   const intentSeen = useRef('');
-  const [move, setMove] = useState<{ id: string; status: TaskStatus; observed?: string } | null>(null);
+  const [move, setMove] = useState<{ id: string; status: TaskColumn; observed?: string } | null>(null);
   useEffect(() => {
     if (intentSeen.current === location.key || !location.state) return;
     intentSeen.current = location.key;
@@ -232,7 +233,7 @@ export function TasksPage({
         setForm(current=>({...current,title:draft.title.slice(0,120),description:draft.description.slice(0,3000)}));
       }
     }
-    if (focusId && Object.hasOwn(taskStatusLabel, location.state.moveTask)) setMove({id:focusId,status:location.state.moveTask,observed:location.state.observed});
+    if (focusId && taskColumns.includes(location.state.moveTask)) setMove({id:focusId,status:location.state.moveTask,observed:location.state.observed});
   }, [location.key, focusId]);
   const openEdit = (task: ProjectTask) => {
     if (role !== 'management') return;
@@ -277,8 +278,7 @@ export function TasksPage({
 
   const moving = move && visibleTasks.find(t => t.id === move.id);
   const allowedMove = moving && move && moving.updatedAt === move.observed && (
-    move.status === 'in_progress' && (['todo','waiting','review'].includes(moving.status) || moving.status === 'done' && role === 'management') ||
-    move.status === 'waiting' && moving.status === 'in_progress' ||
+    move.status === 'in_progress' && (['todo','review'].includes(moving.status) || moving.status === 'done' && role === 'management') ||
     move.status === 'review' && Boolean(moving.reviewerId) && ['todo','waiting','in_progress'].includes(moving.status) ||
     move.status === 'done' && (moving.status === 'review' && role === 'management' || !moving.reviewerId && ['todo','waiting','in_progress'].includes(moving.status))
   );
@@ -310,7 +310,8 @@ export function TasksPage({
     <div className="page-stack tasks-page">
       <section className="page-title-row">
         <div>
-          <h1>Задачи</h1>
+          <h1>Задачи проекта</h1>
+          <Link className="text-button" to="/brand-tasks">Общие задачи ИКИОМА <ArrowRight size={14} /></Link>
         </div>
         {role === 'management' && <button type="button" data-tour="task-add" className="button button--primary" onClick={openCreate}><Plus size={17} /> Новая задача</button>}
       </section>
@@ -355,7 +356,7 @@ export function TasksPage({
                 return (
                   <button type="button" key={task.id} className={`task-row ${overdue ? 'task-row--overdue' : ''}`} onClick={() => { setSelectedId(task.id); setComment(''); setCompletionNote(task.completionNote ?? ''); }}>
                     <span className={`task-row__state task-row__state--${task.status}`}>{task.status === 'done' ? <Check size={17} /> : task.status === 'waiting' ? <CirclePause size={17} /> : task.status === 'review' ? <ShieldCheck size={17} /> : task.status === 'in_progress' ? <Play size={16} /> : <ClipboardList size={16} />}</span>
-                    <span className="task-row__main"><strong>{task.title}</strong>{correction && !isTaskClosed(task.status) && <small>Взнос учтён · проверьте остальные пункты</small>}<small>{stage ? stage.name : 'Общая задача'}{task.rescheduleCount ? ` · переносов: ${task.rescheduleCount}` : ''}</small></span>
+                    <span className="task-row__main"><strong>{task.title}</strong>{correction && !isTaskClosed(task.status) && <small>Взнос учтён · проверьте остальные пункты</small>}<small>{stage ? stage.name : 'Без этапа'}{task.rescheduleCount ? ` · переносов: ${task.rescheduleCount}` : ''}</small></span>
                     <StatusBadge label={taskPriorityLabel[task.priority]} tone={priorityTone(task.priority)} />
                     <span className="task-row__person"><i>{initials(task.assigneeName)}</i><span><small>{task.assigneeId?'Ответственный':'Нужен внутренний ответственный'}</small><strong>{task.assigneeName || 'Не указан'}</strong></span></span>
                     <span className={overdue ? 'task-row__date task-row__date--danger' : 'task-row__date'}><small>{overdue ? `Просрочено на ${lateDays(task.dueDate)} дн.` : task.dueDate === todayKey ? 'Срок сегодня' : 'Срок'}</small><strong>{(task.dueDate ? formatDate(task.dueDate, true) : 'Указать срок')}</strong></span>
@@ -422,9 +423,8 @@ export function TasksPage({
       {move && <Modal title={'Переместить в «' + taskStatusLabel[move.status] + '»'} onClose={() => setMove(null)}>
         <strong>{moving?.title}</strong>
         {!allowedMove ? <p>Переход недоступен для текущего состояния задачи. Откройте её карточку.</p> : <>
-          {move.status === 'waiting' && <Field label="Причина ожидания"><input value={comment} onChange={e => setComment(e.target.value)} /></Field>}
-          <button type="button" className="button button--primary" disabled={move.status === 'waiting' && !comment.trim()} onClick={() => {
-            changeStatus(moving!,move.status,'Перемещение в канбане · ' + taskStatusLabel[move.status], {blockerReason:move.status === 'waiting' ? comment.trim() : undefined});
+          <button type="button" className="button button--primary" onClick={() => {
+            changeStatus(moving!,move.status,'Перемещение в канбане · ' + taskStatusLabel[move.status], {blockerReason:undefined});
             setSelectedId(move.id); setMove(null);
           }}>Переместить</button></>}
       </Modal>}

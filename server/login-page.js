@@ -30,7 +30,7 @@ export function loginDestination(value) {
   try {
     const target = new URL(value, 'https://workspace.invalid');
     if (target.origin !== 'https://workspace.invalid') return '/';
-    if (!/^\/(?:projects\/[^/]+\/[a-zA-Z0-9_-]+\/?|api\/documents\/file)?$/.test(target.pathname)) return '/';
+    if (!/^\/(?:brand-tasks\/?|projects\/[^/]+\/[a-zA-Z0-9_-]+\/?|api\/documents\/file)?$/.test(target.pathname)) return '/';
     return target.pathname + target.search + target.hash;
   } catch { return '/'; }
 }

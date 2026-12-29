@@ -1,5 +1,6 @@
 import type { ConstructionSnapshot, ConstructionPatch } from '../domain/contexts.ts';
 import type { UserRole } from '../entities/index';
+import { automaticStartIssue } from '../domain/project-lifecycle.js';
 import { schedulePayload, validateStageControl } from '../domain/construction/index.js';
 import { editProjectSchedule, type ScheduleEditInput } from './schedule-edits.ts';
 import { editProjectStagePlan, type EditStagePlanInput } from './schedule-planning.ts';
@@ -14,7 +15,7 @@ const runtime = (now: string) => ({ clock: { now: () => now }, ids: { next: (pre
 function validatePreview<S extends ConstructionSnapshot>(state: S, patch: ConstructionPatch, identity: Identity, now: string): SchedulePaymentPreview<S> {
   const candidate = structuredClone({ ...state, ...patch, project: { ...state.project, ...patch.project } }) as S;
   const reviewer = { ...identity, isOwner: identity.role === 'management' && identity.id === 'owner' };
-  const error = validateStageControl(state, candidate, reviewer, now);
+  const error = validateStageControl(state, candidate, reviewer, now, automaticStartIssue);
   return error ? { ok: false, error } : { ok: true, state: candidate };
 }
 

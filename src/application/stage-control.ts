@@ -45,7 +45,7 @@ export function applyStageControl(state: ConstructionSnapshot, id: string, actio
     // Subtasks and quality evidence retain their own truthful status.
     const tracking = next.tasks.find(t => t.id === `auto-stage-${id}`);
     if (tracking) { tracking.status = 'done'; tracking.completedAt = now; tracking.completionNote = note; }
-    for (const candidate of next.stages) if (!candidate.schedule && candidate.status === 'not_ready' && (candidate.dependencyId || candidate.dependency) && stageCanStart(next, candidate)) candidate.status = 'ready';
+    for (const candidate of next.stages) if (!candidate.schedule && candidate.status === 'not_ready' && !candidate.blocker && (candidate.dependencyId || candidate.dependency) && stageCanStart(next, candidate, today)) candidate.status = 'ready';
     return { snapshot: next, event: { id: nextId('activity'), timestamp: now, actor, text: `Владелец подтвердил этап «${stage.name}»: ${note}`, tone: 'positive' } };
   }
   if (role !== 'management' && stage.schedule && (!userId || userId !== stage.schedule.reporterId)) throw new Error('Состояние этой работы подтверждает назначенный сотрудник или управление.');
@@ -134,7 +134,7 @@ export function applyStageControl(state: ConstructionSnapshot, id: string, actio
     if (action === 'delay' && (!input.nextAction?.trim() || !input.issueOwner?.trim())) throw new Error('Укажите ближайшее действие и ответственного за задержку.');
     stage.siteUpdate = { asOf: today, reviewOn: addScheduleDays(today, 7), remainingDays: input.remainingDays, readyOn: input.readyOn!, acceptanceOn: '', note: statusNote, nextAction: input.nextAction?.trim() || '', issueOwner: input.issueOwner?.trim() || '', requestId: nextId('schedule-review') };
   }
-  for (const candidate of next.stages) if (!candidate.schedule && candidate.status === 'not_ready' && (candidate.dependencyId || candidate.dependency) && stageCanStart(next, candidate)) candidate.status = 'ready';
+  for (const candidate of next.stages) if (!candidate.schedule && candidate.status === 'not_ready' && !candidate.blocker && (candidate.dependencyId || candidate.dependency) && stageCanStart(next, candidate, today)) candidate.status = 'ready';
   return { snapshot: next, event: { id: nextId('activity'), timestamp: now, actor, text: `Этап «${stage.name}»: ${statusNote}`, tone: action === 'delay' || action === 'rework' ? 'warning' : 'positive' } };
 }
 

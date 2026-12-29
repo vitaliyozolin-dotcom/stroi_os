@@ -1,6 +1,7 @@
 import { planToday, validPlanDate, acceptedObservation } from './plan-baseline.js';
 import { stageGaps, stageCanStart, stageDependencyIssue } from './stage-control.js';
 import { validateScheduleReview } from './schedule-validation.js';
+import { scheduleWorkDates } from './schedule-forecast.js';
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const text = (v) => typeof v === 'string' ? v.trim() : '';
 export const qualityShotTemplate = stage => {
@@ -77,7 +78,71 @@ export function hasSavedObservation(stage, today = planToday()) {
     && stage.completionObservedOn <= today && (!stage.actualStart || stage.actualStart <= stage.completionObservedOn)
     && Boolean(text(stage.completionNote));
 }
-export function validateStageControl(previous, next, identity, now = new Date().toISOString()) {
+// Follow a declared finish-to-start link first. Imported PPRs may only
+// contain numbered rows: use the immediate next row, never skip a hold
+// or start every parallel branch. Select against the saved plan.
+function successor(stages, source) {
+  const links = stages.filter(row => row.id !== source.id && (
+    row.schedule ? row.schedule.dependencies?.some(d => d.stageId === source.id && (d.type ?? 'FS') === 'FS')
+      : row.dependencyId ? row.dependencyId === source.id
+      : row.dependency && [source.shortName, source.name].includes(row.dependency)
+  ));
+  const byOrder = (a, b) => a.order - b.order;
+  if (links.length) return links.sort(byOrder)[0];
+  const [row, following] = stages.filter(item => item.order > source.order).sort(byOrder);
+  if (!row || row.order === following?.order || row.dependencyId || row.dependency || row.schedule?.dependencies?.length) return;
+  if (!row.schedule && !source.schedule) return row;
+  // An unlinked detailed plan is sequential only when the adjacent
+  // work intervals do not overlap. A summary is never a start signal.
+  if (source.schedule?.kind !== 'summary' && validPlanDate(source.planEnd)
+      && validPlanDate(row.planStart) && source.planEnd <= row.planStart) return row;
+}
+
+// Run only AFTER the caller's entire change passed validation. A client
+// still cannot inject a start by editing a prerequisite in the same write.
+function startSuccessor(previous, next, source, actor, now, today, checkStart) {
+  if (['workspace', 'draft', 'archived', 'completed'].includes(next.project.status)
+      || ['on_hold', 'canceled', 'completed'].includes(next.orderRelations?.status)
+      || ['handover', 'closed', 'warranty'].includes(next.project.lifecycle?.phase)) return;
+  const original = previous.stages.find(row => row.id === source.id);
+  const old = successor(previous.stages, original);
+  if (!old || old.schedule?.kind === 'summary') return;
+  const target = next.stages.find(row => row.id === old.id);
+  if (!target || successor(next.stages, source)?.id !== old.id) return;
+  const hasFact = row => row.actualStart || row.completedOn || row.actualEnd || row.completionObservedOn || row.acceptedAt;
+  if ([old, target].some(row => hasFact(row) || !['not_ready', 'ready', 'blocked'].includes(row.status))) return;
+
+  const receipt = source.statusHistory.at(-1);
+  const hold = reason => { receipt.nextStage = { id: target.id, reason }; };
+  if (old.blocker || target.blocker || old.status === 'blocked' || target.status === 'blocked')
+    return hold('Сначала устраните препятствие и запустите этап вручную.');
+  if (old.dependencyId !== target.dependencyId || old.dependency !== target.dependency || !same(old.schedule, target.schedule))
+    return hold('Изменились условия старта. Проверьте график.');
+  // The newly accepted source is the sole fresh prerequisite that may
+  // authorise this transition. All other gates must already be satisfied.
+  const approved = { ...previous, stages: previous.stages.map(row => row.id === source.id ? source : row) };
+  const issue = stageDependencyIssue(approved, old, 'start', today) || stageDependencyIssue(next, target, 'start', today);
+  if (issue) return hold(issue);
+  const readyOn = [today, old.siteUpdate?.readyOn, target.siteUpdate?.readyOn].filter(validPlanDate).sort().at(-1);
+  const available = target.schedule ? scheduleWorkDates(readyOn, 1, target.schedule)[0] : readyOn;
+  if (available > today) {
+    const reason = readyOn > today ? 'Работа пока недоступна по последней сверке.' : 'Сегодня выходной по календарю этапа.';
+    return hold(`${reason} Начать вручную можно с ${available.split('-').reverse().join('.')}.`);
+  }
+  const started = { ...target, status: 'in_progress', actualStart: today };
+  const candidate = { ...next, stages: next.stages.map(row => row === target ? started : row) };
+  const refusal = checkStart(previous, candidate, target.id, today);
+  if (refusal) return hold(refusal);
+
+  receipt.nextStage = { id: target.id };
+  target.status = 'in_progress';
+  target.actualStart = today;
+  // Replace only the transient “ready” stamp from this same command.
+  target.statusHistory = [...(old.statusHistory ?? []), { at: now, actor, status: target.status,
+    note: `Этап начат автоматически после приёмки «${source.shortName || source.name}».`, completedOn: null }];
+}
+
+export function validateStageControl(previous, next, identity, now = new Date().toISOString(), checkStart) {
   const reviewError = validateScheduleReview(previous, next, identity, now);
   if (reviewError) return reviewError;
   if (!previous) for (const point of next.checkpoints ?? []) {
@@ -109,6 +174,7 @@ export function validateStageControl(previous, next, identity, now = new Date().
     row.recordedAt = now; row.recordedBy = identity.name;
   }
   const oldStages = new Map((previous.stages ?? []).map((s) => [s.id, s]));
+  const accepted = [];
   const project = next.project, oldProject = previous.project;
   const newForecast = project.workForecastDate !== oldProject.workForecastDate || project.workForecastUpdatedAt !== oldProject.workForecastUpdatedAt;
   if (newForecast) {
@@ -218,6 +284,7 @@ export function validateStageControl(previous, next, identity, now = new Date().
       const acceptedOn = Number.isFinite(Date.parse(stage.acceptedAt || '')) ? planToday(new Date(stage.acceptedAt)) : '';
       if (!validPlanDate(acceptedOn) || acceptedOn > today || acceptedOn < (stage.completedOn || stage.completionObservedOn)) return 'Дата приёмки должна быть между выполнением и сегодняшним днём.';
       stage.acceptedBy = identity.name; stage.actualEnd = stage.completedOn;
+      accepted.push(stage);
     }
     const recordedChange = statusChanged || ['blocker', 'forecastEnd', 'actualStart', 'actualEnd', 'acceptedAt', 'completedOn', 'completionNote'].some((key) => !same(stage[key], before[key]));
     stage.statusHistory = [...(before.statusHistory ?? []), ...(recordedChange ? [{ at: now, actor: identity.name, status: stage.status, note: text(stage.statusNote || stage.forecastReason || stage.planChangeReason) || (stage.status === 'ready' ? 'Готов к началу по зависимости' : 'Уточнение этапа'), completedOn: stage.completedOn || before.completedOn || null, ...(stage.completionObservedOn ? { completionObservedOn: stage.completionObservedOn } : {}),
@@ -286,5 +353,8 @@ export function validateStageControl(previous, next, identity, now = new Date().
       if (!point || point.stageId !== before.stageId || (!automatic && !same(point.requiredShots, before.requiredShots)) || point.status === 'accepted' && before.status !== 'accepted') return 'Условия контроля и приёмку изменяет управление.';
     }
   }
+  // Only callers with access to the full project can check manual-start
+  // requirements. A construction-only snapshot never authorises a start.
+  if (checkStart) for (const stage of accepted) startSuccessor(previous, next, stage, identity.name, now, today, checkStart);
   return null;
 }

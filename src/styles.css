@@ -633,20 +633,6 @@ p {
   box-shadow: 0 2px 7px rgba(32, 51, 41, 0.08);
 }
 
-.session-role {
-  display: inline-flex;
-  min-height: 34px;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 10px;
-  color: var(--forest);
-  font-size: 11px;
-  font-weight: 750;
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  background: var(--green-light);
-}
-
 .session-gate {
   display: flex;
   min-height: 100vh;
@@ -772,7 +758,6 @@ p {
 
 .profile-menu__dropdown > div strong { font-size: 13px; }
 .profile-menu__dropdown > div small { margin-top: 2px; color: var(--muted); font-size: 11px; }
-.profile-menu__dropdown > div span { margin-top: 7px; color: var(--green); font-size: 10px; font-weight: 800; }
 .profile-menu__dropdown form { margin: 0; }
 
 .profile-menu__dropdown button {
@@ -4377,7 +4362,6 @@ p {
   }
 
   .role-switcher button span,
-  .session-role,
   .breadcrumbs span,
   .breadcrumbs i {
     display: none;
@@ -6446,37 +6430,41 @@ p {
   background: var(--green-light);
 }
 
-.help-fab-wrap {
-  position: fixed;
-  right: 24px;
-  bottom: 118px;
-  z-index: 90;
+/* Keep the feedback action out of the content and below menus and dialogs. */
+.app-shell:has(> .help-fab-wrap) {
+  --feedback-width: 56px;
+  --feedback-right: max(16px, env(safe-area-inset-right));
 }
 
-.help-fab {
-  display: grid;
-  width: 50px;
-  height: 50px;
-  place-items: center;
-  color: #fff;
-  border: 0;
-  border-radius: 50%;
-  background: var(--forest);
-  box-shadow: 0 10px 30px rgba(13, 61, 45, .28);
-  cursor: pointer;
+.help-fab-wrap {
+  position: fixed;
+  right: var(--feedback-right);
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  z-index: 31;
 }
 
 .help-fab--feedback {
-  width: auto;
-  grid-auto-flow: column;
-  gap: 7px;
-  padding: 0 16px;
-  border-radius: 25px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: var(--feedback-width);
+  height: 54px;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
 }
 
 .help-fab--feedback span {
-  font-size: 12px;
-  font-weight: 800;
+  font-size: 11px;
+  font-weight: 460;
+}
+
+@media (min-width: 781px) {
+  .app-shell:has(> .help-fab-wrap) .page-container {
+    padding-right: calc(var(--feedback-width) + var(--feedback-right) + 12px);
+  }
 }
 
 .help-welcome {
@@ -6704,11 +6692,6 @@ p {
 
   .counterparty-filters button {
     flex: 0 0 auto;
-  }
-
-  .help-fab-wrap {
-    right: 16px;
-    bottom: 104px;
   }
 
   .help-welcome {
@@ -8973,7 +8956,6 @@ button.project-quick-card:hover {
   .project-heading--overview { min-height:0; padding:18px; }
   .project-heading--overview h1 { font-size:1.75rem; line-height:1.15; margin-top:10px; }
   .project-heading--overview .project-heading__meta { flex-wrap:wrap; gap:6px 10px; }
-  .help-fab--feedback { height: 44px; padding-inline: 12px; }
 }
 @media (max-width:360px) {
   .baseline-metrics, .schedule-records__grid, .stage-radar__dates, .stage-radar__actions { grid-template-columns:1fr; }
