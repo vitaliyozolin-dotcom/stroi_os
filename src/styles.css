@@ -633,20 +633,6 @@ p {
   box-shadow: 0 2px 7px rgba(32, 51, 41, 0.08);
 }
 
-.session-role {
-  display: inline-flex;
-  min-height: 34px;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 10px;
-  color: var(--forest);
-  font-size: 11px;
-  font-weight: 750;
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  background: var(--green-light);
-}
-
 .session-gate {
   display: flex;
   min-height: 100vh;
@@ -772,7 +758,6 @@ p {
 
 .profile-menu__dropdown > div strong { font-size: 13px; }
 .profile-menu__dropdown > div small { margin-top: 2px; color: var(--muted); font-size: 11px; }
-.profile-menu__dropdown > div span { margin-top: 7px; color: var(--green); font-size: 10px; font-weight: 800; }
 .profile-menu__dropdown form { margin: 0; }
 
 .profile-menu__dropdown button {
@@ -4377,7 +4362,6 @@ p {
   }
 
   .role-switcher button span,
-  .session-role,
   .breadcrumbs span,
   .breadcrumbs i {
     display: none;

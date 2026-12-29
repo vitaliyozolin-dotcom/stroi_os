@@ -257,14 +257,13 @@ function App({offerTraining=false}:{offerTraining?:boolean} = {}) {
                 <span><strong>Локальная копия не сохранена</strong><small>{sync.phase === 'offline' ? 'не закрывайте вкладку' : 'серверная копия работает'}</small></span>
               </div>
             )}
-            <span className="session-role"><ShieldCheck size={15} /> {roleLabels[role]}</span>
             <button type="button" className="notification-button" aria-label={`Уведомления: ${notificationCount}`} onClick={() => setNotificationsOpen(true)}><Bell size={19} />{notificationCount > 0 && <i />}</button>
             <div className="profile-menu" ref={profileRef}>
               <button type="button" className="user-chip" data-tour="profile-menu" aria-haspopup="menu" aria-expanded={profileOpen} onClick={() => setProfileOpen((value) => !value)}>
                 <span>{initials(session.name)}</span><div><strong>{session.name}</strong><small>{session.email}</small></div><ChevronDown size={15} />
               </button>
               {profileOpen && <div className="profile-menu__dropdown" role="menu">
-                <div><strong>{session.name}</strong><small>{session.email}</small><span>{roleLabels[role]}</span></div>
+                <div><strong>{session.name}</strong><small>{session.email}</small><small>Роль в проекте — {roleLabels[role]}</small></div>
                 {role !== 'client' && <button type="button" role="menuitem" onClick={showTraining}><BookOpen size={17}/> Обучение</button>}
                 {(role==='management'||role==='foreman') && <button type="button" role="menuitem" onClick={()=>{setProfileOpen(false);setGuideOpen(true)}}><BookOpen size={17}/>Как внести данные</button>}
                 {role === 'management' && <button type="button" role="menuitem" onClick={() => navigate('settings')}><Settings2 size={17} /> Настройки</button>}

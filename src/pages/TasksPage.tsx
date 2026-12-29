@@ -38,6 +38,7 @@ import { useModuleRepository } from '../useModuleRepository';
 import { createConstructionRepository } from '../infrastructure/module-project';
 import { formatDate, formatDateTime } from '../presentation/formatting';
 import { taskPriorityLabel, taskStatusLabel } from '../presentation/status-labels';
+import { taskColumns, type TaskColumn } from '../presentation/task-board';
 import type { StateChangeSink } from '../application';
 import { runtimeIdGenerator, systemClock } from '../infrastructure/runtime';
 import type {
@@ -220,7 +221,7 @@ export function TasksPage({
 
   useQuickEntry(state.project.id,kind=>{if(kind==='task')openCreate()});
   const intentSeen = useRef('');
-  const [move, setMove] = useState<{ id: string; status: TaskStatus; observed?: string } | null>(null);
+  const [move, setMove] = useState<{ id: string; status: TaskColumn; observed?: string } | null>(null);
   useEffect(() => {
     if (intentSeen.current === location.key || !location.state) return;
     intentSeen.current = location.key;
@@ -232,7 +233,7 @@ export function TasksPage({
         setForm(current=>({...current,title:draft.title.slice(0,120),description:draft.description.slice(0,3000)}));
       }
     }
-    if (focusId && Object.hasOwn(taskStatusLabel, location.state.moveTask)) setMove({id:focusId,status:location.state.moveTask,observed:location.state.observed});
+    if (focusId && taskColumns.includes(location.state.moveTask)) setMove({id:focusId,status:location.state.moveTask,observed:location.state.observed});
   }, [location.key, focusId]);
   const openEdit = (task: ProjectTask) => {
     if (role !== 'management') return;
@@ -277,8 +278,7 @@ export function TasksPage({
 
   const moving = move && visibleTasks.find(t => t.id === move.id);
   const allowedMove = moving && move && moving.updatedAt === move.observed && (
-    move.status === 'in_progress' && (['todo','waiting','review'].includes(moving.status) || moving.status === 'done' && role === 'management') ||
-    move.status === 'waiting' && moving.status === 'in_progress' ||
+    move.status === 'in_progress' && (['todo','review'].includes(moving.status) || moving.status === 'done' && role === 'management') ||
     move.status === 'review' && Boolean(moving.reviewerId) && ['todo','waiting','in_progress'].includes(moving.status) ||
     move.status === 'done' && (moving.status === 'review' && role === 'management' || !moving.reviewerId && ['todo','waiting','in_progress'].includes(moving.status))
   );
@@ -423,9 +423,8 @@ export function TasksPage({
       {move && <Modal title={'Переместить в «' + taskStatusLabel[move.status] + '»'} onClose={() => setMove(null)}>
         <strong>{moving?.title}</strong>
         {!allowedMove ? <p>Переход недоступен для текущего состояния задачи. Откройте её карточку.</p> : <>
-          {move.status === 'waiting' && <Field label="Причина ожидания"><input value={comment} onChange={e => setComment(e.target.value)} /></Field>}
-          <button type="button" className="button button--primary" disabled={move.status === 'waiting' && !comment.trim()} onClick={() => {
-            changeStatus(moving!,move.status,'Перемещение в канбане · ' + taskStatusLabel[move.status], {blockerReason:move.status === 'waiting' ? comment.trim() : undefined});
+          <button type="button" className="button button--primary" onClick={() => {
+            changeStatus(moving!,move.status,'Перемещение в канбане · ' + taskStatusLabel[move.status], {blockerReason:undefined});
             setSelectedId(move.id); setMove(null);
           }}>Переместить</button></>}
       </Modal>}

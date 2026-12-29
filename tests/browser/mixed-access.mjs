@@ -46,7 +46,15 @@ try {
   });
   const page=await context.newPage();page.on('pageerror',e=>errors.push(String(e)));
   const settle=async role=>{
-   await page.waitForFunction(({role,name})=>document.querySelector('.project-switcher')?.textContent?.includes('qa-'+role)&&document.querySelector('.session-role')?.textContent?.includes(name),{role,name:names[role]},{timeout:20000});
+   await page.waitForFunction(role=>document.querySelector('.project-switcher')?.textContent?.includes('qa-'+role),role,{timeout:20000});
+   assert.equal(await page.locator('.topbar .session-role').count(),0);
+   await page.locator('[data-tour="profile-menu"]').click();
+   const menu=page.getByRole('menu');
+   await menu.getByText('Роль в проекте — '+names[role],{exact:true}).waitFor({timeout:5000});
+   assert.equal(await menu.getByRole('menuitem',{name:'Настройки',exact:true}).count(),role==='management'?1:0);
+   assert.equal(await menu.getByRole('menuitem',{name:'Выйти из аккаунта',exact:true}).count(),1);
+   await page.keyboard.press('Escape');
+   await menu.waitFor({state:'hidden',timeout:5000});
    assert.equal(await page.locator('.sidebar__nav a[href$="/finance"]').count(),['management','coordinator'].includes(role)?1:0);
    assert.equal(await page.locator('.sidebar__footer a').count(),role==='management'?1:0);
   };
