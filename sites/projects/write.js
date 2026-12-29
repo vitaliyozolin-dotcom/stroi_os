@@ -19,7 +19,7 @@ import { validateOrderRelationsChanges } from '../../src/domain/order-relations.
 import { validateOrderDirectoryReferences } from '../orders/directory.js';
 import { validateSharedPaymentWrite } from './shared-payment.js';
 
-import { createLifecycle, validateLifecycleChanges } from '../../src/domain/project-lifecycle.js';
+import { automaticStartIssue, createLifecycle, validateLifecycleChanges } from '../../src/domain/project-lifecycle.js';
 
 const MAX_STATE_BYTES = 6_000_000;
 const MAX_JSON_BODY_BYTES = 32 * 1024;
@@ -114,7 +114,7 @@ const write = async (request, env, context, atomicFinance = false, afterCommit, 
     if (salesError) return json({ ok: false, error: 'invalid_lead_transition', message: salesError }, 422);
     const lifecycleError = validateLifecycleChanges(previousSnapshot?.state ?? null, mergedState, identity, now);
     if (lifecycleError) return json({ ok: false, error: 'invalid_project_lifecycle', message: lifecycleError }, 422);
-    const stageError = validateStageControl(previousSnapshot?.state ?? null, mergedState, identity, now);
+    const stageError = validateStageControl(previousSnapshot?.state ?? null, mergedState, identity, now, automaticStartIssue);
     if (stageError) return json({ ok: false, error: 'invalid_stage_transition', message: stageError }, 422);
     const baselineError = validateBaselineChanges(previousSnapshot?.state ?? null, mergedState, identity, now);
     if (baselineError) return json({ ok: false, error: 'invalid_baseline_transition', message: baselineError }, 422);

@@ -70,7 +70,7 @@ export interface Stage {
   forecastReason?: string;
   forecastUpdatedAt?: string;
   forecastUpdatedBy?: string;
-  statusHistory?: { at: string; actor: string; status: StageStatus; note: string }[];
+  statusHistory?: { at: string; actor: string; status: StageStatus; note: string; nextStage?: { id: string; reason?: string } }[];
   baseline?: PlanBaseline;
   planHistory?: PlanChange[];
   planChangeReason?: string;

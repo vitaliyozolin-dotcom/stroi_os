@@ -1,3 +1,4 @@
+import { brandAccess, brandTasks, listBrandTasks } from './brand-tasks.js';
 import { projectIdentity, readProjectDirectory } from '../sites/access-control.js';
 
 const reply = (data, status = 200) => Response.json(data, { status, headers: { 'cache-control': 'no-store' } });
@@ -41,7 +42,12 @@ export async function workspaceCatalog(request, env, readJson) {
     const state = JSON.parse(row.state_json);
     return { state, user: projectIdentity(request, env, state) };
   });
-  if (url.pathname === '/api/workspace/tasks' && request.method === 'GET') return reply({ projects: projectTaskGroups(records) });
+  if (url.pathname === '/api/workspace/brand-tasks') return brandTasks(request, env, records, readJson);
+  if (url.pathname === '/api/workspace/tasks' && request.method === 'GET') {
+    const actor = brandAccess(request, env, records);
+    const brand = await listBrandTasks(env.DB.pool, actor, true);
+    return reply({ projects: projectTaskGroups(records), brand });
+  }
   if (url.pathname !== '/api/workspace/land') return reply({}, 404);
   if (!records.some(row => row.user?.role === 'management')) return reply({ error: 'Доступ к банку земли не назначен' }, 403);
   const db = env.DB.pool;

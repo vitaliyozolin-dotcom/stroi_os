@@ -5,7 +5,7 @@ import { useState } from 'react';
 import type { AppState, UserRole } from '../entities/index';
 import type { PageId } from '../presentation/navigation';
 import type { StageAction } from '../application/stage-control';
-import { StageControlModal } from './StageControlModal';
+import { StageControlModal, StageHandoff } from './StageControlModal';
 import { ScheduleReconciliation } from './ScheduleReconciliation';
 import { Modal } from './Ui';
 import { formatDate } from '../presentation/formatting';
@@ -64,8 +64,9 @@ export function StageQuickUpdate({ state, stageId, role, actor, userId, onChange
         <button className="button button--primary" onClick={() => setAction('complete')}>{ownerCanConfirm ? 'Подтвердить выполнение' : 'Работа готова'}</button>
         <button className="button button--ghost" onClick={() => setAction('delay')}>Есть задержка</button>
       </div>}
-      {stage.status === 'awaiting_inspection' && <><p>Выполнение отмечено{stage.completedOn ? ' ' + formatDate(stage.completedOn) : ''}. Ожидает приёмки.</p>{role === 'management' && <div className="stage-quick__actions"><button className="button button--primary" onClick={() => setAction('accept')}>{ownerCanConfirm ? 'Подтвердить выполнение' : 'Принять'}</button><button className="button button--ghost" onClick={() => setAction('rework')}>Вернуть на доработку</button></div>}</>}
+      {stage.status === 'awaiting_inspection' && <><p>Выполнение отмечено{stage.completedOn ? ' ' + formatDate(stage.completedOn) : ''}. Ожидает приёмки.</p>{role === 'management' && <div className="stage-quick__actions"><button className="button button--primary" onClick={() => setAction('accept')}>Принять этап</button><button className="button button--ghost" onClick={() => setAction('rework')}>Вернуть на доработку</button></div>}</>}
       {stage.status === 'accepted' && <p>{stage.ownerAcceptance ? `Принято владельцем: ${stage.ownerAcceptance.by || stage.acceptedBy || actor}` : 'Принято'}{stage.acceptedAt ? ' · ' + formatDate(planToday(new Date(stage.acceptedAt))) : ''}. История сохранена.</p>}
+      {role === 'management' && <StageHandoff stage={stage} stages={state.stages} onOpen={id => { onClose(); onNavigate('schedule', id); }} />}
       <button className="button button--secondary" onClick={() => setReview(true)}>{allowed ? 'Обновить остаток и прогноз' : 'Посмотреть сведения'}</button>
       {!ownerCanConfirm && <p className="muted">Короткий отчёт и дата подтверждают изменение. Готовую работу отдельно принимает управление.</p>}
     </div>

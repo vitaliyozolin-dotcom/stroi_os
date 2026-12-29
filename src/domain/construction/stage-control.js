@@ -1,5 +1,5 @@
 import { planDays, planToday, taskBaselineEnd, validPlanDate, acceptedObservation } from './plan-baseline.js';
-import { schedulePayload, sitePayload } from './schedule-forecast.js';
+import { addScheduleDays, scheduleWorkDates, schedulePayload, sitePayload } from './schedule-forecast.js';
 
 // Compare the facts shown by the form, not server stamps or derived progress.
 export const stageControlFingerprint = (stage) => JSON.stringify({
@@ -57,6 +57,7 @@ export function stageDependencyIssue(state, stage, action = 'start', on = planTo
     const acceptedOn = Number.isFinite(Date.parse(previous.acceptedAt || '')) ? planToday(new Date(previous.acceptedAt)) : null;
     return acceptedOn && on < acceptedOn ? 'Дата действия не может быть раньше приёмки предыдущего этапа.' : null;
   }
+  let pause;
   for (const dependency of stage.schedule.dependencies ?? []) {
     const previous = (state.stages ?? []).find(row => row.id === dependency.stageId), type = dependency.type ?? 'FS';
     if (!previous || !['FS', 'SS', 'FF'].includes(type) || !['completed', 'accepted'].includes(dependency.gate)
@@ -71,7 +72,15 @@ export function stageDependencyIssue(state, stage, action = 'start', on = planTo
     else day = dependencyCompletedOn(state, previous);
     if (!validPlanDate(day)) return `Сначала ${type === 'SS' ? 'подтвердите начало' : dependency.gate === 'accepted' ? 'примите результат' : 'подтвердите выполнение'}: ${title}.`;
     const elapsed = planDays(on, day), required = dependency.lagDays + (type === 'FS' ? 1 : 0);
-    if (elapsed < required) return `Не выдержана пауза после «${title}»: ещё ${required - elapsed} кал. дн.`;
+    if (elapsed < required && (!pause || required - elapsed > pause.days)) pause = { title, days: required - elapsed };
+  }
+  if (pause) {
+    let earliest = addScheduleDays(on, pause.days);
+    if (action === 'start' && validPlanDate(stage.siteUpdate?.readyOn) && stage.siteUpdate.readyOn > earliest) earliest = stage.siteUpdate.readyOn;
+    if (action === 'start' && ['daily', 'weekdays', 'six-day'].includes(stage.schedule.calendar))
+      earliest = scheduleWorkDates(earliest, 1, stage.schedule)[0];
+    const label = action === 'start' ? 'Начать вручную' : 'Завершить';
+    return `Не выдержана пауза после «${pause.title}». ${label} можно с ${earliest.split('-').reverse().join('.')}.`;
   }
   return null;
 }

@@ -16,7 +16,7 @@ export function TaskKanban({ tasks, stages, today, onOpen, onMove, projectCode }
         const stageIds = [...new Set(members.map(task => task.stageId || ''))];
         return <section className={`task-kanban__column task-kanban__column--${status}`} key={status} onDragOver={e => { if(onMove) e.preventDefault(); }} onDrop={e => {e.preventDefault(); const id = e.dataTransfer.getData('application/x-ikioma-task'); if(tasks.some(t => t.id === id && t.status !== status)) onMove?.(id,status);}} aria-label={taskStatusLabel[status]}>
           <header><h3>{taskStatusLabel[status]}</h3><span>{members.length}</span></header>
-          {stageIds.map(stageId => <div key={stageId} className="task-kanban__group"><h4>{stages.find(stage => stage.id === stageId)?.name || 'Общие задачи'}</h4>
+          {stageIds.map(stageId => <div key={stageId} className="task-kanban__group"><h4>{stages.find(stage => stage.id === stageId)?.name || (projectCode ? 'Без этапа' : 'Общие задачи')}</h4>
             {members.filter(task => (task.stageId || '') === stageId).map(task => {
               const overdue = isTaskOverdue(task, today);
               return <button type="button" className={`task-kanban__card${overdue ? ' is-overdue' : ''}`} key={task.id} draggable={Boolean(onMove)} onDragStart={e => e.dataTransfer.setData('application/x-ikioma-task',task.id)} onClick={() => onOpen?.(task.id)} disabled={!onOpen} data-task-id={task.id}>

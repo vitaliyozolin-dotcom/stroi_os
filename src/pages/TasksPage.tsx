@@ -1,7 +1,7 @@
 import { WorkCalendar } from '../components/WorkCalendar';
 import { EntryCheck, normalized, useQuickEntry } from '../components/EntryCheck';
 import { useScheduleToday } from '../components/ProjectScheduleDates';
-import { useLocation, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { useRef } from 'react';
 import { planDays, planToday, taskBaselineDelay, taskBaselineEnd } from '../domain/construction/index.js';
 import { planShiftLabel } from '../components/BaselinePanel';
@@ -310,7 +310,8 @@ export function TasksPage({
     <div className="page-stack tasks-page">
       <section className="page-title-row">
         <div>
-          <h1>Задачи</h1>
+          <h1>Задачи проекта</h1>
+          <Link className="text-button" to="/brand-tasks">Общие задачи ИКИОМА <ArrowRight size={14} /></Link>
         </div>
         {role === 'management' && <button type="button" data-tour="task-add" className="button button--primary" onClick={openCreate}><Plus size={17} /> Новая задача</button>}
       </section>
@@ -355,7 +356,7 @@ export function TasksPage({
                 return (
                   <button type="button" key={task.id} className={`task-row ${overdue ? 'task-row--overdue' : ''}`} onClick={() => { setSelectedId(task.id); setComment(''); setCompletionNote(task.completionNote ?? ''); }}>
                     <span className={`task-row__state task-row__state--${task.status}`}>{task.status === 'done' ? <Check size={17} /> : task.status === 'waiting' ? <CirclePause size={17} /> : task.status === 'review' ? <ShieldCheck size={17} /> : task.status === 'in_progress' ? <Play size={16} /> : <ClipboardList size={16} />}</span>
-                    <span className="task-row__main"><strong>{task.title}</strong>{correction && !isTaskClosed(task.status) && <small>Взнос учтён · проверьте остальные пункты</small>}<small>{stage ? stage.name : 'Общая задача'}{task.rescheduleCount ? ` · переносов: ${task.rescheduleCount}` : ''}</small></span>
+                    <span className="task-row__main"><strong>{task.title}</strong>{correction && !isTaskClosed(task.status) && <small>Взнос учтён · проверьте остальные пункты</small>}<small>{stage ? stage.name : 'Без этапа'}{task.rescheduleCount ? ` · переносов: ${task.rescheduleCount}` : ''}</small></span>
                     <StatusBadge label={taskPriorityLabel[task.priority]} tone={priorityTone(task.priority)} />
                     <span className="task-row__person"><i>{initials(task.assigneeName)}</i><span><small>{task.assigneeId?'Ответственный':'Нужен внутренний ответственный'}</small><strong>{task.assigneeName || 'Не указан'}</strong></span></span>
                     <span className={overdue ? 'task-row__date task-row__date--danger' : 'task-row__date'}><small>{overdue ? `Просрочено на ${lateDays(task.dueDate)} дн.` : task.dueDate === todayKey ? 'Срок сегодня' : 'Срок'}</small><strong>{(task.dueDate ? formatDate(task.dueDate, true) : 'Указать срок')}</strong></span>

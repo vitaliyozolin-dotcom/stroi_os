@@ -1,6 +1,7 @@
 import { visitRoutes, receiveVisit, conversion } from './visit-stats.mjs';
 import { agency } from './agency.js';
 import { restrictedRoute } from '../sites/restricted-access.js';
+import { initializeBrandTasks } from './brand-tasks.js';
 import { initializeLandBank, workspaceCatalog } from './workspace-catalog.js';
 import { maintainLeadFunnel } from '../sites/leads/funnel.js';
 import { createServer } from 'node:http';
@@ -123,6 +124,7 @@ const env = {
   BUCKET: bucket,
   ASSETS: assets,
   OWNER_EMAIL: ownerEmail,
+  OWNER_NAME: ownerName,
   AUTH_ROSTER_MODE: 'local_password',
   APP_PUBLIC_URL: process.env.APP_PUBLIC_URL || 'http://localhost',
 };
@@ -530,6 +532,7 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
 await initializeBattleRuntime(env);
 await userAccess.initialize();
 await initializeLandBank(database);
+await initializeBrandTasks(database);
 await access(clientRoot);
 server.listen(port, '0.0.0.0', () => {
   console.log(`stroios listening on ${port}`);

@@ -168,6 +168,14 @@ export const constructionLaunchBlockers = (state, enteringConstruction = false) 
     ? ['estimate', 'ppr'].filter(key => !pending.includes(key)).flatMap(key => lifecycleItemBlockers(state, key)) : [];
   return [...checks, ...(state.project.funding?.route === 'escrow' && lifecycle.usesEscrow !== 'yes' ? ['Схема финансирования требует эскроу'] : []), ...pending.map(key => lifecycleDefinitions.find(def => def.key === key).title)];
 };
+// Used by the server and the disposable preview. Restrict the reason
+// saved in stage history to a decision, never the underlying balances.
+export function automaticStartIssue(previous, candidate, id, today) {
+  if (constructionLaunchBlockers(candidate).length) return 'Сначала завершите подготовку к строительству.';
+  if (stageFunding(previous, id, today) || stageFunding(candidate, id, today))
+    return 'Для запуска нужно решение руководителя по финансированию.';
+  return null;
+}
 export const validateLifecycleChanges = (previous, next, identity, now = new Date().toISOString()) => {
   const before = previous?.project?.lifecycle;
   let after = next?.project?.lifecycle;

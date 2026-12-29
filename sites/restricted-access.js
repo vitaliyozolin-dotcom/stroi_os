@@ -3,6 +3,7 @@ import { emptyFinanceLedger } from '../src/domain/finance-ledger.js';
 export const restricted = role => role === 'sales' || role === 'coordinator';
 export function restrictedRoute(role, method, path) {
   if (!restricted(role)) return true;
+  if (role === 'coordinator' && path === '/api/workspace/brand-tasks') return method === 'GET' || method === 'PUT';
   if (method === 'GET') return ['/api/session','/api/state','/api/projects'].includes(path)
     || (role === 'sales' && path === '/api/leads');
   return method === 'PUT' && path === '/api/state';

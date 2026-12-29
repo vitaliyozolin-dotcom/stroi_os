@@ -1,4 +1,3 @@
-import { createPortal } from 'react-dom';
 import { requestApi } from '../infrastructure/api-http';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
@@ -125,8 +124,6 @@ export function HelpCenter({ open, setOpen, projectId, currentPage, pages, onNav
     activate(tour, stepIndex + 1);
   };
 
-  const [slot,setSlot] = useState<HTMLElement|null>(null);
-  useEffect(()=>{setSlot(document.getElementById('feedback-slot'))},[]);
   const openFeedback = () => {
     setFeedbackStatus('');
     setFeedback((draft) => draft.title || draft.details ? draft : { ...draft, page: currentPage });
@@ -156,11 +153,11 @@ export function HelpCenter({ open, setOpen, projectId, currentPage, pages, onNav
   };
 
   return <>
-    {slot && createPortal(<div className="help-fab-wrap">
+    <div className="help-fab-wrap">
       <button type="button" className="help-fab help-fab--feedback" aria-label="Правки разработчику" aria-haspopup="dialog" onClick={openFeedback}>
         <Pencil size={20} aria-hidden="true" /><span>Правки</span>
       </button>
-    </div>,slot)}
+    </div>
     {open && <Modal title="Обучение ИКИОМА ОС" subtitle={completed.length >= topics.length && topics.every(t=>completed.includes(t.id)) ? 'Все разделы пройдены. Любой из них можно повторить.' : `${topics.filter(t=>completed.includes(t.id)).length} из ${topics.length} разделов пройдено.`} onClose={() => setOpen(false)}><div className="help-topics"><button type="button" onClick={() => { setOpen(false); onOpenQuestions(); }}><span><HelpCircle size={21} /></span><div><strong>Вопросы и подсказки</strong><p>Ответы по расходам и реестр вопросов для будущих подсказок.</p></div><ChevronRight size={18} /></button>{topics.map((topic) => { const Icon = topic.icon; const done = completed.includes(topic.id); return <button type="button" key={topic.id} onClick={() => activate(topic)}><span>{done ? <Check size={21} /> : <Icon size={21} />}</span><div><strong>{topic.title}</strong><p>{topic.text}</p></div><ChevronRight size={18} /></button>; })}<article><span><BookOpen size={21} /></span><div><strong>Главное правило ИКИОМА ОС</strong><p>Каждая сумма и дата должны иметь основание: этап, заказ, приёмку и документ.</p></div></article><button type="button" className="help-dismiss-row" onClick={dismissTraining}><span><X size={20} /></span><div><strong>Закрыть обучение</strong></div><ChevronRight size={18} /></button></div></Modal>}
     {feedbackOpen && <Modal title="Правки разработчику" onClose={() => setFeedbackOpen(false)}>
       <form className="developer-feedback" onSubmit={submitFeedback}>

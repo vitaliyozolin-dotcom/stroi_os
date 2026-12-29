@@ -42,6 +42,20 @@ test('feedback is available independently of training and submits the chosen wor
   assert.match(help, /else onCloseProjects\(\)/);
 });
 
+test('management feedback floats outside the header with mobile navigation clearance', () => {
+  const app = source('src/App.tsx');
+  const help = source('src/components/HelpCenter.tsx');
+  const mobile = source('src/mobile-app.css');
+  assert.match(app, /role === 'management' && <HelpCenter/);
+  assert.doesNotMatch(app + help + source('src/variant-a.css'), /feedback-slot/);
+  assert.match(help, /<div className="help-fab-wrap">[\s\S]*?<span>Правки<\/span>/);
+  const desktop = source('src/styles.css');
+  assert.match(desktop, /\.help-fab-wrap\s*\{[^}]*position:\s*fixed/);
+  assert.match(desktop, /:has\(> \.help-fab-wrap\) \.page-container\s*\{[^}]*padding-right:[^}]*var\(--feedback-width\)/);
+  assert.match(mobile, /\.help-fab-wrap\s*\{[^}]*bottom:[^}]*env\(safe-area-inset-bottom\)/);
+  assert.match(mobile, /:has\(> \.help-fab-wrap\) \.mobile-bottom-nav\s*\{[^}]*padding-right:[^}]*var\(--feedback-width\)/);
+});
+
 test('IKIOMA lead ingress is public only for the dedicated endpoint and protected origins', () => {
   const routes = source('server/public-routes.js');
   const leads = source('sites/leads/routes.js');

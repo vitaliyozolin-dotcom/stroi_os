@@ -7,7 +7,7 @@ import { qualityUploader } from '../infrastructure/quality-upload';
 import { canWaivePhoto, plannedShots, inspectionHint } from '../domain/construction/stage-validation.js';
 import type { InspectionChoice } from '../application/stage-control';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import type { AppState, UserRole } from '../entities/index';
+import type { AppState, Stage, UserRole } from '../entities/index';
 import type { PageId } from '../presentation/navigation';
 import { createStageControlUseCases, stageCommandSnapshot, type StageAction } from '../application/stage-control';
 import { hasSavedObservation, planToday } from '../domain/construction/index.js';
@@ -18,6 +18,18 @@ import { previewStageControl } from '../application/schedule-payment-preview';
 import { constructionLaunchBlockers } from '../domain/project-lifecycle.js';
 import './project-lifecycle-dashboard.css';
 import './stage-acceptance.css';
+
+export function StageHandoff({ stage, stages, onOpen }: { stage: Stage; stages: Stage[]; onOpen: (id: string) => void }) {
+  const handoff = stage.statusHistory?.at(-1)?.nextStage;
+  const successor = handoff && stages.find(row => row.id === handoff.id);
+  if (!successor || stage.status !== 'accepted') return null;
+  const held = handoff.reason && ['not_ready', 'ready', 'blocked'].includes(successor.status) && !successor.actualStart;
+  return <div>
+    <p className="muted">{held ? `Автоматический старт отложен. ${handoff.reason}`
+      : handoff.reason ? 'Следующий этап' : 'После приёмки автоматически начался этап'}</p>
+    <button className="text-button" type="button" onClick={() => onOpen(successor.id)}>{successor.shortName || successor.name}</button>
+  </div>;
+}
 
 export function StageControlModal(props: { state: AppState; stageId: string; action: StageAction; actor: string; role: UserRole; userId?: string; onChange: (s: AppState) => void; onClose: () => void; onNavigate?: (p: PageId) => void }) {
   const stage = props.state.stages.find((s) => s.id === props.stageId);
@@ -72,6 +84,8 @@ function StageForm({ state, stageId, action, actor, role, userId, onChange, onCl
   const commandNote = risk && decision.trim() ? 'Решение руководителя — ' + decision.trim().replace(/\s+/g, ' ') : note;
   const reviewedObservationOn = action === 'accept' && hasSavedObservation(stage) ? stage.completionObservedOn : undefined;
   const preview = role === 'management' && (state.treasury?.enabled || reviewing) ? previewStageControl(state, { stageId, action, input: { inspections, date, note: commandNote, reviewedObservationOn, tasks: unknownDate ? [] : tasks, completionDateUnknown: unknownDate, blockerResolved: resolved, ...(hasRemaining ? { remainingDays: Number(remaining), readyOn, nextAction, issueOwner } : {}) }, expected: openedState }, { name: actor, role, id: userId }, systemClock.now()) : null;
+  const handoff = reviewing && preview?.ok ? preview.state.stages.find(row => row.id === stageId)?.statusHistory?.at(-1)?.nextStage : undefined;
+  const successor = handoff && state.stages.find(row => row.id === handoff.id);
   const unfinished = visibleTasks.filter(task => !tasks.includes(task.id));
   const reviewHint = !reviewing ? '' : busy ? 'Дождитесь загрузки фото.' :
     stageCommandSnapshot(state, stageId) !== openedState ? 'Этап изменился. Закройте форму и проверьте его заново.' :
@@ -186,13 +200,16 @@ function StageForm({ state, stageId, action, actor, role, userId, onChange, onCl
       {reviewing && <button type="button" className="button button--ghost review-return" disabled={!!busy} onClick={() => { setError(''); setReturnNote(''); }}>Вернуть на доработку</button>}
       {!reviewing && gaps.checkpoints.length > 0 && <div className="stage-control-list"><strong>Осталось принять контрольные точки</strong>{gaps.checkpoints.map((p) => <p key={p.id}>{p.title}</p>)}{onNavigate && <button type="button" className="text-button" onClick={() => open('quality')}>Открыть качество</button>}</div>}
       {role === 'foreman' && <p className="muted">Здесь показаны доступные вам задачи. Полную готовность этапа проверяет сервер; принимает управление.</p>}
-      {!reviewing && <p className="muted">{action === 'complete' ? 'Выполнение будет передано на проверку.' : 'Принятый результат откроет зависимые работы.'}</p>}
+      {action === 'complete' && <p className="muted">Передадим работу на проверку. Следующий этап запустится после приёмки, если выполнены условия старта.</p>}
+      {successor && <p className="muted" role="status">{handoff.reason
+        ? `Этап «${successor.shortName || successor.name}» не начнётся автоматически. ${handoff.reason}`
+        : `После приёмки автоматически начнётся этап «${successor.shortName || successor.name}». Дата начала — сегодня.`}</p>}
 
     </>}
     <SchedulePaymentImpact before={state} preview={state.treasury?.enabled ? preview : null} role={role} />
     {error && <p className="danger-text" role="alert">{error}</p>}
     <div className="modal__actions">
       {reviewHint && <small className="review-hint" role="status">{reviewHint}</small>}
-      <button type="button" className="button button--ghost" onClick={onClose}>{action === 'complete' ? 'Не выполнено' : 'Отмена'}</button><button className="button button--primary" type="submit" disabled={!!busy || waiting}>{reviewing && inspections.length ? 'Принять этап' : reviewedObservationOn ? 'Принять без точной даты' : ['complete', 'accept'].includes(action) ? 'Подтверждаю' : 'Сохранить'}</button></div>
+      <button type="button" className="button button--ghost" onClick={onClose}>{action === 'complete' ? 'Не выполнено' : 'Отмена'}</button><button className="button button--primary" type="submit" disabled={!!busy || waiting}>{reviewedObservationOn ? 'Принять без точной даты' : reviewing ? 'Принять этап' : action === 'complete' ? 'Подтверждаю' : 'Сохранить'}</button></div>
   </form></Modal>;
 }
