@@ -1,3 +1,4 @@
+import { displayCode } from '../domain/task-coverage.js';
 import { costArea } from '../domain/contract-area';
 import { ContractAreas } from '../components/ContractAreas';
 import { EntryCheck, normalized, useQuickEntry } from '../components/EntryCheck';
@@ -168,7 +169,7 @@ export function ProjectPage({
     <div className="page-stack project-passport-page">
       <header className="project-cover">
         <div><h1>{projectDisplayName(state.project)}</h1>
-          <p>{state.project.code} · {costArea(state.project) ? 'Застройка '+costArea(state.project).toLocaleString('ru-RU')+' м²' : 'Уточнить площадь застройки'}</p>
+          <p>{displayCode(state.project)} · {costArea(state.project) ? 'Застройка '+costArea(state.project).toLocaleString('ru-RU')+' м²' : 'Уточнить площадь застройки'}</p>
           {state.project.model && <p>{state.project.model}</p>}
         </div>
   
@@ -242,7 +243,7 @@ export function ProjectPage({
                   <strong>{document.name}</strong>
                   <small>{categoryLabels[document.category ?? 'other']}{document.number ? ` № ${document.number}` : ''} · {formatDate(document.documentDate ?? document.updatedAt, true)}</small>
                 </span>
-                <span className="project-document-row__links">{stage?.name ?? counterpart?.name ?? state.project.code}</span>
+                <span className="project-document-row__links">{stage?.name ?? counterpart?.name ?? displayCode(state.project)}</span>
                 <span className="project-document-row__file">{document.fileName ? <><strong>{document.fileName}</strong><small>{readableSize(document.sizeBytes)}</small></> : <small>{document.storageLocation ?? 'Файл не загружен'}</small>}</span>
                 <span className="project-document-row__open"><StatusBadge label={statusLabels[document.status]} tone={statusTone(document.status)} /><span><ExternalLink size={16} /> {document.fileKey ? 'Открыть' : 'Нет оригинала'}</span></span>
               </button>
@@ -351,7 +352,7 @@ export function ProjectPage({
         </Modal>
       )}
 
-      {selectedPhoto && <Modal wide title={selectedPhoto.name} subtitle={`${state.project.code} · Фото объекта`} onClose={() => setSelectedPhoto(null)}><ProjectFilePreview url={`/api/field-reports/file?projectId=${encodeURIComponent(state.project.id)}&key=${encodeURIComponent(selectedPhoto.key)}`} name={selectedPhoto.name} /></Modal>}
+      {selectedPhoto && <Modal wide title={selectedPhoto.name} subtitle={`${displayCode(state.project)} · Фото объекта`} onClose={() => setSelectedPhoto(null)}><ProjectFilePreview url={`/api/field-reports/file?projectId=${encodeURIComponent(state.project.id)}&key=${encodeURIComponent(selectedPhoto.key)}`} name={selectedPhoto.name} /></Modal>}
     </div>
   );
 }

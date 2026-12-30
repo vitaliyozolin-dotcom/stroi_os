@@ -1,3 +1,4 @@
+import { displayCode } from '../domain/task-coverage.js';
 import { plannedShots, pendingAfterAcceptance } from '../domain/construction/stage-validation.js';
 import { inspectionCategory } from '../domain/construction/stage-validation.js';
 import { qualityUploader } from '../infrastructure/quality-upload';
@@ -87,7 +88,7 @@ export function QualityPage({ state, role, actor, focusId, onChange }: { state: 
       <div className="page-stack operations-page">
         <section className="page-title-row">
           <div>
-            <span className="eyebrow">{state.project.code} · Приёмка работ</span>
+            <span className="eyebrow">{displayCode(state.project)} · Приёмка работ</span>
             <h1>Контроль качества</h1>
             <p>Здесь появятся фотофиксация, замеры, замечания и результаты независимой приёмки.</p>
           </div>
@@ -157,7 +158,7 @@ export function QualityPage({ state, role, actor, focusId, onChange }: { state: 
     <div className="page-stack operations-page">
       <section className="page-title-row">
         <div>
-          <span className="eyebrow">{state.project.code} · Приёмка работ</span>
+          <span className="eyebrow">{displayCode(state.project)} · Приёмка работ</span>
           <h1>Контроль качества</h1>
           <p>Фото по текущим работам запрашиваются у ответственного. Здесь — проверка результата и замечания.</p>
         </div>

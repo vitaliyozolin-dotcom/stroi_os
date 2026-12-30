@@ -11,10 +11,13 @@ const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const validText = (value, limit) => typeof value === 'string' && value.length <= limit && !value.includes('\0');
 const statuses = {
   todo: 'К выполнению', in_progress: 'В работе', waiting: 'Ожидание',
-  review: 'На проверке', done: 'Выполнена', canceled: 'Отменена',
+  review: 'На согласовании', done: 'Выполнена', canceled: 'Отменена',
 };
 
 export async function initializeBrandTasks(database) {
+  await database.pool.query(`CREATE TABLE IF NOT EXISTS brand_directions (
+    id INTEGER GENERATED ALWAYS AS IDENTITY (START WITH 4) PRIMARY KEY,
+    name TEXT NOT NULL, normalized TEXT NOT NULL UNIQUE)`);
   await database.pool.query(`CREATE TABLE IF NOT EXISTS brand_tasks (
     id UUID PRIMARY KEY, revision INTEGER NOT NULL CHECK (revision > 0),
     task JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
@@ -31,6 +34,12 @@ export function brandAccess(request, env, records) {
   const canManage = roles.some(role => role === 'management' || role === 'coordinator');
   if (!canManage && !roles.includes('foreman')) return null;
   return { id, name: identity.name, canManage };
+}
+
+const defaults = ['Маркетинг','Продажи','Административные вопросы'].map((name,i)=>({id:i+1,name}));
+const fold = name => name.trim().replace(/\s+/gu,' ').toLowerCase();
+export async function directions(pool) {
+  return defaults.concat((await pool.query('SELECT id,name FROM brand_directions ORDER BY id')).rows);
 }
 
 async function team(pool, env) {
@@ -63,7 +72,7 @@ function saveDetails(body, previous, users, context) {
     || (dueDate !== '' && !validPlanDate(dueDate))) return null;
 
   const { actor, timestamp } = context;
-  const fields = { title: title.trim(), description: description.trim(), dueDate, priority, assigneeId, assigneeName: assignee?.name || '' };
+  const fields = { directionId: body.directionId ?? previous?.directionId ?? 0, title: title.trim(), description: description.trim(), dueDate, priority, assigneeId, assigneeName: assignee?.name || '' };
   const history = (kind, text) => ({ id: randomUUID(), timestamp, actor, kind, text });
   if (!previous) return {
     id: body.id, ...fields, status: 'todo', createdAt: timestamp, createdBy: actor,
@@ -72,6 +81,7 @@ function saveDetails(body, previous, users, context) {
   };
 
   const changes = [];
+  if ((previous.directionId || 0)!==fields.directionId) changes.push(history('edited','Изменено направление задачи'));
   if (previous.assigneeId !== assigneeId) changes.push(history('assignee',
     'Ответственный изменён · ' + (previous.assigneeName || 'Не назначен') + ' → ' + (fields.assigneeName || 'Не назначен')));
   const moved = previous.dueDate !== dueDate;
@@ -95,11 +105,20 @@ export async function brandTasks(request, env, records, readJson) {
   const pool = env.DB.pool;
   if (request.method === 'GET') {
     const [tasks, users] = await Promise.all([listBrandTasks(pool, actor), actor.canManage ? team(pool, env) : []]);
-    return reply({ tasks, users, viewerId: actor.id, canManage: actor.canManage });
+    return reply({ tasks, users, directions:await directions(pool), viewerId: actor.id, canManage: actor.canManage });
   }
   if (request.method !== 'PUT') return error('Метод недоступен.', 405);
   if (!request.headers.get('content-type')?.startsWith('application/json')) return error('Нужны данные задачи.', 415);
   const body = await readJson(request);
+  if (body?.action==='direction') {
+    if (!actor.canManage) return denied();
+    if (!validText(body.name,60) || !body.name.trim()) return error('Укажите название направления.');
+    const name=body.name.trim().replace(/\s+/gu,' ');
+    const key=fold(name);
+    if (defaults.some(row=>fold(row.name)===key) || ['без проекта','все проекты','общие задачи'].includes(key)) return error('Это название уже используется.');
+    const result=await pool.query('INSERT INTO brand_directions(name,normalized) VALUES($1,$2) ON CONFLICT(normalized) DO NOTHING RETURNING id,name',[name,key]);
+    return result.rowCount ? reply(result.rows[0],201) : error('Такое направление уже есть.');
+  }
   if (!body || typeof body.id !== 'string' || !uuid.test(body.id) || !Number.isSafeInteger(body.revision) || body.revision < 0
     || !['save', 'status', 'comment'].includes(body.action) || (!body.revision && body.action !== 'save'))
     return error('Проверьте данные задачи.');
@@ -117,6 +136,7 @@ export async function brandTasks(request, env, records, readJson) {
   const context = { actor: actor.name, timestamp: new Date().toISOString(), nextId: () => randomUUID() };
   let task;
   if (body.action === 'save') {
+    if ('directionId' in body && body.directionId!==0 && !(await directions(pool)).some(d=>d.id===body.directionId)) return error('Выберите направление.');
     task = saveDetails(body, previous, await team(pool, env), context);
     if (!task) return error('Проверьте название, описание, срок, приоритет и ответственного.');
   } else if (body.action === 'comment') {

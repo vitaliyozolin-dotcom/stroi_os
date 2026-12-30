@@ -1,3 +1,4 @@
+import { displayCode } from '../domain/task-coverage.js';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Check, ChevronRight, GanttChart, Kanban, List, ListTodo, LocateFixed, Search } from 'lucide-react';
 import { automaticSchedule, forecastSchedule, plannedStageDays, type AutomaticSchedule } from '../domain/construction/index.js';
@@ -162,7 +163,7 @@ function ScheduleTimelineContent({ state, today, role, userId, actor, onSelect, 
       </div>}
       {activeMode === 'list' && rows.length > 0 && <ScheduleWorkList {...viewProps} />}
       {activeMode === 'kanban' && rows.length > 0 && <ScheduleKanban {...viewProps} />}
-      {activeMode === 'tasks' && role !== 'client' && <TaskKanban projectCode={state.project.code} tasks={state.tasks.filter(task => (role === 'management' || Boolean(userId && task.assigneeId === userId)) && rows.some(row => row.stage.id === task.stageId) && task.id !== `auto-stage-${task.stageId}` && (!search.trim() || [task.title, task.assigneeName, state.stages.find(stage => stage.id === task.stageId)?.name].join(' ').toLocaleLowerCase('ru').includes(search.trim().toLocaleLowerCase('ru'))))} stages={state.stages} today={today} onOpen={onOpenTask} />}
+      {activeMode === 'tasks' && role !== 'client' && <TaskKanban projectCode={displayCode(state.project)} tasks={state.tasks.filter(task => (role === 'management' || Boolean(userId && task.assigneeId === userId)) && rows.some(row => row.stage.id === task.stageId) && task.id !== `auto-stage-${task.stageId}` && (!search.trim() || [task.title, task.assigneeName, state.stages.find(stage => stage.id === task.stageId)?.name].join(' ').toLocaleLowerCase('ru').includes(search.trim().toLocaleLowerCase('ru'))))} stages={state.stages} today={today} onOpen={onOpenTask} />}
       {activeMode !== 'tasks' && <details className="schedule-cpm-note"><summary>Как рассчитан график</summary><p>{strict.cpmComplete ? 'Общий резерв — сдвиг без переноса окончания проекта. Свободный — без сдвига ближайших последующих работ. Оба в календарных днях с учётом рабочих календарей. Факты и даты приёмки закреплены; автоматическое выравнивание бригад не выполняется.' : 'Критический путь и резервы пока не рассчитаны: нужны подтверждённые связи, остатки и календари без конфликтов бригад. Уточните данные в сверке ППР.'}</p></details>}
 
       <div className="schedule-board__footer">

@@ -1,3 +1,4 @@
+import { displayCode } from '../../domain/task-coverage.js';
 import { Check, FolderKanban, Link2, LockKeyhole, Plus, Pencil, ShieldCheck } from 'lucide-react';
 import type { UserRole } from '../../entities/index';
 import { formatDateTime } from '../formatting';
@@ -83,7 +84,7 @@ export function AccessSettings({ state, canManageAccess, access, integrations }:
                 } : current)}
               />
               <span className="project-access-item__icon"><FolderKanban size={18} /></span>
-              <span className="project-access-item__copy"><strong>{project.code} · {project.name}</strong><small>{roleLabels[project.role]}{project.id === state.project.id ? ' · текущий проект' : ''}</small></span>
+              <span className="project-access-item__copy"><strong>{displayCode(project)} · {project.name}</strong><small>{roleLabels[project.role]}{project.id === state.project.id ? ' · текущий проект' : ''}</small></span>
               <StatusBadge label={!checked ? 'Нет доступа' : !project.selected ? 'Будет выдан' : project.status === 'active' ? 'Доступ есть' : project.status === 'blocked' ? 'Будет открыт' : 'Ожидает активации / сверки'} tone={checked && project.status === 'active' ? 'positive' : 'neutral'} />
             </label>;
           })}

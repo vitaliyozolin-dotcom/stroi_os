@@ -14,7 +14,7 @@ export const taskStatusLabel: Record<TaskStatus, string> = {
   todo: 'К выполнению',
   in_progress: 'В работе',
   waiting: 'Ожидание',
-  review: 'На проверке',
+  review: 'На согласовании',
   done: 'Выполнена',
   canceled: 'Отменена',
 };

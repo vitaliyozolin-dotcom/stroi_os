@@ -1,3 +1,4 @@
+import { displayCode } from '../domain/task-coverage.js';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { CalendarRange, ChevronRight, Plus } from 'lucide-react';
@@ -18,7 +19,7 @@ export function Daily({state,role,today,userId,actor,onNavigate}:{
   const redirect=useNavigate();
   if(role!=='management' && role!=='foreman') return null;
   const manager=role==='management';
-  const project=state.project.code+' · '+state.project.name;
+  const project=displayCode(state.project)+' · '+state.project.name;
   const due:Row[]=[], gaps:Row[]=[], checks:Row[]=[];
   for(const t of state.tasks){
     if(isTaskClosed(t.status)) continue;

@@ -1,3 +1,4 @@
+import { displayCode } from '../domain/task-coverage.js';
 import { EntryCheck, normalized, useQuickEntry } from '../components/EntryCheck';
 import './operations-pages.css';
 import { planToday } from '../domain/construction/index.js';
@@ -151,7 +152,7 @@ export function ProcurementPage({ state, role, actor, focusId, onChange }: { sta
       {workflowError && !quoteForId && !selected && <p role="alert" className="form-warning">{workflowError}</p>}
       <section className="page-title-row">
         <div>
-          <span className="eyebrow">{state.project.code} · Материалы к началу работ</span>
+          <span className="eyebrow">{displayCode(state.project)} · Материалы к началу работ</span>
           <h1>Снабжение и материалы</h1>
           <p>Что нужно заказать, когда материал приедет и кто отвечает за поставку.</p>
         </div>
@@ -244,7 +245,7 @@ export function ProcurementPage({ state, role, actor, focusId, onChange }: { sta
             <section className="entity-detail-card"><small>Потребность</small><strong>{selected.quantityKnown === false ? 'Количество уточняется' : `${selected.quantity} ${selected.unit}`}</strong><span>{selected.reason ?? 'Основание не заполнено'}</span></section>
             <section className="entity-detail-card"><small>Проект и этап</small><strong>{state.stages.find((item) => item.id === selected.stageId)?.name ?? 'Этап не найден'}</strong><span>{state.budgetLines.find((item) => item.id === selected.budgetLineId)?.name ?? 'Без статьи бюджета'}</span></section>
             <section className="entity-detail-card"><small>Поставщик</small><button type="button" className="entity-link" disabled={!selected.supplierId} onClick={() => { setSelectedId(null); setCounterpartyId(selected.supplierId ?? null); }}>{selected.supplier}</button><span>{selected.budgetKnown === false || selected.budget === 0 && selected.budgetKnown !== true ? 'Стоимость уточняется' : money(selected.budget)}</span></section>
-            <section className="entity-detail-card"><small>Ответственный</small><strong>{selected.owner}</strong><span>{selected.deliveryAddress ?? `Объект ${state.project.code}`}</span></section>
+            <section className="entity-detail-card"><small>Ответственный</small><strong>{selected.owner}</strong><span>{selected.deliveryAddress ?? `Объект ${displayCode(state.project)}`}</span></section>
           </div>
           {role === 'management' && state.financeEntries.filter(entry => entry.kind === 'expense' && entry.procurementItemId === selected.id).map(entry =>
             <div className="supply-next-action" key={entry.id}>{entry.description} · Оплачено {money(paidAmountFor(entry, state))} · Остаток {money(outstandingAmountFor(entry, state))}</div>)}

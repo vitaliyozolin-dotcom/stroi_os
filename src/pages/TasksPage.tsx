@@ -1,3 +1,4 @@
+import { displayCode } from '../domain/task-coverage.js';
 import { WorkCalendar } from '../components/WorkCalendar';
 import { EntryCheck, normalized, useQuickEntry } from '../components/EntryCheck';
 import { useScheduleToday } from '../components/ProjectScheduleDates';
@@ -38,6 +39,8 @@ import { useModuleRepository } from '../useModuleRepository';
 import { createConstructionRepository } from '../infrastructure/module-project';
 import { formatDate, formatDateTime } from '../presentation/formatting';
 import { taskPriorityLabel, taskStatusLabel } from '../presentation/status-labels';
+import { TaskCoverage } from '../components/TaskCoverage';
+import { stageCoverage, type Coverage } from '../domain/task-coverage.js';
 import { taskColumns, type TaskColumn } from '../presentation/task-board';
 import type { StateChangeSink } from '../application';
 import { runtimeIdGenerator, systemClock } from '../infrastructure/runtime';
@@ -164,7 +167,7 @@ export function TasksPage({
 
   const openTasks = visibleTasks.filter((task) => !isTaskClosed(task.status));
   const overdueTasks = openTasks.filter((task) => isTaskOverdue(task, todayKey));
-  const todayTasks = openTasks.filter((task) => task.dueDate === todayKey);
+  const todayTasks = openTasks.filter((task) => task.dueDate === todayKey || isTaskOverdue(task,todayKey));
   const reviewTasks = openTasks.filter((task) => task.status === 'review');
 
   const filteredTasks = useMemo(() => {
@@ -172,7 +175,7 @@ export function TasksPage({
     return [...visibleTasks]
       .filter((task) => {
         if (scope === 'mine' && task.assigneeId !== currentUser?.id) return false;
-        if (scope === 'today' && (isTaskClosed(task.status) || task.dueDate !== todayKey)) return false;
+        if (scope === 'today' && (isTaskClosed(task.status) || (task.dueDate !== todayKey && !isTaskOverdue(task,todayKey)))) return false;
         if (scope === 'overdue' && !isTaskOverdue(task, todayKey)) return false;
         if (scope === 'review' && task.status !== 'review') return false;
         if (scope === 'unassigned' && (isTaskClosed(task.status) || task.assigneeId)) return false;
@@ -219,6 +222,11 @@ export function TasksPage({
     setShowForm(true);
   };
 
+  const createForStage=(stage:Coverage)=>{
+    if(role!=='management') return;
+    openCreate();
+    setForm(current=>({...current,stageId:stage.id,title:('Вести этап: '+stage.name).slice(0,120),dueDate:stage.end}));
+  };
   useQuickEntry(state.project.id,kind=>{if(kind==='task')openCreate()});
   const intentSeen = useRef('');
   const [move, setMove] = useState<{ id: string; status: TaskColumn; observed?: string } | null>(null);
@@ -226,7 +234,8 @@ export function TasksPage({
     if (intentSeen.current === location.key || !location.state) return;
     intentSeen.current = location.key;
     if (location.state.createTask) {
-      openCreate();
+      const stage=stageCoverage(state.stages,state.tasks).find(s=>s.id===location.state.stageId);
+      if(stage) createForStage(stage); else openCreate();
       const draft=location.state.agencyDraft;
       if(role==='management' && session.isOwner && draft?.projectId===state.project.id &&
         typeof draft.title==='string' && typeof draft.description==='string'){
@@ -301,13 +310,14 @@ export function TasksPage({
     { id: 'mine', label: 'Мои' },
     { id: 'today', label: 'Сегодня', count: todayTasks.length },
     { id: 'overdue', label: 'Просроченные', count: overdueTasks.length },
-    { id: 'review', label: 'На проверке', count: reviewTasks.length },
+    { id: 'review', label: 'На согласовании', count: reviewTasks.length },
     { id: 'done', label: 'Выполненные' },
     ...(role === 'management' ? [{ id: 'unassigned' as const, label: 'Без привязки к сотруднику', count: openTasks.filter(task => !task.assigneeId).length }, { id: 'undated' as const, label: 'Без срока', count: openTasks.filter(task => !task.dueDate).length }] : []),
   ];
 
   return (
     <div className="page-stack tasks-page">
+      {role==='management' && <TaskCoverage label={displayCode(state.project)} projectId={state.project.id} stages={stageCoverage(state.stages,state.tasks)} create={createForStage}/>}
       <section className="page-title-row">
         <div>
           <h1>Задачи проекта</h1>
@@ -320,8 +330,8 @@ export function TasksPage({
       <section className="metric-grid">
         <MetricCard label="Активные" value={String(openTasks.length)} detail={`${openTasks.filter(task => task.status === 'in_progress').length} сейчас в работе`} icon={ClipboardList} onClick={() => setScope('all')} />
         <MetricCard label="Просрочены" value={String(overdueTasks.length)} detail={overdueTasks.length ? 'Нужна новая дата или действие' : 'Сроки под контролем'} icon={AlertTriangle} tone={overdueTasks.length ? 'warning' : 'default'} onClick={() => setScope('overdue')} />
-        <MetricCard label="Срок сегодня" value={String(todayTasks.length)} detail={`${todayTasks.filter(task => task.status === 'review').length} ожидают проверки`} icon={CalendarClock} onClick={() => setScope('today')} />
-        <MetricCard label="На проверке" value={String(reviewTasks.length)} detail="Ожидают приёмки результата" icon={ShieldCheck} onClick={() => setScope('review')} />
+        <MetricCard label="Сегодня и просрочено" value={String(todayTasks.length)} detail={`${todayTasks.filter(task => task.status === 'review').length} ожидают согласования`} icon={CalendarClock} onClick={() => setScope('today')} />
+        <MetricCard label="На согласовании" value={String(reviewTasks.length)} detail="Ожидают приёмки результата" icon={ShieldCheck} onClick={() => setScope('review')} />
       </section>
       </details>
 
@@ -348,7 +358,7 @@ export function TasksPage({
               </select>}
             </div>
 
-            </details>{view === 'kanban' ? <TaskKanban onMove={(id,status) => {const t = visibleTasks.find(row => row.id === id); if(t){setComment('');setMove({id,status,observed:t.updatedAt});}}} projectCode={state.project.code} tasks={filteredTasks} stages={state.stages} today={todayKey} onOpen={id => { const task = filteredTasks.find(item => item.id === id); setSelectedId(id); setComment(''); setCompletionNote(task?.completionNote ?? ''); }} /> : <div className="task-list">
+            </details>{view === 'kanban' ? <TaskKanban onMove={(id,status) => {const t = visibleTasks.find(row => row.id === id); if(t){setComment('');setMove({id,status,observed:t.updatedAt});}}} projectCode={displayCode(state.project)} tasks={filteredTasks} stages={state.stages} today={todayKey} onOpen={id => { const task = filteredTasks.find(item => item.id === id); setSelectedId(id); setComment(''); setCompletionNote(task?.completionNote ?? ''); }} /> : <div className="task-list">
               {filteredTasks.map((task) => {
                 const stage = state.stages.find((item) => item.id === task.stageId);
                 const correction = state.financeLedger?.receiptCorrections?.find(c=>c.taskId===task.id);
@@ -359,7 +369,7 @@ export function TasksPage({
                     <span className="task-row__main"><strong>{task.title}</strong>{correction && !isTaskClosed(task.status) && <small>Взнос учтён · проверьте остальные пункты</small>}<small>{stage ? stage.name : 'Без этапа'}{task.rescheduleCount ? ` · переносов: ${task.rescheduleCount}` : ''}</small></span>
                     <StatusBadge label={taskPriorityLabel[task.priority]} tone={priorityTone(task.priority)} />
                     <span className="task-row__person"><i>{initials(task.assigneeName)}</i><span><small>{task.assigneeId?'Ответственный':'Нужен внутренний ответственный'}</small><strong>{task.assigneeName || 'Не указан'}</strong></span></span>
-                    <span className={overdue ? 'task-row__date task-row__date--danger' : 'task-row__date'}><small>{overdue ? `Просрочено на ${lateDays(task.dueDate)} дн.` : task.dueDate === todayKey ? 'Срок сегодня' : 'Срок'}</small><strong>{(task.dueDate ? formatDate(task.dueDate, true) : 'Указать срок')}</strong></span>
+                    <span className={overdue ? 'task-row__date task-row__date--danger' : 'task-row__date'}><small>{overdue ? `Просрочено на ${lateDays(task.dueDate)} дн.` : task.dueDate === todayKey ? 'Сегодня и просрочено' : 'Срок'}</small><strong>{(task.dueDate ? formatDate(task.dueDate, true) : 'Указать срок')}</strong></span>
                     <StatusBadge label={taskStatusLabel[task.status]} tone={statusTone(task.status)} />
                     <ChevronRight size={17} />
                   </button>
@@ -429,7 +439,7 @@ export function TasksPage({
           }}>Переместить</button></>}
       </Modal>}
       {selected && !move && (
-        <Modal wide title={selected.title} subtitle={`${state.project.code} · создана ${formatDateTime(selected.createdAt)}`} onClose={closeTask}>
+        <Modal wide title={selected.title} subtitle={`${displayCode(state.project)} · создана ${formatDateTime(selected.createdAt)}`} onClose={closeTask}>
           <div className="task-detail">
             {taskError && <p role="alert" className="danger-text">{taskError}</p>}
             {state.financeLedger?.receiptCorrections?.filter(c=>c.taskId===selected.id).map(c=><p key={c.duplicateId} className="ledger-note">Сверка поступления записана. {c.reason} Не дублируйте платёж. Перед закрытием проверьте остальные пункты задачи.</p>)}
@@ -471,7 +481,7 @@ export function TasksPage({
               {role === 'management' && <button type="button" className="button button--secondary" onClick={() => openEdit(selected)}><Pencil size={16} /> Редактировать</button>}
               {selected.status === 'todo' && <button type="button" className="button button--primary" onClick={() => changeStatus(selected, 'in_progress', 'Задача взята в работу')}><Play size={16} /> Начать</button>}
               {selected.status === 'in_progress' && <button type="button" className="button button--secondary" disabled={!comment.trim()} onClick={() => changeStatus(selected, 'waiting', `Задача поставлена в ожидание: ${comment.trim()}`, { blockerReason: comment.trim() })}><CirclePause size={16} /> В ожидание</button>}
-              {['todo', 'in_progress', 'waiting'].includes(selected.status) && <button type="button" className="button button--primary" onClick={() => changeStatus(selected, selected.reviewerId ? 'review' : 'done', selected.reviewerId ? 'Результат отправлен на проверку' : 'Задача выполнена', { completionNote: completionNote.trim() || undefined, blockerReason: undefined })}><ShieldCheck size={16} /> {selected.reviewerId ? 'На проверку' : 'Готово'}</button>}
+              {['todo', 'in_progress', 'waiting'].includes(selected.status) && <button type="button" className="button button--primary" onClick={() => changeStatus(selected, selected.reviewerId ? 'review' : 'done', selected.reviewerId ? 'Результат отправлен на согласование' : 'Задача выполнена', { completionNote: completionNote.trim() || undefined, blockerReason: undefined })}><ShieldCheck size={16} /> {selected.reviewerId ? 'На согласование' : 'Готово'}</button>}
               {selected.status === 'waiting' && <button type="button" className="button button--primary" onClick={() => changeStatus(selected, 'in_progress', 'Работа по задаче возобновлена', { blockerReason: undefined })}><Play size={16} /> Возобновить</button>}
               {selected.status === 'review' && <button type="button" className="button button--secondary" onClick={() => changeStatus(selected, 'in_progress', 'Задача возвращена в работу')}><RotateCcw size={16} /> Вернуть в работу</button>}
               {selected.status === 'done' && role === 'management' && <button type="button" className="button button--secondary" onClick={() => changeStatus(selected, 'in_progress', 'Задача открыта повторно', { completionNote: undefined })}><RotateCcw size={16} /> Открыть снова</button>}
