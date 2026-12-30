@@ -24,3 +24,12 @@ test('land intake accepts an initial landmark, preserves unknowns and rejects in
   assert.equal(validatePlot({...input,details:{}}),null);
   assert.equal(validatePlot({...input,details:{...input.details,area:'-1'}}),null);
 });
+
+test('the task picker excludes internal records and the placeholder when sites exist', () => {
+  const record = (id: string, status = 'active') => ({
+    state:{project:{id,status},tasks:[]}, user:{id:'owner',role:'management'}
+  });
+  const workspace = record('workspace-initial','workspace');
+  assert.deepEqual(projectTaskGroups([record('__int'),record(''),workspace,record('a'),record('b')]).map(p=>p.id),['a','b']);
+  assert.deepEqual(projectTaskGroups([workspace]).map(p=>p.id),['workspace-initial']);
+});

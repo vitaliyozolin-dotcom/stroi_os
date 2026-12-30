@@ -13,7 +13,12 @@ export async function initializeLandBank(db) {
 }
 
 export function projectTaskGroups(records) {
-  return records.filter(({ user }) => user && user.role !== 'client').map(({ user, state }) => ({
+  // Use the same project list as the navigation. Internal snapshots and the
+  // initial workspace are not construction sites or task destinations.
+  const visible = records.filter(({ user, state }) => user && user.role !== 'client'
+    && state?.project?.id && !String(state.project.id).startsWith('__'));
+  const sites = visible.filter(({state}) => state.project.status !== 'workspace');
+  return (sites.length ? sites : visible).map(({ user, state }) => ({
     id: state.project.id, name: displayCode(state.project)==='Н-000'?'Келози':state.project.name, code: displayCode(state.project),
     ...(user.role==='management' ? { coverage: stageCoverage(state.stages,state.tasks) } : {}), canCreate: user.role === 'management',
     tasks: (state.tasks || []).filter(t => user.role === 'management' || t.assigneeId === user.id)
