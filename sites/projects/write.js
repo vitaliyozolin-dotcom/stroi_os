@@ -91,6 +91,13 @@ const write = async (request, env, context, atomicFinance = false, afterCommit, 
       serverManagedRoster: env.AUTH_ROSTER_MODE === 'local_password',
     });
     if (!mergedState) return json({ok:false,error:'restricted_change',message:'Роль не позволяет исправлять или удалять ранее внесённые данные.'},403);
+    // Permit untouched legacy rows on unrelated saves, but reject old clients introducing the retired status.
+    if (Array.isArray(mergedState.tasks)) {
+      const legacy = new Set((previousSnapshot?.state.tasks ?? []).filter(t=>t.status==='waiting').map(t=>t.id));
+      if (mergedState.tasks.some(t=>t.status==='waiting' && !legacy.has(t.id))) {
+        return json({ok:false,error:'retired_task_status',message:'Статус задачи больше недоступен. Обновите страницу.'},422);
+      }
+    }
     // A newly created project always enters preparation, including API/import callers.
     // Historical stored projects retain their existing facts and opt into review separately.
     if ((!previousSnapshot || previousSnapshot.state.project.status === 'workspace') && mergedState.project.status !== 'workspace' && !mergedState.project.lifecycle) {

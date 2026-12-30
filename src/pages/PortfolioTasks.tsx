@@ -74,7 +74,7 @@ export function PortfolioTasks({ revision }: { revision?: string }) {
       case 'mine':return t.mine;
       case 'today':return open && !!t.dueDate && t.dueDate<=today;
       case 'late':return isTaskOverdue(t,today);
-      case 'active':return t.status==='in_progress';
+      case 'active':return taskColumn(t.status)==='in_progress';
       case 'done':return t.status==='done';
       case 'archive':return t.status==='canceled';
       default:return true;
@@ -83,7 +83,7 @@ export function PortfolioTasks({ revision }: { revision?: string }) {
   const all = displayed.flatMap(group => group.tasks.map(task => ({ group, task })))
     .sort((a,b) => (a.task.dueDate || '9999').localeCompare(b.task.dueDate || '9999'));
   const rows=all.filter(r=>match(r.task,scope));
-  const underway=rows.filter(r=>r.task.status==='in_progress');
+  const underway=rows.filter(r=>taskColumn(r.task.status)==='in_progress');
   const destinations=displayed.filter(g=>g.canCreate);
   function create(g:Group){
     if(g.brand) navigate('/brand-tasks?new='+g.id.slice(5));
@@ -93,7 +93,7 @@ export function PortfolioTasks({ revision }: { revision?: string }) {
   const card = ({group, task}: typeof rows[number]) => <Link className={'task-kanban__card' + (group.brand?' brand-card':'')+(task.status==='done'?' is-complete':'') + (isTaskOverdue(task,today) ? ' is-overdue' : '')}
     key={JSON.stringify([group.id,task.id])} to={group.brand ? '/brand-tasks?entity=' + encodeURIComponent(task.id) : workspacePath(group.id, 'tasks', task.id)}
     draggable={!group.brand} onDragStart={event => {if (group.brand) return event.preventDefault(); event.dataTransfer.setData('text/plain',task.id); setDrag({group,task});}} onDragEnd={() => setDrag(null)}>
-    <strong>{task.title}</strong><small>{group.name} · {group.code}</small><small>{board && task.status === 'waiting' ? 'На паузе' : taskStatusLabel[task.status]} · {task.assigneeName || 'Без ответственного'}</small>
+    <strong>{task.title}</strong><small>{group.name} · {group.code}</small><small>{taskStatusLabel[task.status]} · {task.assigneeName || 'Без ответственного'}</small>
     <span className="task-kanban__date">{isTaskOverdue(task,today) ? 'Просрочено · ' : ''}{task.dueDate === today ? 'Сегодня' : task.dueDate ? formatDate(task.dueDate,true) : 'Указать срок'}</span>
   </Link>;
   return <section className="panel workspace-catalog task-hub"><header><div><h1>Все задачи</h1><Link className="text-button" to="/brand-tasks">Общие задачи ИКИОМА</Link></div>

@@ -4,6 +4,7 @@ import { Check, ChevronRight, ClipboardList, Kanban, Pencil, Plus, Search } from
 import { EntryCheck, normalized } from '../components/EntryCheck';
 import { Field, Modal, SectionHeader, StatusBadge } from '../components/Ui';
 import { useScheduleToday } from '../components/ProjectScheduleDates';
+import { taskColumn } from '../presentation/task-board';
 import { TaskKanban } from '../components/TaskKanban';
 import { isTaskClosed, isTaskOverdue } from '../domain/tasks';
 import type { ProjectTask, TaskPriority, TaskStatus } from '../entities/index';
@@ -183,12 +184,12 @@ export default function BrandTasks() {
         <div className="task-list">{visible.map(task => {
           const late = isTaskOverdue(task, today);
           return <button type="button" key={task.id} className={'task-row' + (late ? ' task-row--overdue' : '')} onClick={() => open(task.id)}>
-            <span className={'task-row__state task-row__state--' + task.status}>{task.status === 'done' ? <Check size={17}/> : <ClipboardList size={16}/>}</span>
+            <span className={'task-row__state task-row__state--' + taskColumn(task.status)}>{task.status === 'done' ? <Check size={17}/> : <ClipboardList size={16}/>}</span>
             <span className="task-row__main"><strong>{task.title}</strong><small>{data.directions.find(d=>d.id===task.directionId)?.name || 'Без проекта'} · {task.createdBy} · {formatDate(task.createdAt)}</small></span>
             <StatusBadge label={taskPriorityLabel[task.priority]} tone={task.priority === 'critical' ? 'danger' : task.priority === 'high' ? 'warning' : 'neutral'}/>
             <span className="task-row__person"><span><small>Ответственный</small><strong>{task.assigneeName || 'Не назначен'}</strong></span></span>
             <span className={'task-row__date' + (late ? ' task-row__date--danger' : '')}><small>{late ? 'Просрочено' : task.dueDate === today ? 'Сегодня' : 'Срок'}</small><strong>{due(task)}</strong></span>
-            <StatusBadge label={taskStatusLabel[task.status]} tone={task.status === 'done' ? 'positive' : task.status === 'in_progress' ? 'blue' : 'neutral'}/>
+            <StatusBadge label={taskStatusLabel[task.status]} tone={task.status === 'done' ? 'positive' : taskColumn(task.status) === 'in_progress' ? 'blue' : 'neutral'}/>
             <ChevronRight size={17}/>
           </button>;
         })}</div>}
@@ -233,8 +234,7 @@ export default function BrandTasks() {
         <div className="task-detail__actions">
           {canManage && <button className="button button--secondary" disabled={busy || conflict} onClick={() => setDraft(newDraft(selected))}><Pencil size={15}/>Изменить</button>}
           {!isTaskClosed(selected.status) && (canManage || selected.status !== 'review') && <>
-            {selected.status !== 'in_progress' && <button className="button button--primary" disabled={busy || conflict} onClick={() => change('in_progress')}>{selected.status === 'todo' ? 'Начать' : 'В работу'}</button>}
-            {selected.status === 'in_progress' && <button className="button button--secondary" disabled={busy || conflict} onClick={() => change('waiting')}>В ожидание</button>}
+            {taskColumn(selected.status) !== 'in_progress' && <button className="button button--primary" disabled={busy || conflict} onClick={() => change('in_progress')}>{selected.status === 'todo' ? 'Начать' : 'В работу'}</button>}
             {selected.status !== 'review' && <button className="button button--secondary" disabled={busy || conflict} onClick={() => change('review')}>На согласование</button>}
             {canManage && <button className="button button--primary" disabled={busy || conflict} onClick={() => change('done')}><Check size={16}/>Завершить</button>}
             {canManage && <button className="button button--ghost" disabled={busy || conflict} onClick={() => change('canceled')}>Отменить задачу</button>}

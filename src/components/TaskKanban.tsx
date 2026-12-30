@@ -30,7 +30,7 @@ export function TaskKanban({ tasks, stages, today, onOpen, onMove, projectCode, 
                 <span className={`task-kanban__priority task-kanban__priority--${task.priority}`}>{taskPriorityLabel[task.priority]}</span>
                 {projectCode && <small className="task-kanban__project">{projectCode}</small>}
                 <small>{task.assigneeName || 'Ответственный не назначен'}</small>
-                {task.status === 'waiting' && <span className="task-kanban__blocker">На паузе{task.blockerReason && ' · ' + task.blockerReason}</span>}
+                {task.status === 'waiting' && task.blockerReason && <span className="task-kanban__blocker">{task.blockerReason}</span>}
                 <span className="task-kanban__date"><CalendarClock size={13} /> {task.dueDate ? <>{overdue ? 'Просрочено · ' : task.dueDate === today ? 'Сегодня · ' : 'До '}{formatDate(task.dueDate, true)}</> : 'Указать срок'}</span>
                 {task.reviewerId && <small className="task-kanban__reviewer"><ShieldCheck size={13} /> Проверяет {task.reviewerName || 'назначенный сотрудник'}</small>}
                 {task.status === 'done' && task.completionNote && <small className="task-kanban__result">{task.completionNote}</small>}

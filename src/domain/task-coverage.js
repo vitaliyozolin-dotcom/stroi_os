@@ -11,7 +11,7 @@ export function stageCoverage(stages = [], tasks = []) {
   return stages.filter(s => s.status !== 'accepted').map(s => {
     const linked = active.filter(t => t.stageId === s.id);
     return { id:s.id, name:s.name, status:s.status, end:s.forecastEnd || s.planEnd || '',
-      missing: !linked.length, current:linked.filter(t=>t.status==='in_progress').length,
+      missing: !linked.length, current:linked.filter(t=>t.status==='in_progress'||t.status==='waiting').length,
       pending:linked.filter(t=>t.status==='todo').length };
   }).sort((a,b)=>Number(b.status==='in_progress')-Number(a.status==='in_progress'));
 }

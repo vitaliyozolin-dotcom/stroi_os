@@ -13,7 +13,7 @@ export const stageStatusLabel: Record<StageStatus, string> = {
 export const taskStatusLabel: Record<TaskStatus, string> = {
   todo: 'К выполнению',
   in_progress: 'В работе',
-  waiting: 'Ожидание',
+  waiting: 'В работе',
   review: 'На согласовании',
   done: 'Выполнена',
   canceled: 'Отменена',

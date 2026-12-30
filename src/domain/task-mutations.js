@@ -38,11 +38,12 @@ export const addTaskComment = (
 export const changeTaskStatus = (state, input, context) => {
   const task = state.tasks.find((item) => item.id === input.taskId);
   if (!task) throw new Error('task_not_found');
+  if (input.status === 'waiting') throw new Error('retired_task_status');
   const historyKind = input.source === 'telegram' ? (input.status === 'done' ? 'completed' : 'status') : input.status === 'done' ? 'completed' : task.status === 'done' ? 'reopened' : 'status';
   const updated = {
     ...task,
     ...(input.extra && Object.hasOwn(input.extra, 'completionNote') ? { completionNote: input.extra.completionNote } : {}),
-    ...(input.extra && Object.hasOwn(input.extra, 'blockerReason') ? { blockerReason: input.extra.blockerReason } : {}),
+    ...(task.status !== 'waiting' && input.extra && Object.hasOwn(input.extra, 'blockerReason') ? { blockerReason: input.extra.blockerReason } : {}),
     status: input.status,
     updatedAt: context.timestamp,
     completedAt: input.status === 'done' ? context.timestamp : input.source === 'telegram' || input.status === 'canceled' ? task.completedAt : undefined,
@@ -50,7 +51,7 @@ export const changeTaskStatus = (state, input, context) => {
   };
   const summary = `${input.text}: «${task.title}»`;
   return {
-    patch: { tasks: state.tasks.map((item) => item.id === task.id ? updated : item) }, event: event(context, summary, input.status === 'done' ? 'positive' : input.status === 'waiting' ? 'warning' : 'neutral'),
+    patch: { tasks: state.tasks.map((item) => item.id === task.id ? updated : item) }, event: event(context, summary, input.status === 'done' ? 'positive' : 'neutral'),
     action: 'task_status_changed',
     summary,
   };
