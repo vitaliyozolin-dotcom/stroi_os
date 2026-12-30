@@ -30,7 +30,7 @@ test('training is accessible from the employee profile without an overview banne
 test('feedback is available independently of training and submits the chosen workspace section', () => {
   const help = source('src/components/HelpCenter.tsx');
 
-  assert.match(help, /aria-label="Правки разработчику"[^>]*onClick=\{openFeedback\}/);
+  assert.match(help, /aria-label="Предложения разработчику"[^>]*onClick=\{openFeedback\}/);
   assert.match(help, /select value=\{feedback\.page\}/);
   assert.match(help, /JSON\.stringify\(\{ projectId, \.\.\.feedback \}\)/);
   assert.equal(pageLabel('overview'), 'Главная');
@@ -48,7 +48,7 @@ test('management feedback floats outside the header with mobile navigation clear
   const mobile = source('src/mobile-app.css');
   assert.match(app, /role === 'management' && <HelpCenter/);
   assert.doesNotMatch(app + help + source('src/variant-a.css'), /feedback-slot/);
-  assert.match(help, /<div className="help-fab-wrap">[\s\S]*?<span>Правки<\/span>/);
+  assert.match(help, /<div className="help-fab-wrap">[\s\S]*?<span>Предложения<\/span>/);
   const desktop = source('src/styles.css');
   assert.match(desktop, /\.help-fab-wrap\s*\{[^}]*position:\s*fixed/);
   assert.match(desktop, /:has\(> \.help-fab-wrap\) \.page-container\s*\{[^}]*padding-right:[^}]*var\(--feedback-width\)/);
