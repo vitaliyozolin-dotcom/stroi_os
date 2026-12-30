@@ -156,6 +156,7 @@ test('PostgreSQL brand tasks stay independent of objects, preserve history and e
     assert.equal((await call('foreman', { ...move, id: other.id, status: 'in_progress' })).status, 404);
     assert.equal((await call('foreman', { ...task, revision: 1 })).status, 403);
     assert.equal((await call('foreman', { ...move, status: 'done' })).status, 403);
+    assert.equal((await call('owner', { ...move, status: 'waiting' })).status, 400);
     assert.equal((await call('owner', { ...move, status: '__proto__' })).status, 400);
     assert.equal((await call('owner', { ...comment, text: ' ' })).status, 400);
     const annotated = (await ok(call('foreman', comment))).task;

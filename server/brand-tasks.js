@@ -10,7 +10,7 @@ const denied = () => error('Нет доступа к общим задачам.'
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const validText = (value, limit) => typeof value === 'string' && value.length <= limit && !value.includes('\0');
 const statuses = {
-  todo: 'К выполнению', in_progress: 'В работе', waiting: 'Ожидание',
+  todo: 'К выполнению', in_progress: 'В работе',
   review: 'На согласовании', done: 'Выполнена', canceled: 'Отменена',
 };
 
@@ -145,9 +145,9 @@ export async function brandTasks(request, env, records, readJson) {
   } else {
     const { status } = body;
     if (typeof status !== 'string' || !Object.hasOwn(statuses, status) || previous.status === status) return error('Проверьте статус задачи.');
-    if (!actor.canManage && (['canceled', 'done', 'review'].includes(previous.status) || !['in_progress','waiting','review'].includes(status))) return denied();
+    if (!actor.canManage && (['canceled', 'done', 'review'].includes(previous.status) || !['in_progress','review'].includes(status))) return denied();
     task = changeTaskStatus({ tasks: [previous] }, {
-      taskId: previous.id, status, text: statuses[previous.status] + ' → ' + statuses[status],
+      taskId: previous.id, status, text: (previous.status === 'waiting' ? 'В работе' : statuses[previous.status]) + ' → ' + statuses[status],
     }, context).patch.tasks[0];
   }
 

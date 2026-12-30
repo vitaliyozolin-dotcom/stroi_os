@@ -285,7 +285,7 @@ export const createTelegramWriteActions = ({
     let { user } = access;
     let task = (snapshot.state.tasks ?? []).find((item) => item.id === taskId);
     if (!task || (user.role !== 'management' && task.assigneeId !== user.id)) throw new Error('action_denied');
-    const status = ({ ip: 'in_progress', review: 'review', wait: 'waiting', done: 'done' })[action];
+    const status = ({ ip: 'in_progress', review: 'review', done: 'done' })[action];
     if (!status || (status === 'done' && user.role !== 'management')) throw new Error('action_denied');
     const now = new Date().toISOString();
     let statusChanged = false;
@@ -312,7 +312,7 @@ export const createTelegramWriteActions = ({
     const actionCommitted = statusChanged || (committedTask.history ?? []).some((event) => event.sourceTelegramCallbackId === callback.id);
     if (actionCommitted && committedTask.status === status) {
       const recoveryEvents = mutation.state.settings?.notifications?.events?.taskAssigned
-        && ['waiting', 'review', 'done'].includes(status)
+        && ['review', 'done'].includes(status)
         ? [notificationEvent(`Задача: «${committedTask.title}» → ${taskStatusLabel(status)}`, 'tasks', committedTask.id, committedTask.assigneeId)]
         : [];
       await dispatchNotifications(

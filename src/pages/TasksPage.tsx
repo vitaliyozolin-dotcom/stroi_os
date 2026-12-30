@@ -14,7 +14,6 @@ import {
   Check,
   CheckCircle2,
   ChevronRight,
-  CirclePause,
   ClipboardList,
   Clock3,
   History,
@@ -41,7 +40,7 @@ import { formatDate, formatDateTime } from '../presentation/formatting';
 import { taskPriorityLabel, taskStatusLabel } from '../presentation/status-labels';
 import { TaskCoverage } from '../components/TaskCoverage';
 import { stageCoverage, type Coverage } from '../domain/task-coverage.js';
-import { taskColumns, type TaskColumn } from '../presentation/task-board';
+import { taskColumn, taskColumns, type TaskColumn } from '../presentation/task-board';
 import type { StateChangeSink } from '../application';
 import { runtimeIdGenerator, systemClock } from '../infrastructure/runtime';
 import type {
@@ -65,8 +64,7 @@ const roleLabels: Record<UserRole, string> = { management: 'Управление
 
 const statusTone = (status: TaskStatus): 'neutral' | 'positive' | 'warning' | 'danger' | 'blue' => {
   if (status === 'done') return 'positive';
-  if (status === 'in_progress' || status === 'review') return 'blue';
-  if (status === 'waiting') return 'warning';
+  if (taskColumn(status) === 'in_progress' || status === 'review') return 'blue';
   if (status === 'canceled') return 'neutral';
   return 'neutral';
 };
@@ -328,7 +326,7 @@ export function TasksPage({
 
       <details className="compact-group"><summary>Сводка по задачам</summary>
       <section className="metric-grid">
-        <MetricCard label="Активные" value={String(openTasks.length)} detail={`${openTasks.filter(task => task.status === 'in_progress').length} сейчас в работе`} icon={ClipboardList} onClick={() => setScope('all')} />
+        <MetricCard label="Активные" value={String(openTasks.length)} detail={`${openTasks.filter(task => taskColumn(task.status) === 'in_progress').length} сейчас в работе`} icon={ClipboardList} onClick={() => setScope('all')} />
         <MetricCard label="Просрочены" value={String(overdueTasks.length)} detail={overdueTasks.length ? 'Нужна новая дата или действие' : 'Сроки под контролем'} icon={AlertTriangle} tone={overdueTasks.length ? 'warning' : 'default'} onClick={() => setScope('overdue')} />
         <MetricCard label="Сегодня и просрочено" value={String(todayTasks.length)} detail={`${todayTasks.filter(task => task.status === 'review').length} ожидают согласования`} icon={CalendarClock} onClick={() => setScope('today')} />
         <MetricCard label="На согласовании" value={String(reviewTasks.length)} detail="Ожидают приёмки результата" icon={ShieldCheck} onClick={() => setScope('review')} />
@@ -365,7 +363,7 @@ export function TasksPage({
                 const overdue = isTaskOverdue(task, todayKey);
                 return (
                   <button type="button" key={task.id} className={`task-row ${overdue ? 'task-row--overdue' : ''}`} onClick={() => { setSelectedId(task.id); setComment(''); setCompletionNote(task.completionNote ?? ''); }}>
-                    <span className={`task-row__state task-row__state--${task.status}`}>{task.status === 'done' ? <Check size={17} /> : task.status === 'waiting' ? <CirclePause size={17} /> : task.status === 'review' ? <ShieldCheck size={17} /> : task.status === 'in_progress' ? <Play size={16} /> : <ClipboardList size={16} />}</span>
+                    <span className={`task-row__state task-row__state--${taskColumn(task.status)}`}>{task.status === 'done' ? <Check size={17} /> : task.status === 'review' ? <ShieldCheck size={17} /> : taskColumn(task.status) === 'in_progress' ? <Play size={16} /> : <ClipboardList size={16} />}</span>
                     <span className="task-row__main"><strong>{task.title}</strong>{correction && !isTaskClosed(task.status) && <small>Взнос учтён · проверьте остальные пункты</small>}<small>{stage ? stage.name : 'Без этапа'}{task.rescheduleCount ? ` · переносов: ${task.rescheduleCount}` : ''}</small></span>
                     <StatusBadge label={taskPriorityLabel[task.priority]} tone={priorityTone(task.priority)} />
                     <span className="task-row__person"><i>{initials(task.assigneeName)}</i><span><small>{task.assigneeId?'Ответственный':'Нужен внутренний ответственный'}</small><strong>{task.assigneeName || 'Не указан'}</strong></span></span>
@@ -472,7 +470,7 @@ export function TasksPage({
               {relatedCheckpoint && <button type="button" onClick={() => { setSelectedId(null); onNavigate('quality', relatedCheckpoint.id); }}><ShieldCheck size={16} /><span><small>Проверка</small><strong>{relatedCheckpoint.title}</strong></span><ChevronRight size={16} /></button>}
             </div>}
 
-            {selected.blockerReason && <div className="task-blocker"><CirclePause size={18} /><span><strong>Задача в ожидании</strong><p>{selected.blockerReason}</p></span></div>}
+            {selected.blockerReason && <div className="task-blocker"><AlertTriangle size={18} /><span><strong>Ранее указанное препятствие</strong><p>{selected.blockerReason}</p></span></div>}
             {selected.completionNote && <div className="task-result"><CheckCircle2 size={18} /><span><strong>Результат выполнения</strong><p>{selected.completionNote}</p></span></div>}
 
             {statusPaymentPreview && <section><p className="muted">{statusPaymentAction === 'done' ? 'Если закрыть задачу сегодня:' : 'Если открыть задачу повторно:'}</p><SchedulePaymentImpact before={state} preview={statusPaymentPreview} role={role} today={todayKey} /></section>}
@@ -480,9 +478,7 @@ export function TasksPage({
             <div className="task-detail__actions">
               {role === 'management' && <button type="button" className="button button--secondary" onClick={() => openEdit(selected)}><Pencil size={16} /> Редактировать</button>}
               {selected.status === 'todo' && <button type="button" className="button button--primary" onClick={() => changeStatus(selected, 'in_progress', 'Задача взята в работу')}><Play size={16} /> Начать</button>}
-              {selected.status === 'in_progress' && <button type="button" className="button button--secondary" disabled={!comment.trim()} onClick={() => changeStatus(selected, 'waiting', `Задача поставлена в ожидание: ${comment.trim()}`, { blockerReason: comment.trim() })}><CirclePause size={16} /> В ожидание</button>}
               {['todo', 'in_progress', 'waiting'].includes(selected.status) && <button type="button" className="button button--primary" onClick={() => changeStatus(selected, selected.reviewerId ? 'review' : 'done', selected.reviewerId ? 'Результат отправлен на согласование' : 'Задача выполнена', { completionNote: completionNote.trim() || undefined, blockerReason: undefined })}><ShieldCheck size={16} /> {selected.reviewerId ? 'На согласование' : 'Готово'}</button>}
-              {selected.status === 'waiting' && <button type="button" className="button button--primary" onClick={() => changeStatus(selected, 'in_progress', 'Работа по задаче возобновлена', { blockerReason: undefined })}><Play size={16} /> Возобновить</button>}
               {selected.status === 'review' && <button type="button" className="button button--secondary" onClick={() => changeStatus(selected, 'in_progress', 'Задача возвращена в работу')}><RotateCcw size={16} /> Вернуть в работу</button>}
               {selected.status === 'done' && role === 'management' && <button type="button" className="button button--secondary" onClick={() => changeStatus(selected, 'in_progress', 'Задача открыта повторно', { completionNote: undefined })}><RotateCcw size={16} /> Открыть снова</button>}
             </div>

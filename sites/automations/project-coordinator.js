@@ -18,10 +18,10 @@ export const buildMeetingBrief = (state, { userId, management = false, today = n
   const tasks = (state.tasks ?? []).filter(task => active(task.status))
     .filter(task => management || task.assigneeId === userId)
     .sort((a, b) => {
-      const score = t => Number(Boolean(t.blocker) || t.status === 'waiting') * 4 + Number(Boolean(t.dueDate) && t.dueDate < today) * 3 + Number(t.priority === 'high');
+      const score = t => Number(Boolean(t.blocker)) * 4 + Number(Boolean(t.dueDate) && t.dueDate < today) * 3 + Number(t.priority === 'high');
       return score(b) - score(a) || (a.dueDate || '9999').localeCompare(b.dueDate || '9999');
     });
-  const rows = tasks.slice(0, limit).map(task => `${state.project?.code || 'Объект'} · ${cleanText(task.assigneeName) || 'Ответственный не назначен'} — ${cleanText(task.title)} — ${task.dueDate || 'срок не определён'}${task.dueDate && task.dueDate < today ? ' · просрочено' : task.status === 'waiting' ? ' · ожидание' : ''}`);
+  const rows = tasks.slice(0, limit).map(task => `${state.project?.code || 'Объект'} · ${cleanText(task.assigneeName) || 'Ответственный не назначен'} — ${cleanText(task.title)} — ${task.dueDate || 'срок не определён'}${task.dueDate && task.dueDate < today ? ' · просрочено' : ''}`);
   return { rows, remaining: Math.max(0, tasks.length - rows.length) };
 };
 

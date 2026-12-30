@@ -118,7 +118,7 @@ export const createTaskUseCases = (repository, context, channel = 'web') => {
   status: (input) => execute(state => {
    const task = currentTask(state, input.taskId, input.expected);
    if (channel === 'telegram' && ((input.callbackId && (task.history ?? []).some(event => event.sourceTelegramCallbackId === input.callbackId)) || task.status === input.status)) return null;
-   if (!['todo', 'in_progress', 'waiting', 'review', 'done', 'canceled'].includes(input.status)) throw new Error('Неизвестный статус задачи.');
+   if (!['todo', 'in_progress', 'review', 'done', 'canceled'].includes(input.status)) throw new Error('Неизвестный статус задачи.');
    if (input.status === 'done' && (channel === 'telegram' || task.reviewerId) && context.identity.role !== 'management') throw new Error('Задача требует отдельной приёмки управления.');
    return changeTaskStatus(state, { ...input, source: channel }, { actor: context.identity.name, timestamp: context.clock.now(), nextId: prefix => context.ids.next(prefix) });
   }),

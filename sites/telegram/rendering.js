@@ -95,7 +95,7 @@ export const telegramHelp = (role = 'foreman') => [
 export const taskStatusLabel = (status) => ({
   todo: 'к выполнению',
   in_progress: 'в работе',
-  waiting: 'ожидает',
+  waiting: 'в работе',
   review: 'на проверке',
   done: 'выполнено',
   canceled: 'отменено',
@@ -117,12 +117,10 @@ export const taskActionMarkup = (projectId, taskId, role) => {
       ? [[
         { text: 'В работу', callback_data: `ts|${actionKey}|ip` },
         { text: 'Выполнено', callback_data: `ts|${actionKey}|done` },
-        { text: 'Есть проблема', callback_data: `ts|${actionKey}|wait` },
       ]]
       : [[
         { text: 'Принял', callback_data: `ts|${actionKey}|ip` },
         { text: 'На проверку', callback_data: `ts|${actionKey}|review` },
-        { text: 'Есть проблема', callback_data: `ts|${actionKey}|wait` },
       ]],
   };
 };

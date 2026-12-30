@@ -5,7 +5,7 @@ import { missingQualityShots } from '../automations/project-coordinator.js';
 
 const notificationStatusLabels = {
   ordered: 'заказано', in_transit: 'в пути', delivered: 'доставлено', accepted: 'принято',
-  blocked: 'заблокировано', rework: 'доработка', waiting: 'ожидает', review: 'на проверке', done: 'выполнено',
+  blocked: 'заблокировано', rework: 'доработка', review: 'на проверке', done: 'выполнено',
 };
 
 export const notificationEvent = (text, page, entityId, recipientId) => ({ text, page, entityId, recipientId });
@@ -61,7 +61,7 @@ export const notificationEvents = (previous, next, today = new Date().toISOStrin
     }
     if (enabled.taskAssigned && (!before || before.assigneeId !== item.assigneeId)) events.push(notificationEvent(`Задача: «${item.title}» → ${item.assigneeName}, срок ${item.dueDate}`, 'tasks', item.id, item.assigneeId));
     if (enabled.taskAssigned && before && before.dueDate !== item.dueDate) events.push(notificationEvent(`Срок задачи «${item.title}» перенесён: ${before.dueDate} → ${item.dueDate}`, 'tasks', item.id, item.assigneeId));
-    if (enabled.taskAssigned && before && before.status !== item.status && ['waiting', 'review', 'done'].includes(item.status)) events.push(notificationEvent(`Задача: «${item.title}» → ${notificationStatusLabels[item.status] ?? item.status}`, 'tasks', item.id, item.assigneeId));
+    if (enabled.taskAssigned && before && before.status !== item.status && ['review', 'done'].includes(item.status)) events.push(notificationEvent(`Задача: «${item.title}» → ${notificationStatusLabels[item.status] ?? item.status}`, 'tasks', item.id, item.assigneeId));
     if (enabled.taskOverdue && item.dueDate < today && !['done', 'canceled'].includes(item.status) && (!before || before.dueDate >= today || ['done', 'canceled'].includes(before.status))) events.push(notificationEvent(`Просрочена задача: «${item.title}», ответственный ${item.assigneeName}`, 'tasks', item.id, item.assigneeId));
   }
   const beforeDocuments = new Map((previous.documents ?? []).map((item) => [item.id, item]));
