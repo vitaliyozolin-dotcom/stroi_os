@@ -74,7 +74,7 @@ export function ScheduleWorkList(props: ScheduleWorkViewProps) {
         {props.showTasks && <ScheduleTaskList tasks={linkedStageTasks(props.tasks, row.stage.id)} onOpenTask={props.onOpenTask} />}
       </div>
       <div className="schedule-work-list__dates"><span><small>{row.basis}</small><strong>{row.end ? formatDate(row.end, true) : 'Не указано'}</strong></span>
-        {props.compare && <span><small>План 0</small><strong>{row.stage.baseline?.end ? formatDate(row.stage.baseline.end, true) : 'Не зафиксирован'}</strong></span>}
+        {props.compare && <span><small>Исходный план</small><strong>{row.stage.baseline?.end ? formatDate(row.stage.baseline.end, true) : 'Не зафиксирован'}</strong></span>}
         {row.duration && <small>{row.duration}</small>}
       </div>
       <div><ScheduleDeviation row={row} /><ScheduleFloat row={row} /></div>

@@ -1,3 +1,4 @@
+import { TaskDescription, TaskEventText } from '../components/TaskText';
 import { displayCode } from '../domain/task-coverage.js';
 import { WorkCalendar } from '../components/WorkCalendar';
 import { EntryCheck, normalized, useQuickEntry } from '../components/EntryCheck';
@@ -404,7 +405,7 @@ export function TasksPage({
             <Field label="Задача" hint="Начните с действия. Например, «Принять фундамент по акту»."><input required value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} placeholder="Что должно быть сделано и проверено" /></Field>
             {!editingId && normalized(form.title) && <EntryCheck identity={JSON.stringify([form.title,form.dueDate,form.assigneeId,form.stageId])}
               matches={visibleTasks.filter(x=>normalized(x.title)===normalized(form.title)).map(x=>[x.title,x.assigneeName,formatDate(x.dueDate),taskStatusLabel[x.status]].join(' · '))}/>}
-            <Field label="Описание / ожидаемый результат"><textarea rows={3} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder="Критерий готовности, документы или фото" /></Field>
+            <Field label="Описание и ожидаемый результат"><textarea rows={3} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder="Критерий готовности, документы или фото" /></Field>
             <div className="form-grid">
               <Field label="Ответственный"><select required value={form.assigneeId} onChange={(event) => setForm({ ...form, assigneeId: event.target.value })}><option value="">Выберите</option>{internalUsers.map((user) => <option value={user.id} key={user.id}>{user.name}</option>)}</select></Field>
               <Field label="Проверяет"><select value={form.reviewerId} onChange={(event) => setForm({ ...form, reviewerId: event.target.value })}><option value="">Без отдельной проверки</option>{internalUsers.map((user) => <option value={user.id} key={user.id}>{user.name}</option>)}</select></Field>
@@ -414,7 +415,7 @@ export function TasksPage({
             <details className="task-form-links" open={Boolean(editingTask || form.stageId || form.counterpartyId || form.procurementItemId || form.checkpointId) || undefined}>
               <summary><strong><Link2 size={16} /> Связать с работой</strong></summary>
               <div className="form-grid">
-                {editingTask && <><Field label="План 0 · исходный срок"><input disabled={Boolean(taskBaselineEnd(editingTask))} type="date" value={form.baselineEnd} onChange={(event) => setForm({ ...form, baselineEnd: event.target.value })} /></Field>{!taskBaselineEnd(editingTask) && form.baselineEnd && <Field label="Источник первоначального срока"><input required value={form.baselineNote} onChange={(event) => setForm({ ...form, baselineNote: event.target.value })} /></Field>}<Field label="Причина изменения действующего плана"><input required={editingTask.dueDate !== form.dueDate || (editingTask.plannedStart || '') !== form.plannedStart} value={form.reason} onChange={(event) => setForm({ ...form, reason: event.target.value })} /></Field></>}
+                {editingTask && <><Field label="Первоначальный срок"><input disabled={Boolean(taskBaselineEnd(editingTask))} type="date" value={form.baselineEnd} onChange={(event) => setForm({ ...form, baselineEnd: event.target.value })} /></Field>{!taskBaselineEnd(editingTask) && form.baselineEnd && <Field label="Источник первоначального срока"><input required value={form.baselineNote} onChange={(event) => setForm({ ...form, baselineNote: event.target.value })} /></Field>}<Field label="Причина изменения действующего плана"><input required={editingTask.dueDate !== form.dueDate || (editingTask.plannedStart || '') !== form.plannedStart} value={form.reason} onChange={(event) => setForm({ ...form, reason: event.target.value })} /></Field></>}
               <Field label="Этап"><select value={form.stageId} onChange={(event) => setForm({ ...form, stageId: event.target.value, procurementItemId: '', checkpointId: '' })}><option value="">Без этапа</option>{state.stages.map((stage) => <option value={stage.id} key={stage.id}>{stage.order}. {stage.name}</option>)}</select></Field>
                 <Field label="Контрагент"><select value={form.counterpartyId} onChange={(event) => setForm({ ...form, counterpartyId: event.target.value })}><option value="">Без контрагента</option>{state.counterparties.filter((item) => item.type !== 'client').map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select></Field>
                 <Field label="Закупка"><select value={form.procurementItemId} onChange={(event) => setForm({ ...form, procurementItemId: event.target.value })}><option value="">Без закупки</option>{state.procurement.filter((item) => !form.stageId || item.stageId === form.stageId).map((item) => <option value={item.id} key={item.id}>{item.item}</option>)}</select></Field>
@@ -438,31 +439,35 @@ export function TasksPage({
       </Modal>}
       {selected && !move && (
         <Modal wide title={selected.title} subtitle={`${displayCode(state.project)} · создана ${formatDateTime(selected.createdAt)}`} onClose={closeTask}>
-          <div className="task-detail">
+          <div className="task-detail project-task-detail">
             {taskError && <p role="alert" className="danger-text">{taskError}</p>}
             {state.financeLedger?.receiptCorrections?.filter(c=>c.taskId===selected.id).map(c=><p key={c.duplicateId} className="ledger-note">Сверка поступления записана. {c.reason} Не дублируйте платёж. Перед закрытием проверьте остальные пункты задачи.</p>)}
             <div className="task-detail__summary">
               <div><small>Статус</small><StatusBadge label={taskStatusLabel[selected.status]} tone={statusTone(selected.status)} /></div>
               <div><small>Ответственный</small><strong>{selected.assigneeName || 'Не указан'}</strong>
+              </div>
+              <div><small>Срок</small><strong className={isTaskOverdue(selected, todayKey) ? 'danger-text' : ''}>{formatDate(selected.dueDate, true)}</strong></div>
+            </div>
                 {role==='management' && !selected.assigneeId && !isTaskClosed(selected.status) &&
-                  <><button type="button" className="text-button" onClick={()=>openEdit(selected)}>Привязать сотрудника</button>
+                  <div className="task-assignment"><button type="button" className="text-button" onClick={()=>openEdit(selected)}>Назначить сотрудника</button>
                   <button type="button" className="text-button" onClick={()=>{
                     closeTask(); openCreate();
                     setForm({...emptyForm(intakeId), title:('Контроль · '+selected.title).slice(0,120), stageId:selected.stageId || '',
                       dueDate:selected.dueDate || todayKey, priority:selected.priority,
                       description:'Исполнитель: '+(selected.assigneeName || 'не указан')+'\nЗадача: '+selected.title+'\n'+selected.id});
-                  }}>Создать задачу контроля</button></>}
-              </div>
-              <div><small>Срок</small><strong className={isTaskOverdue(selected, todayKey) ? 'danger-text' : ''}>{formatDate(selected.dueDate, true)}</strong></div>
-              <div><small>План 0 · исходный срок</small><strong>{taskBaselineEnd(selected) ? formatDate(taskBaselineEnd(selected)!, true) : 'Не сохранён'}</strong><small>{selected.baseline?.note || (selected.originalDueDate ? 'Сохранённый исходный срок' : 'Можно восстановить по документу')}</small></div>
-              <div><small>Перенос относительно Плана 0</small><strong>{planShiftLabel(planDays(selected.dueDate, taskBaselineEnd(selected)))}</strong></div>
-              <div><small>{selected.status === 'done' ? 'Факт к Плану 0' : 'После исходного срока'}</small><strong>{selected.status === 'canceled' ? 'Задача отменена' : selected.status === 'done' && !selected.completedAt ? 'Дата факта не сохранена' : taskBaselineDelay(selected) !== null ? `${taskBaselineDelay(selected)} дн.` : 'Нет оценки'}</strong></div>
-              <div><small>Плановое начало · План 0 / текущее</small><strong>{selected.baseline?.start ? formatDate(selected.baseline.start) : '—'} / {selected.plannedStart ? formatDate(selected.plannedStart) : '—'}</strong></div>
-              <div><small>Переносы</small><strong>{selected.rescheduleCount}</strong></div>
+                  }}>Создать задачу контроля</button></div>}
+
+            {selected.description && <TaskDescription text={selected.description}/>}
+            <details className="task-plan"><summary>Сроки и переносы</summary>
+              <div className="task-detail__summary">
+              <div><small>Первоначальный срок</small><strong>{taskBaselineEnd(selected) ? formatDate(taskBaselineEnd(selected)!, true) : 'Не сохранён'}</strong><small>{selected.baseline?.note || (selected.originalDueDate ? 'Сохранённый исходный срок' : 'Можно восстановить по документу')}</small></div>
+              <div><small>Изменение срока</small><strong>{planShiftLabel(planDays(selected.dueDate, taskBaselineEnd(selected)))}</strong></div>
+              <div><small>{selected.status === 'done' ? 'Отклонение от плана' : 'После исходного срока'}</small><strong>{selected.status === 'canceled' ? 'Задача отменена' : selected.status === 'done' && !selected.completedAt ? 'Дата выполнения не указана' : taskBaselineDelay(selected) !== null ? `${taskBaselineDelay(selected)} дн.` : 'Нет оценки'}</strong></div>
+              <div><small>Начало по плану / сейчас</small><strong>{selected.baseline?.start ? formatDate(selected.baseline.start) : '—'} / {selected.plannedStart ? formatDate(selected.plannedStart) : '—'}</strong></div>
+              <div><small>Количество переносов</small><strong>{selected.rescheduleCount}</strong></div>
             </div>
 
-            {selected.description && <section className="task-detail__description"><small>Ожидаемый результат</small><p>{selected.description}</p></section>}
-
+            </details>
             {(relatedStage || relatedCounterparty || relatedProcurement || relatedCheckpoint) && <div className="task-related">
               {relatedStage && <button type="button" onClick={() => { setSelectedId(null); onNavigate('schedule', relatedStage.id); }}><CalendarClock size={16} /><span><small>Этап</small><strong>{relatedStage.name}</strong></span><ChevronRight size={16} /></button>}
               {relatedCounterparty && <button type="button" onClick={() => { setSelectedId(null); onNavigate('counterparties', relatedCounterparty.id); }}><UserRound size={16} /><span><small>Контрагент</small><strong>{relatedCounterparty.name}</strong></span><ChevronRight size={16} /></button>}
@@ -474,7 +479,7 @@ export function TasksPage({
             {selected.completionNote && <div className="task-result"><CheckCircle2 size={18} /><span><strong>Результат выполнения</strong><p>{selected.completionNote}</p></span></div>}
 
             {statusPaymentPreview && <section><p className="muted">{statusPaymentAction === 'done' ? 'Если закрыть задачу сегодня:' : 'Если открыть задачу повторно:'}</p><SchedulePaymentImpact before={state} preview={statusPaymentPreview} role={role} today={todayKey} /></section>}
-            {!['done', 'canceled'].includes(selected.status) && <Field label="Комментарий к выполнению (необязательно)"><input maxLength={3000} value={completionNote} onChange={event => setCompletionNote(event.target.value)} /></Field>}
+            {!['done', 'canceled'].includes(selected.status) && <Field label="Итог работы (необязательно)"><input maxLength={3000} value={completionNote} onChange={event => setCompletionNote(event.target.value)} /></Field>}
             <div className="task-detail__actions">
               {role === 'management' && <button type="button" className="button button--secondary" onClick={() => openEdit(selected)}><Pencil size={16} /> Редактировать</button>}
               {selected.status === 'todo' && <button type="button" className="button button--primary" onClick={() => changeStatus(selected, 'in_progress', 'Задача взята в работу')}><Play size={16} /> Начать</button>}
@@ -488,14 +493,14 @@ export function TasksPage({
             {selected.planHistory?.length ? <div className="baseline-history"><strong>Переносы плана</strong>{selected.planHistory.slice(-5).reverse().map((h, i) => <p key={i}>{h.before || '—'} → {h.after || '—'} · {h.reason}<small>{h.actor} · {formatDate(h.at.slice(0, 10))}</small></p>)}</div> : null}
             <div className="task-history-layout">
               <section>
-                <SectionHeader eyebrow="Аудит" title="История задачи" action={<History size={18} />} />
+                <SectionHeader title="История задачи" action={<History size={18} />} />
                 <div className="task-history">
-                  {selected.history.map((event) => <article key={event.id}><span className={`task-history__marker task-history__marker--${event.kind}`} /> <div><strong>{event.text}</strong><p>{event.actor} · {formatDateTime(event.timestamp)}</p></div></article>)}
+                  {selected.history.map((event) => <article key={event.id}><span className={`task-history__marker task-history__marker--${event.kind}`} /> <div><TaskEventText text={event.text} kind={event.kind}/><p>{event.actor} · {formatDateTime(event.timestamp)}</p></div></article>)}
                 </div>
               </section>
               <section>
-                <SectionHeader eyebrow="Команда" title="Комментарий" action={<MessageSquare size={18} />} />
-                <form className="task-comment-form" onSubmit={addComment}><textarea rows={4} value={comment} onChange={(event) => setComment(event.target.value)} placeholder="Факт, препятствие, договорённость или следующий шаг" /><button type="submit" className="button button--secondary" disabled={!comment.trim()}>Добавить в историю</button></form>
+                <SectionHeader title="Комментарий" action={<MessageSquare size={18} />} />
+                <form className="task-comment-form" onSubmit={addComment}><textarea rows={4} value={comment} onChange={(event) => setComment(event.target.value)} placeholder="Что важно учесть" /><button type="submit" className="button button--secondary" disabled={!comment.trim()}>Добавить комментарий</button></form>
               </section>
             </div>
           </div>

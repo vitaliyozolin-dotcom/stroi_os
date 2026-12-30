@@ -1,3 +1,4 @@
+import { TaskDescription, TaskEventText } from '../components/TaskText';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router';
 import { Check, ChevronRight, ClipboardList, Kanban, Pencil, Plus, Search } from 'lucide-react';
@@ -229,7 +230,7 @@ export default function BrandTasks() {
           <div><small>Срок</small><strong className={isTaskOverdue(selected,today) ? 'danger-text' : ''}>{due(selected)}</strong></div>
           <div><small>Приоритет</small><strong>{taskPriorityLabel[selected.priority]}</strong></div>
         </div>
-        {selected.description && <div className="task-detail__description"><p>{selected.description}</p></div>}
+        {selected.description && <TaskDescription text={selected.description}/>}
         {error}
         <div className="task-detail__actions">
           {canManage && <button className="button button--secondary" disabled={busy || conflict} onClick={() => setDraft(newDraft(selected))}><Pencil size={15}/>Изменить</button>}
@@ -243,7 +244,7 @@ export default function BrandTasks() {
         </div>
         <div className="task-history-layout">
           <section><SectionHeader title="История задачи"/><div className="task-history">
-            {selected.history.map(event => <article key={event.id}><span className={'task-history__marker task-history__marker--' + event.kind}/><div><strong>{event.text}</strong><p>{event.actor} · {formatDateTime(event.timestamp)}</p></div></article>)}
+            {selected.history.map(event => <article key={event.id}><span className={'task-history__marker task-history__marker--' + event.kind}/><div><TaskEventText text={event.text} kind={event.kind}/><p>{event.actor} · {formatDateTime(event.timestamp)}</p></div></article>)}
           </div></section>
           <section><SectionHeader title="Комментарий"/>
             <form className="task-comment-form" onSubmit={e => { e.preventDefault(); void submit({ action: 'comment', id: selected.id, revision: selected.revision, text: note }); }}>

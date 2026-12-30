@@ -17,7 +17,7 @@ export function ScheduleKanban(props: ScheduleWorkViewProps) {
         <small className="schedule-stage-owner">{row.stage.responsible || 'Ответственный не назначен'}</small>
         <ScheduleDependencies row={row} /><ScheduleWorkProgress value={row.stage.progress} />
         <div className="schedule-kanban__date"><span>{row.basis}</span><strong>{row.end ? formatDate(row.end) : 'Не указано'}</strong></div>
-        {props.compare && <div className="schedule-kanban__date schedule-kanban__date--baseline"><span>План 0</span><strong>{row.stage.baseline?.end ? formatDate(row.stage.baseline.end) : 'Не зафиксирован'}</strong></div>}
+        {props.compare && <div className="schedule-kanban__date schedule-kanban__date--baseline"><span>Исходный план</span><strong>{row.stage.baseline?.end ? formatDate(row.stage.baseline.end) : 'Не зафиксирован'}</strong></div>}
         <ScheduleDeviation row={row} /><ScheduleFloat row={row} />
         {props.showTasks && <ScheduleTaskList tasks={linkedStageTasks(props.tasks, row.stage.id)} onOpenTask={props.onOpenTask} />}
         <SchedulePaymentList payments={props.payments.filter(payment => payment.stageId === row.stage.id)} onOpen={props.onOpenFinance} />

@@ -604,7 +604,7 @@ export function CustomerOrdersPage({ state, session, onChange, onNavigate, onOpe
         </> : null}
 
         {tab === 'history' ? <>
-          <SectionHeader title="История связей заказа" eyebrow="Подтверждённые сервером изменения" />
+          <SectionHeader title="История связей заказа" />
           <p>Здесь сохраняются автор, время, основание и изменённые сведения. Подписанные договоры, утверждённые комплектации и решения остаются в своих разделах.</p>
           {relations.history.length ? <ol className="customer-orders__timeline">{[...relations.history].reverse().map(entry => <li key={entry.id}><strong>{entry.reason}</strong><small>{entry.by} · {formatDateTime(entry.at)}</small><small>{entry.sections.map(section => sectionLabels[section] ?? section).join(' · ')}</small>{entry.changes?.length ? <details><summary>Что изменилось</summary><div className="customer-orders__history-details">{entry.changes.map((change, index) => <ChangedRecord key={`${change.path}-${index}`} {...change} resolveName={recordId => recordMap.get(recordId)?.data.name ?? 'Связанная карточка'} />)}</div></details> : null}</li>)}</ol> : <EmptySection title="Подтверждённых изменений пока нет">История появится после первого сохранения связей заказа на сервере.</EmptySection>}
         </> : null}

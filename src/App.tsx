@@ -73,7 +73,7 @@ const fullNavigation: Array<{ id: PageId; label: string; icon: typeof LayoutDash
 ];
 
 const syncLabels: Record<SyncPhase, string> = {
-  loading: 'Подключаем базу',
+  loading: 'Загружаем данные',
   saved: 'Сохранено',
   saving: 'Сохраняем',
   offline: 'Нет синхронизации',
@@ -240,7 +240,7 @@ function App({offerTraining=false}:{offerTraining?:boolean} = {}) {
               className={`sync-chip sync-chip--${sync.phase}`}
               onClick={sync.phase === 'offline' ? retry : undefined}
               aria-label={sync.message ?? syncLabels[sync.phase]}
-              title={sync.message ?? `${syncLabels[sync.phase]} · ревизия ${sync.revision}`}
+              title={sync.message ?? `${syncLabels[sync.phase]}`}
             >
               {sync.phase === 'loading' || sync.phase === 'saving'
                 ? <LoaderCircle className="spin" size={17} />
@@ -249,7 +249,7 @@ function App({offerTraining=false}:{offerTraining?:boolean} = {}) {
                   : sync.phase === 'conflict'
                     ? <AlertTriangle size={17} />
                     : <Cloud size={17} />}
-              <span><strong>{syncLabels[sync.phase]}</strong><small>{sync.phase === 'offline' ? 'нажмите повторить' : `рев. ${sync.revision} · ${shortTime(sync.updatedAt)}`}</small></span>
+              <span><strong>{syncLabels[sync.phase]}</strong><small>{sync.phase === 'offline' ? 'нажмите повторить' : `${shortTime(sync.updatedAt)}`}</small></span>
               {sync.phase === 'offline' && <RefreshCw size={14} />}
             </button>
             {localCache.phase === 'failed' && (
@@ -297,7 +297,7 @@ function App({offerTraining=false}:{offerTraining?:boolean} = {}) {
             <span><AlertTriangle size={20} /></span>
             <div>
               <strong>{localCache.deferred ? 'Сверьте текущий черновик с сервером' : 'Версии проекта различаются'}</strong>
-              <p>Серверная версия: рев. {conflict.revision}, {conflict.updatedBy}, {shortTime(conflict.updatedAt)}. Выберите, какую версию оставить.</p>
+              <p>Сохранённая версия — {conflict.updatedBy}, {shortTime(conflict.updatedAt)}. Выберите, какую версию оставить.</p>
             </div>
             <div className="sync-conflict__actions">
               <button type="button" className="button button--secondary" onClick={useServerVersion}>Загрузить серверную</button>
@@ -352,7 +352,7 @@ function App({offerTraining=false}:{offerTraining?:boolean} = {}) {
       {role === 'management' && <HelpCenter
         open={trainingOpen}
         setOpen={setTrainingOpen}
-        key={state.project.id}
+        key={session.email}
         currentPage={page}
         pages={allowedPages(role)}
         onNavigate={navigate}

@@ -118,7 +118,7 @@ function ScheduleTimelineContent({ state, today, role, userId, actor, onSelect, 
           {role !== 'client' && <button type="button" className={`schedule-board__view${activeMode === 'tasks' ? ' is-active' : ''}`} aria-pressed={activeMode === 'tasks'} onClick={() => updatePreference('view', 'tasks')}><ListTodo size={16} /> Канбан задач</button>}
         </div>
         <div className="schedule-board__options">
-          <label className="schedule-board__check"><input type="checkbox" checked={compare} onChange={(event) => updatePreference('compare', event.target.checked)} /><span>План 0</span></label>
+          <label className="schedule-board__check"><input type="checkbox" checked={compare} onChange={(event) => updatePreference('compare', event.target.checked)} /><span>Исходный план</span></label>
           {role !== 'client' && <label className="schedule-board__check"><input type="checkbox" checked={showTasks} onChange={event => updatePreference('showTasks', event.target.checked)} /><span>Задачи</span></label>}
           {role === 'management' && <label className="schedule-board__check"><input type="checkbox" checked={preferences.showPayments} onChange={event => updatePreference('showPayments', event.target.checked)} /><span>Платежи</span></label>}
           {activeMode === 'gantt' && <button type="button" className="schedule-board__today" onClick={locateToday}><LocateFixed size={16} /> Сегодня</button>}
