@@ -6432,7 +6432,7 @@ p {
 
 /* Keep the feedback action out of the content and below menus and dialogs. */
 .app-shell:has(> .help-fab-wrap) {
-  --feedback-width: 56px;
+  --feedback-width: 98px;
   --feedback-right: max(16px, env(safe-area-inset-right));
 }
 

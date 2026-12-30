@@ -78,7 +78,7 @@
   .app-shell .sidebar { height: 100dvh; padding-top: calc(20px + env(safe-area-inset-top)); padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
   .sidebar--open .app-install-entry span { display: inline; }
   .app-shell:has(> .help-fab-wrap) {
-    --feedback-width: clamp(48px, 14vw, 56px);
+    --feedback-width: 82px;
     --feedback-right: max(8px, env(safe-area-inset-right));
   }
   .app-shell:has(> .help-fab-wrap) .mobile-bottom-nav {

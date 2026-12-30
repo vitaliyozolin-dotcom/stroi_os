@@ -1,3 +1,5 @@
+import { Link } from "react-router";
+import { workspacePath } from "../presentation/navigation";
 import { displayCode } from '../domain/task-coverage.js';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Check, ChevronRight, GanttChart, Kanban, List, ListTodo, LocateFixed, Search } from 'lucide-react';
@@ -107,6 +109,7 @@ function ScheduleTimelineContent({ state, today, role, userId, actor, onSelect, 
 
   return (
     <section className={`schedule-board schedule-board--${activeMode}`} aria-label="План работ">
+      {role !== "client" && <Link className="text-button" to={workspacePath(state.project.id,"all-tasks")+"?view=gantt"}>Гант по всем проектам и направлениям</Link>}
       <div className="schedule-board__toolbar">
         <div className="schedule-board__views" aria-label="Вид этапов">
           <button type="button" className={`schedule-board__view${activeMode === 'gantt' ? ' is-active' : ''}`} aria-pressed={activeMode === 'gantt'} onClick={() => updatePreference('view', 'gantt')}><GanttChart size={16} /> Гант</button>

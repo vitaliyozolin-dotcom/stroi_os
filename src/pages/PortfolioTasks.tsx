@@ -1,6 +1,7 @@
+import { PortfolioGantt } from '../components/PortfolioGantt';
 import { requestApi } from '../infrastructure/api-http';
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import type { ProjectTask } from '../entities/index';
 import { useScheduleToday } from '../components/ProjectScheduleDates';
 import { formatDate } from '../presentation/formatting';
@@ -14,13 +15,14 @@ import { taskColumn } from '../presentation/task-board';
 import { isTaskOverdue } from '../domain/tasks';
 import '../components/task-kanban.css';
 
-type Row = {mine?:boolean; directionId?:number; assigneeId?:string} & Pick<ProjectTask, 'id' | 'title' | 'status' | 'dueDate' | 'assigneeName' | 'updatedAt'>;
-type Group = { coverage?:Coverage[]; brand?: boolean; id: string; name: string; code: string; canCreate: boolean; tasks: Row[] };
+type Row = {createdAt?:string; mine?:boolean; directionId?:number; assigneeId?:string} & Pick<ProjectTask, 'id' | 'title' | 'status' | 'dueDate' | 'assigneeName' | 'updatedAt'>;
+export type Group = { coverage?:Coverage[]; brand?: boolean; id: string; name: string; code: string; canCreate: boolean; tasks: Row[] };
 export function PortfolioTasks({ revision }: { revision?: string }) {
   const [groups, setGroups] = useState<Group[]>([]);
   const [error, setError] = useState('');
   const [ready, setReady] = useState(false);
-  const [board, setBoard] = useState(true);
+  const [query,setQuery]=useSearchParams();
+  const view=query.get('view') || 'board';
   const [project, setProject] = useState('');
   const [scope,setScope]=useState('all');
   const [chooser,setChooser]=useState(false);
@@ -97,8 +99,8 @@ export function PortfolioTasks({ revision }: { revision?: string }) {
     <span className="task-kanban__date">{isTaskOverdue(task,today) ? 'Просрочено · ' : ''}{task.dueDate === today ? 'Сегодня' : task.dueDate ? formatDate(task.dueDate,true) : 'Указать срок'}</span>
   </Link>;
   return <section className="panel workspace-catalog task-hub"><header><div><h1>Все задачи</h1><Link className="text-button" to="/brand-tasks">Общие задачи ИКИОМА</Link></div>
-    <div><button className="button button--secondary" aria-pressed={!board} onClick={() => setBoard(false)}>Список</button>
-    <button className="button button--secondary" aria-pressed={board} onClick={() => setBoard(true)}>Канбан</button></div></header>
+    <div className="hub-views">{[['list','Список'],['board','Канбан'],['gantt','Гант']].map(([key,title])=>
+      <button key={key} className="button button--secondary" aria-pressed={view===key} onClick={()=>setQuery(prev=>{prev.set('view',key);return prev},{replace:true})}>{title}</button>)}</div></header>
     <div className="catalog-actions">
       <select aria-label="Проект или направление" value={project} onChange={e=>{setProject(e.target.value);setScope('all')}}>
         <option value="">Все проекты и направления</option>
@@ -120,13 +122,15 @@ export function PortfolioTasks({ revision }: { revision?: string }) {
     </Modal>}
     <div className="task-scopes">{options.map(([key,label])=><button key={key} aria-pressed={scope===key} onClick={()=>setScope(key)}>{label} · {all.filter(r=>match(r.task,key)).length}</button>)}</div>
     {scope==='today' && <p>Открытые задачи со сроком сегодня и все просроченные</p>}
-    {displayed.map(g=>g.coverage && <TaskCoverage key={g.id} label={g.code+' · '+g.name} projectId={g.id} stages={g.coverage}/>)}
-    {underway.length>0 && <div className="task-focus"><strong>Сейчас в работе</strong>
+    {view!=='gantt' && displayed.map(g=>g.coverage && <TaskCoverage key={g.id} label={g.code+' · '+g.name} projectId={g.id} stages={g.coverage}/>)}
+    {view!=='gantt' && underway.length>0 && <div className="task-focus"><strong>Сейчас в работе</strong>
       {underway.map(({group:g,task:t})=><Link key={g.id+':'+t.id} to={g.brand?'/brand-tasks?entity='+encodeURIComponent(t.id):workspacePath(g.id,'tasks',t.id)}>
         {g.name} · {t.title}<small>{t.assigneeName||'Без ответственного'} · {t.dueDate?formatDate(t.dueDate,true):'Без срока'}</small>
       </Link>)}
     </div>}
-    {error ? <p role="alert">{error} <button onClick={() => setReload(n => n+1)}>Повторить</button></p> : !ready ? <p>Загружаем задачи…</p> : !rows.length ? <p>Нет задач по выбранным условиям</p> : board && scope!=='archive' ?
+    {error ? <p role="alert">{error} <button onClick={() => setReload(n => n+1)}>Повторить</button></p> : !ready ? <p>Загружаем задачи…</p> : view==='gantt' ?
+      <PortfolioGantt today={today} groups={displayed.map(g=>({...g,tasks:g.tasks.filter(t=>match(t,scope))})).filter(g=>scope==='all'||g.tasks.length)} />
+      : !rows.length ? <p>Нет задач по выбранным условиям</p> : view==='board' && scope!=='archive' ?
       <TaskBoard key={project+scope} count={status=>rows.filter(r=>taskColumn(r.task.status)===status).length}>{status => {
         const items = rows.filter(r => taskColumn(r.task.status) === status);
         return <section key={status} className={'task-kanban__column task-kanban__column--'+status} onDragOver={e => e.preventDefault()} onDrop={e => {
