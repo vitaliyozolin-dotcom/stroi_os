@@ -110,3 +110,34 @@ test('question registry filters on server before pagination and keeps project is
   assert.match(sqlCalls[0].sql, /WHERE project_id = \? AND category = \?.*ORDER BY.*LIMIT 51 OFFSET \?/s);
   assert.deepEqual(sqlCalls[0].args, ['project-1', 'Вопрос', 50]);
 });
+
+test('shared support stores no project, rejects non-images and protects downloads', async () => {
+  const {handler,runtime,calls}=setup();
+  const url='https://app.test/api/developer-feedback?scope=support';
+  const post=(image?:string)=>new Request(url,{
+    method:'POST',headers:{'oai-authenticated-user-email':env.OWNER_EMAIL,'Content-Type':'application/json'},
+    body:JSON.stringify({projectId:'project-1',title:'Ошибка',details:'Описание',category:'Ошибка',page:'tasks',image})
+  });
+  assert.equal((await handler(new Request(url+'&image=unknown'),runtime)).status,403);
+  assert.equal((await handler(post('data:image/svg+xml;base64,PHN2Zy8+'),runtime)).status,422);
+  assert.equal(calls.length,0);
+  const response=await handler(post(),runtime);
+  assert.equal(response.status,201);
+  assert.equal(calls[0].args[1],'@support');
+  assert.equal((await response.json()).item.projectId,undefined);
+});
+
+test('shared queue includes only authorized legacy projects and denies foremen',async()=>{
+  const {handler}=setup();
+  const filters:unknown[][]=[];
+  const DB={prepare:(sql:string)=>({
+    all:async()=>({results:[{project_id:'project-1',state_json:JSON.stringify(projectState)}]}),
+    bind:(...values:unknown[])=>({all:async()=>{filters.push(values);return {results:[]};}})
+  })};
+  const get=(email:string)=>handler(new Request('https://app.test/api/developer-feedback?scope=support',{
+    headers:{'oai-authenticated-user-email':email}
+  }),{...env,DB});
+  assert.equal((await get('foreman@example.test')).status,403);
+  assert.equal((await get('manager@example.test')).status,200);
+  assert.deepEqual(filters,[['@support','project-1',0]]);
+});

@@ -1,3 +1,4 @@
+import { SUPPORT, supportAccess, readSupport, saveSupport } from './support.js';
 import { authenticatedIdentity, projectIdentity } from '../access-control.js';
 import { json } from '../lib/http.js';
 import { readJsonBodyLimited } from '../lib/request-body.js';
@@ -8,23 +9,27 @@ const MAX_JSON_BODY_BYTES = 32 * 1024;
 export const createDeveloperFeedbackHandler = ({ ensureSchema, readSnapshot }) => async (request, env) => {
   if (!env.DB) return json({ ok: false, error: 'storage_unavailable' }, 503);
   const url = new URL(request.url);
+  const shared = url.searchParams.get('scope') === 'support';
   let projectId = clean(url.searchParams.get('projectId'), 120);
   let payload = null;
   if (request.method === 'POST') {
     try {
-      payload = await readJsonBodyLimited(request, MAX_JSON_BODY_BYTES);
+      payload = await readJsonBodyLimited(request, shared ? 1024 * 1024 : MAX_JSON_BODY_BYTES);
     } catch (error) {
       return json({ ok: false, error: error?.message === 'payload_too_large' ? 'payload_too_large' : 'invalid_json' }, error?.message === 'payload_too_large' ? 413 : 400);
     }
     projectId = clean(payload?.projectId, 120);
   }
-  if (!validProjectId(projectId)) return json({ ok: false, error: 'invalid_project' }, 422);
+  if (shared) projectId = SUPPORT;
+  else if (!validProjectId(projectId)) return json({ ok: false, error: 'invalid_project' }, 422);
   try {
     await ensureSchema(env.DB);
-    const snapshot = await readSnapshot(env.DB, projectId);
-    const identity = snapshot ? projectIdentity(request, env, snapshot.state) : authenticatedIdentity(request, env);
+    const access = shared ? await supportAccess(request, env) : null;
+    const snapshot = shared ? null : await readSnapshot(env.DB, projectId);
+    const identity = shared ? access?.identity : snapshot ? projectIdentity(request, env, snapshot.state) : authenticatedIdentity(request, env);
     if (!identity || identity.role !== 'management') return json({ ok: false, error: 'project_access_denied' }, 403);
     if (request.method === 'GET') {
+      if (shared) return await readSupport(env.DB, url, access.projects);
       const questionsOnly = url.searchParams.get('category') === 'Вопрос';
       const offset = Math.min(100000, Math.max(0, Number.parseInt(url.searchParams.get('offset') || '0', 10) || 0));
       const query = questionsOnly ? env.DB.prepare(`
@@ -57,10 +62,12 @@ export const createDeveloperFeedbackHandler = ({ ensureSchema, readSnapshot }) =
       details,
       status: 'new',
     };
-    await env.DB.prepare(`
+    const insert = env.DB.prepare(`
       INSERT INTO developer_feedback (id, project_id, created_at, created_by, page, category, title, details, status)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).bind(item.id, item.projectId, item.createdAt, item.createdBy, item.page, item.category, item.title, item.details, item.status).run();
+    `).bind(item.id, item.projectId, item.createdAt, item.createdBy, item.page, item.category, item.title, item.details, item.status);
+    if (shared) return await saveSupport(env.DB, insert, item, payload.image);
+    await insert.run();
     return json({ ok: true, item }, 201);
   } catch {
     return json({ ok: false, error: 'storage_error' }, 500);

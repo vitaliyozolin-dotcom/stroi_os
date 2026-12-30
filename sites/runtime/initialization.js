@@ -79,6 +79,12 @@ export const ensureSchema = async (db) => {
         )
       `).run(),
       db.prepare(`
+        CREATE TABLE IF NOT EXISTS support_images (
+          feedback_id TEXT PRIMARY KEY,
+          data_url TEXT NOT NULL
+        )
+      `).run(),
+      db.prepare(`
         CREATE TABLE IF NOT EXISTS developer_feedback (
           id TEXT PRIMARY KEY,
           project_id TEXT NOT NULL,
