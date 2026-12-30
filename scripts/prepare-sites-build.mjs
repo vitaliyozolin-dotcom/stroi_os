@@ -81,6 +81,7 @@ await Promise.all([
   copyFile(`${projectRoot}sites/files/response.js`, `${projectRoot}dist/server/files/response.js`),
   copyFile(`${projectRoot}sites/files/routes.js`, `${projectRoot}dist/server/files/routes.js`),
   copyFile(`${projectRoot}sites/feedback/routes.js`, `${projectRoot}dist/server/feedback/routes.js`),
+  copyFile(`${projectRoot}sites/feedback/support.js`, `${projectRoot}dist/server/feedback/support.js`),
   copyFile(`${projectRoot}sites/integrations/camera.js`, `${projectRoot}dist/server/integrations/camera.js`),
   copyFile(`${projectRoot}sites/integrations/notifications.js`, `${projectRoot}dist/server/integrations/notifications.js`),
   copyFile(`${projectRoot}sites/integrations/routes.js`, `${projectRoot}dist/server/integrations/routes.js`),
