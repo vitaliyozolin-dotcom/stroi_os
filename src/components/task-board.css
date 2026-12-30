@@ -1,0 +1,32 @@
+.board-frame{min-width:0;width:100%;container-type:inline-size}
+.board-tabs{display:none}
+.app-shell .page-container .board-frame .task-kanban{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:start;gap:12px;overflow:visible;padding:0;max-height:none}
+.app-shell .page-container .board-frame .task-kanban__column{min-width:0;width:100%;max-width:none;padding:12px;overflow-wrap:anywhere}
+.app-shell .page-container .board-frame .task-kanban__column header{gap:4px;white-space:normal;flex-wrap:wrap}
+.app-shell .page-container .board-frame .task-kanban__column h3{white-space:normal;font-size:14px;line-height:1.35}
+.app-shell .page-container .board-frame .task-kanban__card{padding:12px;gap:7px;min-width:0;overflow-wrap:anywhere;text-decoration:none}
+.app-shell .page-container .board-frame .task-kanban__card :is(strong,small,span){white-space:normal;min-width:0;overflow-wrap:anywhere}
+.task-coverage,.board-archive,.task-focus{padding:12px 16px;border:1px solid var(--border);border-radius:var(--radius-surface);margin-block:10px;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.task-coverage summary,.board-archive summary{cursor:pointer;font-weight:600}
+.task-coverage>div,.task-focus{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap}
+.task-coverage>div{padding-block:10px;border-top:1px solid var(--border)}
+.task-coverage a,.task-focus a{color:var(--action-primary)}
+.task-focus{background:var(--positive-bg)}
+.task-focus a{flex:1 1 270px}
+.task-focus small{display:block;font-size:13px}
+.task-scopes{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+.task-scopes button,.board-tabs button{font:inherit;font-size:14px;cursor:pointer;background:var(--surface);color:inherit;border:1px solid var(--border);padding:9px 12px;border-radius:var(--radius-control)}
+.task-scopes button[aria-pressed=true],.board-tabs button[aria-pressed=true]{background:var(--action-primary);color:var(--on-action)}
+.task-hub .catalog-actions select,.brand-tasks select[aria-label="Направление задач"]{padding:10px;color:inherit;border:1px solid var(--border);background:transparent;border-radius:var(--radius-control);min-width:0;max-width:100%;font:inherit}
+.task-hub .catalog-actions{gap:8px;min-width:0}
+.task-hub .portfolio-list>*{min-width:0;overflow-wrap:anywhere}
+body dialog .modal:has(.task-detail) :is(.task-detail,.task-detail *,p,button){font-size:15px!important;line-height:1.45}
+body dialog .modal:has(.task-detail) :is(.task-detail small,.task-detail small *,.task-detail time,.status-badge,.field__label,.eyebrow){font-size:13px!important}
+body dialog .modal:has(.task-detail) :is(.task-detail h3,.task-detail h2){font-size:17px!important}
+body dialog .modal:has(.task-detail) .modal__header h2{font-size:20px!important}
+@container(max-width:760px){
+ .board-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:12px}
+ .board-tabs button{font-size:13px;padding:8px 4px;overflow-wrap:anywhere}
+ .app-shell .page-container .board-frame .task-kanban{grid-template-columns:minmax(0,1fr)}
+ .board-frame .task-kanban>section:not(.board-todo .task-kanban__column--todo,.board-in_progress .task-kanban__column--in_progress,.board-review .task-kanban__column--review,.board-done .task-kanban__column--done){display:none}
+}

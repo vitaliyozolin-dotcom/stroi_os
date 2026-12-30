@@ -1,4 +1,5 @@
-import { brandAccess, brandTasks, listBrandTasks } from './brand-tasks.js';
+import { stageCoverage, displayCode } from '../src/domain/task-coverage.js';
+import { directions, brandAccess, brandTasks, listBrandTasks } from './brand-tasks.js';
 import { projectIdentity, readProjectDirectory } from '../sites/access-control.js';
 
 const reply = (data, status = 200) => Response.json(data, { status, headers: { 'cache-control': 'no-store' } });
@@ -13,9 +14,10 @@ export async function initializeLandBank(db) {
 
 export function projectTaskGroups(records) {
   return records.filter(({ user }) => user && user.role !== 'client').map(({ user, state }) => ({
-    id: state.project.id, name: state.project.name, code: state.project.code, canCreate: user.role === 'management',
+    id: state.project.id, name: displayCode(state.project)==='Н-000'?'Келози':state.project.name, code: displayCode(state.project),
+    ...(user.role==='management' ? { coverage: stageCoverage(state.stages,state.tasks) } : {}), canCreate: user.role === 'management',
     tasks: (state.tasks || []).filter(t => user.role === 'management' || t.assigneeId === user.id)
-      .map(({ id, title, status, dueDate, assigneeName, reviewerId, updatedAt }) => ({ id, title, status, dueDate, assigneeName, reviewerId, updatedAt })),
+      .map(({ id, title, status, dueDate, assigneeName, assigneeId, reviewerId, updatedAt }) => ({ mine: !!user.id && assigneeId===user.id, id, title, status, dueDate, assigneeName, reviewerId, updatedAt })),
   }));
 }
 
@@ -46,7 +48,9 @@ export async function workspaceCatalog(request, env, readJson) {
   if (url.pathname === '/api/workspace/tasks' && request.method === 'GET') {
     const actor = brandAccess(request, env, records);
     const brand = await listBrandTasks(env.DB.pool, actor, true);
-    return reply({ projects: projectTaskGroups(records), brand });
+    return reply({ projects: projectTaskGroups(records), brand, ...(actor ? {
+      directions:await directions(env.DB.pool), canBrand:actor.canManage, viewerId:actor.id
+    } : {}) });
   }
   if (url.pathname !== '/api/workspace/land') return reply({}, 404);
   if (!records.some(row => row.user?.role === 'management')) return reply({ error: 'Доступ к банку земли не назначен' }, 403);

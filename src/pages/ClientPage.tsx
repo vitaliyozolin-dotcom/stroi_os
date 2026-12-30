@@ -1,3 +1,4 @@
+import { displayCode } from '../domain/task-coverage.js';
 import { useModuleRepository } from '../useModuleRepository';
 import { createDecisionsRepository } from '../infrastructure/module-project';
 import { clientDecisionOptions, clientDecisionSnapshot } from '../domain/client-decisions';
@@ -180,7 +181,7 @@ export function ClientPage({ state, actor, role, onChange }: { state: AppState; 
         </Modal>
       )}
 
-      {infoModal === 'camera' && <Modal wide title="Камера на объекте" subtitle={`${state.project.code} · ${camera?.online ? 'камера онлайн' : 'камера недоступна'}`} onClose={() => setInfoModal(null)}>{camera?.configured ? <div className="client-camera-view"><iframe title={`Трансляция ${camera.label}`} src={`/api/camera/view?projectId=${encodeURIComponent(state.project.id)}`} allow="autoplay; fullscreen" allowFullScreen /><p>Поток открывается только после проверки пользователя и его роли в проекте.</p></div> : <div className="client-info-modal"><Camera size={28} /><h3>Камера ещё не подключена</h3><p>После установки оборудования здесь появится защищённая трансляция. Логин и пароль камеры не будут храниться в карточке проекта.</p></div>}</Modal>}
+      {infoModal === 'camera' && <Modal wide title="Камера на объекте" subtitle={`${displayCode(state.project)} · ${camera?.online ? 'камера онлайн' : 'камера недоступна'}`} onClose={() => setInfoModal(null)}>{camera?.configured ? <div className="client-camera-view"><iframe title={`Трансляция ${camera.label}`} src={`/api/camera/view?projectId=${encodeURIComponent(state.project.id)}`} allow="autoplay; fullscreen" allowFullScreen /><p>Поток открывается только после проверки пользователя и его роли в проекте.</p></div> : <div className="client-info-modal"><Camera size={28} /><h3>Камера ещё не подключена</h3><p>После установки оборудования здесь появится защищённая трансляция. Логин и пароль камеры не будут храниться в карточке проекта.</p></div>}</Modal>}
 
       {infoModal === 'reports' && <Modal wide title="Все принятые отчёты" subtitle="Клиент видит только работы, которые прошли контроль." onClose={() => setInfoModal(null)}><div className="entity-related-list">{acceptedReports.map((report) => <button type="button" key={report.id} onClick={() => { setInfoModal(null); setReportId(report.id); }}><span><strong>{report.title}</strong><small>{state.stages.find((item) => item.id === report.stageId)?.name} · {report.photos.length} фото</small></span><StatusBadge label="Принято" tone="positive" /></button>)}</div></Modal>}
 

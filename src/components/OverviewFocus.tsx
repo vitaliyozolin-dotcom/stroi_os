@@ -31,7 +31,7 @@ export function OverviewFocus({ state, role, show, onNavigate }: {
   if (show('quality') && review.length) actions.push({ title: 'Проверить отчёты по качеству', detail: `На проверке: ${review.length}`, page: 'quality' });
   if (show('decisions')) state.decisions.filter(item => item.status === 'waiting').forEach(item => actions.push({ title: item.title, detail: `Ожидается решение${item.dueDate ? ` · до ${formatDate(item.dueDate)}` : ''}` }));
   const reviewTasks = state.tasks.filter(task => task.status === 'review' && !task.id.startsWith('auto-stage-') && !overdue.some(row => row.record.id === task.id));
-  if (show('tasks') && reviewTasks.length) actions.push({ title: 'Проверить выполненные задачи', detail: `На проверке: ${reviewTasks.length}`, page: 'tasks' });
+  if (show('tasks') && reviewTasks.length) actions.push({ title: 'Проверить выполненные задачи', detail: `На согласовании: ${reviewTasks.length}`, page: 'tasks' });
   const expenses = state.financeEntries.filter(entry => entry.kind === 'expense' && paidAmountFor(entry, state) > 0)
     .sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4);
   const supplies = state.procurement.filter(item => ['ordered', 'in_transit'].includes(item.status))

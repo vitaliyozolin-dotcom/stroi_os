@@ -12,14 +12,14 @@ import { formatDate, formatDateTime } from '../presentation/formatting';
 import { taskPriorityLabel, taskStatusLabel } from '../presentation/status-labels';
 import './brand-tasks.css';
 
-type Task = ProjectTask & { revision: number };
-type Directory = { viewerId: string; canManage: boolean; tasks: Task[]; users: { id: string; name: string }[] };
-type Draft = Pick<Task, 'id' | 'revision' | 'title' | 'description' | 'priority' | 'assigneeId' | 'dueDate'>;
+type Task = ProjectTask & { directionId?:number; revision: number };
+type Directory = { directions: {id:number;name:string}[]; viewerId: string; canManage: boolean; tasks: Task[]; users: { id: string; name: string }[] };
+type Draft = Pick<Task, 'directionId' | 'id' | 'revision' | 'title' | 'description' | 'priority' | 'assigneeId' | 'dueDate'>;
 const endpoint = '/api/workspace/brand-tasks';
 const rank = { critical: 0, high: 1, normal: 2, low: 3 };
-const filters = { all: 'Все', mine: 'Мои', pending: 'Активные', overdue: 'Просроченные', unassigned: 'Без ответственного', done: 'Выполненные' };
+const filters = { all: 'Все', mine: 'Мои', pending: 'Активные', today:'Сегодня', overdue: 'Просроченные', unassigned: 'Без ответственного', done: 'Выполненные' };
 const newDraft = (task?: Task): Draft => ({
-  id: task?.id ?? crypto.randomUUID(), revision: task?.revision ?? 0, title: task?.title ?? '',
+  directionId:task?.directionId ?? 0, id: task?.id ?? crypto.randomUUID(), revision: task?.revision ?? 0, title: task?.title ?? '',
   description: task?.description ?? '', priority: task?.priority ?? 'normal',
   assigneeId: task?.assigneeId ?? '', dueDate: task?.dueDate ?? '',
 });
@@ -74,6 +74,14 @@ export default function BrandTasks() {
   }, [refresh]);
   useEffect(() => { setNote(''); setProblem(''); setConflict(false); setDraft(null); }, [id]);
 
+  const [direction,setDirection]=useState('');
+  useEffect(()=>{
+    if (data?.canManage && params.has('new') && !id) {
+      const value=Number(params.get('new'));
+      setDraft({...newDraft(),directionId:data.directions.some(d=>d.id===value)?value:0});
+      setParams({}, {replace:true});
+    }
+  },[params,data?.canManage,id]);
   function open(taskId?: string) {
     if (pending.current) return;
     setParams(taskId ? { entity: taskId } : {}, { replace: !taskId, preventScrollReset: true });
@@ -97,7 +105,7 @@ export default function BrandTasks() {
       }
       const updated: Task = result.task;
       setData(current => current && { ...current, tasks: [updated, ...current.tasks.filter(t => t.id !== updated.id)] });
-      if (draft && !draft.revision) { setScope('all'); setSearch(''); }
+      if (draft && !draft.revision) { setScope('all'); setSearch(''); setDirection(''); }
       setDraft(null);
       if ('text' in command) setNote('');
       setLoadError('');
@@ -120,6 +128,7 @@ export default function BrandTasks() {
   const matches = (task: Task) => {
     switch (scope) {
       case 'mine': return task.assigneeId === viewerId;
+      case 'today': return !isTaskClosed(task.status) && !!task.dueDate && task.dueDate <= today;
       case 'pending': return !isTaskClosed(task.status);
       case 'overdue': return isTaskOverdue(task, today);
       case 'unassigned': return !task.assigneeId && !isTaskClosed(task.status);
@@ -129,7 +138,7 @@ export default function BrandTasks() {
   };
   const filterOptions = (Object.keys(filters) as (keyof typeof filters)[]).filter(key => canManage || !['mine','unassigned'].includes(key));
   const query = normalized(search);
-  const visible = tasks.filter(task => matches(task) && (!query || normalized([task.title, task.description, task.assigneeName].join(' ')).includes(query)))
+  const visible = tasks.filter(task => (!direction || String(task.directionId||0)===direction) && matches(task) && (!query || normalized([task.title, task.description, task.assigneeName].join(' ')).includes(query)))
     .sort((a,b) => Number(isTaskClosed(a.status)) - Number(isTaskClosed(b.status))
       || Number(isTaskOverdue(b,today)) - Number(isTaskOverdue(a,today))
       || rank[a.priority] - rank[b.priority] || (a.dueDate || '9999').localeCompare(b.dueDate || '9999'));
@@ -139,7 +148,7 @@ export default function BrandTasks() {
   return <div className="page-stack tasks-page brand-tasks">
     <section className="page-title-row">
       <div><h1>Общие задачи</h1><p>{canManage ? 'Дела ИКИОМА без привязки к объекту' : 'Задачи ИКИОМА, назначенные вам'}</p></div>
-      {canManage && <button className="button button--primary" onClick={() => setDraft(newDraft())}><Plus size={17}/>Новая задача</button>}
+      {canManage && <button className="button button--primary" onClick={() => setDraft({...newDraft(),directionId:Number(direction)})}><Plus size={17}/>Новая задача</button>}
     </section>
     {retry}
     <section className="panel task-workspace">
@@ -156,6 +165,10 @@ export default function BrandTasks() {
           {filterOptions.map(key =>
             <option key={key} value={key}>{key === 'all' ? 'Все задачи' : filters[key]}</option>)}
         </select>
+        <select aria-label="Направление задач" value={direction} onChange={e=>setDirection(e.target.value)}>
+          <option value="">Все направления</option><option value="0">Без проекта</option>
+          {data.directions.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}
+        </select>
         <span className="brand-count">{visible.length} из {tasks.length}</span>
         <div className="task-filter-chips">
         {filterOptions.map(key =>
@@ -164,14 +177,14 @@ export default function BrandTasks() {
       </>}
       {!visible.length ? <div className="task-empty"><ClipboardList size={26}/>
         <strong>{tasks.length ? 'По этому запросу задач нет' : 'Общих задач пока нет'}</strong>
-        {tasks.length ? <button className="text-button" onClick={() => { setScope('all'); setSearch(''); }}>Сбросить фильтры</button>
+        {tasks.length ? <button className="text-button" onClick={() => { setScope('all'); setSearch(''); setDirection(''); }}>Сбросить фильтры</button>
           : canManage && <p>Для начала достаточно указать название.</p>}
-      </div> : board ? <TaskKanban tasks={visible} stages={[]} today={today} onOpen={open}/> :
+      </div> : board ? <TaskKanban tasks={visible.map(t=>({...t,stageId:String(t.directionId||0)}))} directions={data.directions} stages={[]} today={today} onOpen={open}/> :
         <div className="task-list">{visible.map(task => {
           const late = isTaskOverdue(task, today);
           return <button type="button" key={task.id} className={'task-row' + (late ? ' task-row--overdue' : '')} onClick={() => open(task.id)}>
             <span className={'task-row__state task-row__state--' + task.status}>{task.status === 'done' ? <Check size={17}/> : <ClipboardList size={16}/>}</span>
-            <span className="task-row__main"><strong>{task.title}</strong><small>{task.createdBy} · {formatDate(task.createdAt)}</small></span>
+            <span className="task-row__main"><strong>{task.title}</strong><small>{data.directions.find(d=>d.id===task.directionId)?.name || 'Без проекта'} · {task.createdBy} · {formatDate(task.createdAt)}</small></span>
             <StatusBadge label={taskPriorityLabel[task.priority]} tone={task.priority === 'critical' ? 'danger' : task.priority === 'high' ? 'warning' : 'neutral'}/>
             <span className="task-row__person"><span><small>Ответственный</small><strong>{task.assigneeName || 'Не назначен'}</strong></span></span>
             <span className={'task-row__date' + (late ? ' task-row__date--danger' : '')}><small>{late ? 'Просрочено' : task.dueDate === today ? 'Сегодня' : 'Срок'}</small><strong>{due(task)}</strong></span>
@@ -183,6 +196,10 @@ export default function BrandTasks() {
 
     {canManage && draft ? <Modal title={draft.revision ? 'Изменить общую задачу' : 'Новая общая задача'} subtitle="ИКИОМА · без привязки к объекту" onClose={reset}>
       <form className="modal-form" onSubmit={save}>
+        <Field label="Направление"><select value={draft.directionId} onChange={e=>setDraft({...draft,directionId:Number(e.target.value)})}>
+          <option value="0">Без проекта</option>
+          {data.directions.map(d=><option key={d.id} value={d.id}>О-{String(d.id).padStart(3,'0')} · {d.name}</option>)}
+        </select></Field>
         <Field label="Задача"><input required maxLength={180} value={draft.title} placeholder="Что нужно сделать" onChange={e => setDraft({ ...draft, title: e.target.value })}/></Field>
         {!draft.revision && normalized(draft.title) && <EntryCheck identity={draft.title} matches={tasks.filter(t => normalized(t.title) === normalized(draft.title)).map(t => [t.title, t.assigneeName, due(t)].filter(Boolean).join(' · '))}/>}
         <Field label="Описание"><textarea rows={3} maxLength={4000} value={draft.description} placeholder="Детали и ожидаемый результат" onChange={e => setDraft({ ...draft, description: e.target.value })}/></Field>
@@ -203,7 +220,7 @@ export default function BrandTasks() {
           <button className="button button--primary" disabled={busy || conflict || !draft.title.trim()} type="submit">{busy ? 'Сохраняем…' : draft.revision ? 'Сохранить' : 'Создать задачу'}</button>
         </div>
       </form>
-    </Modal> : selected ? <Modal wide title={selected.title} subtitle="Общая задача ИКИОМА" onClose={() => open()}>
+    </Modal> : selected ? <Modal wide title={selected.title} subtitle={'ИКИОМА · '+(data.directions.find(d=>d.id===selected.directionId)?.name||'Без проекта')} onClose={() => open()}>
       <div className="task-detail brand-task-detail">
         <div className="task-detail__summary">
           <div><small>Статус</small><strong>{taskStatusLabel[selected.status]}</strong></div>
@@ -218,7 +235,7 @@ export default function BrandTasks() {
           {!isTaskClosed(selected.status) && (canManage || selected.status !== 'review') && <>
             {selected.status !== 'in_progress' && <button className="button button--primary" disabled={busy || conflict} onClick={() => change('in_progress')}>{selected.status === 'todo' ? 'Начать' : 'В работу'}</button>}
             {selected.status === 'in_progress' && <button className="button button--secondary" disabled={busy || conflict} onClick={() => change('waiting')}>В ожидание</button>}
-            {selected.status !== 'review' && <button className="button button--secondary" disabled={busy || conflict} onClick={() => change('review')}>На проверку</button>}
+            {selected.status !== 'review' && <button className="button button--secondary" disabled={busy || conflict} onClick={() => change('review')}>На согласование</button>}
             {canManage && <button className="button button--primary" disabled={busy || conflict} onClick={() => change('done')}><Check size={16}/>Завершить</button>}
             {canManage && <button className="button button--ghost" disabled={busy || conflict} onClick={() => change('canceled')}>Отменить задачу</button>}
           </>}

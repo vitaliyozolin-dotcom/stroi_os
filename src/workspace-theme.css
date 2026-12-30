@@ -1,5 +1,7 @@
 /* Route sheets are in workspace-layout. Shared presentation also applies to portals. */
 :root {
+  --task-shared: color-mix(in srgb, lightskyblue 18%, var(--surface-card));
+  --task-late: color-mix(in srgb, pink 30%, var(--surface-card));
   --app-font: var(--font-ui); --ink: var(--text-primary); --muted: var(--text-secondary);
   --soft-muted: var(--text-muted); --surface: var(--surface-card); --surface-soft: var(--surface-selected);
   --canvas: var(--surface-page); --border: var(--border-subtle); --border-strong: var(--border-control);
@@ -152,3 +154,7 @@ button:disabled,button[aria-busy=true] {opacity:.62;cursor:default}
 .step-card__fields details[open]>summary svg:last-child {transform:rotate(180deg)}
 .step-card__fields .field {margin:0;padding:0 var(--space-3) var(--space-3)}
 .step-card__fields textarea {resize:vertical}
+
+.app-shell .page-container :is(.brand-tasks .task-row,.brand-tasks .task-kanban__card,.task-kanban__card.brand-card){background:var(--task-shared)}
+.app-shell .page-container :is(.task-kanban__card.is-complete,.task-row:has(.task-row__state--done),.task-kanban__column--done .task-kanban__card){background:var(--positive-bg)}
+.app-shell .page-container :is(.task-row.task-row--overdue,.task-kanban__card.is-overdue){background:var(--task-late)}

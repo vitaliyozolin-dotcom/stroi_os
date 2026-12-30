@@ -1,3 +1,4 @@
+import { displayCode } from '../domain/task-coverage.js';
 import { DecisionList } from './ProjectControls';
 import { costArea } from '../domain/contract-area';
 import { useState } from 'react';
@@ -52,7 +53,7 @@ export function OwnerHome({state,today,onNavigate,onOpenProjects}:{
   const calendar = ()=>onNavigate('finance','funding-calendar');
   return <section className="oa" aria-label="Сводка проекта">
     <div className="oa-cover">
-      <button onClick={onOpenProjects}>{project.code}{area>0 ? ' · Застройка '+area.toLocaleString('ru-RU')+' м²' : ' · Уточнить площадь'} <ChevronDown size={16}/></button>
+      <button onClick={onOpenProjects}>{displayCode(project)}{area>0 ? ' · Застройка '+area.toLocaleString('ru-RU')+' м²' : ' · Уточнить площадь'} <ChevronDown size={16}/></button>
       <button onClick={()=>onNavigate('project')} className="oa-name">{projectDisplayName(project)}</button>
       <button onClick={()=>construction || focusedWork ? onNavigate('schedule',focusedWork?.id) : onNavigate('project', 'preparation')}>{construction ? (milestone ? 'Строительство · ' + milestone.code : 'Строительство') : route.message || focus?.title || 'График работ'} <ChevronRight size={16}/></button>
     </div>

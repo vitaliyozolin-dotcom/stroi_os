@@ -1,3 +1,4 @@
+import { displayCode } from './domain/task-coverage.js';
 import { useAgencyAccess } from './presentation/useAgencyAccess';
 import { ChartColumn } from 'lucide-react';
 import { fundingAlerts } from './domain/finance-calendar';
@@ -57,6 +58,7 @@ const fullNavigation: Array<{ id: PageId; label: string; icon: typeof LayoutDash
   { id: 'overview', label: 'Главная', icon: LayoutDashboard },
   { id: 'project', label: 'Карточка проекта', icon: FolderKanban },
   { id: 'customers', label: 'Заказчики и заказы', icon: UsersRound },
+  { id: 'all-tasks', label: 'Все задачи', icon: ListTodo },
   { id: 'tasks', label: 'Задачи проекта', icon: ListTodo },
   { id: 'brand-tasks', label: 'Общие задачи', icon: ClipboardList },
   { id: 'marketing', label: 'Клиенты и воронка', icon: Megaphone },
@@ -66,7 +68,6 @@ const fullNavigation: Array<{ id: PageId; label: string; icon: typeof LayoutDash
   { id: 'procurement', label: 'Снабжение', icon: PackageSearch },
   { id: 'counterparties', label: 'Подрядчики и поставщики', icon: UsersRound },
   { id: 'quality', label: 'Качество', icon: ShieldCheck },
-  { id: 'all-tasks', label: 'Все задачи', icon: ListTodo },
   { id: 'land', label: 'Банк земли', icon: House },
   { id: 'client', label: 'Кабинет клиента', icon: UserRound },
 ];
@@ -201,9 +202,9 @@ function App({offerTraining=false}:{offerTraining?:boolean} = {}) {
 
         <button className="project-switcher" data-tour="project-switcher" type="button" onClick={() => { setProjectOpen(true); void refreshAccess(); }}>
           <span className="project-switcher__icon"><House size={19} /></span>
-          <span><small>{state.project.code}</small><strong>{projectDisplayName(state.project, projects)}</strong>
+           {page==='all-tasks'||page==='brand-tasks' ? <span><small>ИКИОМА</small><strong>{page==='all-tasks'?'Все проекты':'Общие задачи'}</strong></span> : <span><small>{displayCode(state.project)}</small><strong>{projectDisplayName(state.project, projects)}</strong>
             {role!=='sales' && state.project.status !== 'workspace' && <small className="project-switcher__progress" title="Выполнение внесённых этапов и задач ППР, не готовность всего дома">ППР · {state.stages.length ? `${projectProgressTotals(state).physical}%` : '—'}</small>}
-          </span>
+          </span>}
           <ChevronDown size={15} />
         </button>
 
@@ -231,7 +232,7 @@ function App({offerTraining=false}:{offerTraining?:boolean} = {}) {
           <div className="topbar__left">
             <button type="button" className="mobile-menu-button" onClick={() => setMobileMenu(true)} aria-label="Открыть меню"><Menu size={21} /></button>
             <div className="mobile-app-title"><img src="/brand/ikioma-mark-20261019.png" alt="" width="20" height="24" /><span><strong>ИКИОМА</strong><small>{pageLabels[page]}</small></span></div>
-            <div className="breadcrumbs"><span>{page === 'brand-tasks' ? 'ИКИОМА' : state.project.code}</span><i>/</i><strong>{pageLabels[page]}</strong></div>
+            <div className="breadcrumbs"><span>{page === 'brand-tasks' || page === 'all-tasks' ? 'ИКИОМА' : displayCode(state.project)}</span><i>/</i><strong>{pageLabels[page]}</strong></div>
           </div>
           <div className="topbar__right">
             <button
@@ -321,13 +322,13 @@ function App({offerTraining=false}:{offerTraining?:boolean} = {}) {
       </div>
 
       <nav className="mobile-bottom-nav" aria-label="Разделы приложения">
-        {(role === 'management' ? ['overview','project','schedule','finance','tasks'].flatMap(id=>navigation.filter(item=>item.id===id)) : navigation.slice(0,4)).map((item) => {
+        {(role === 'management' ? ['overview','project','schedule','finance','all-tasks'].flatMap(id=>navigation.filter(item=>item.id===id)) : navigation.slice(0,4)).map((item) => {
           const Icon = item.icon;
-          return <Link to={item.id === 'brand-tasks' ? '/brand-tasks' : workspacePath(state.project.id, item.id)} key={item.id} className={page === item.id ? 'active' : ''} aria-current={page === item.id ? 'page' : undefined}><Icon size={20} /><span>{item.id==='schedule'?'ППР':item.id==='project'?'Проект':item.label.split(' ')[0]}</span></Link>;
+          return <Link to={item.id === 'brand-tasks' ? '/brand-tasks' : workspacePath(state.project.id, item.id)} key={item.id} className={page === item.id ? 'active' : ''} aria-current={page === item.id ? 'page' : undefined}><Icon size={20} /><span>{item.id==='all-tasks'?'Задачи':item.id==='schedule'?'ППР':item.id==='project'?'Проект':item.label.split(' ')[0]}</span></Link>;
         })}
       </nav>
 
-      {guideOpen && (role==='management'||role==='foreman') && <EntryHelp role={role} current={page} project={state.project.code+' · '+projectDisplayName(state.project,projects)} close={()=>setGuideOpen(false)} go={navigate}/>}
+      {guideOpen && (role==='management'||role==='foreman') && <EntryHelp role={role} current={page} project={displayCode(state.project)+' · '+projectDisplayName(state.project,projects)} close={()=>setGuideOpen(false)} go={navigate}/>}
       {trainingInvite && role !== 'client' && <Modal title="Познакомиться с ИКИОМА ОС?" onClose={()=>setTrainingInvite(false)}>
         <p>Покажем, с чего начать работу. Вернуться к обучению можно в меню профиля.</p>
         <div className="modal__actions">
@@ -382,7 +383,7 @@ function App({offerTraining=false}:{offerTraining?:boolean} = {}) {
       {projectOpen && (
         <Modal title="Проекты и заказы" subtitle="Откройте существующий заказ или создайте новый." onClose={() => setProjectOpen(false)}>
           {allowedPages(role).includes('project') && <button type="button" className="project-picker__open-card" onClick={() => { setProjectOpen(false); navigate('project'); }}><FolderKanban size={18} /><span><strong>Открыть карточку текущего проекта</strong><small>Реквизиты объекта, команда и документы</small></span></button>}
-          <div className="project-picker__list" data-tour="project-list">{projects.map((project) => <button type="button" key={project.id} className={project.id === state.project.id ? 'project-picker__item project-picker__item--active' : 'project-picker__item'} onClick={() => { setProjectOpen(false); void changeLocation(workspacePath(project.id, pageForRole(targetRole(project.id), page))); }}><span><House size={20} /></span><div><small>{project.code}{project.id === state.project.id ? ' · активный проект' : ''}</small><strong>{projectDisplayName(project, projects)}</strong><p>{[project.model].filter(Boolean).join(' · ')}</p></div><StatusBadge label={project.id === state.project.id ? 'Выбран' : 'Открыть'} tone={project.id === state.project.id ? 'positive' : 'neutral'} /></button>)}</div>
+          <div className="project-picker__list" data-tour="project-list">{projects.map((project) => <button type="button" key={project.id} className={project.id === state.project.id ? 'project-picker__item project-picker__item--active' : 'project-picker__item'} onClick={() => { setProjectOpen(false); void changeLocation(workspacePath(project.id, pageForRole(targetRole(project.id), page==='all-tasks'||page==='brand-tasks'?'tasks':page))); }}><span><House size={20} /></span><div><small>{displayCode(project)}{project.id === state.project.id ? ' · активный проект' : ''}</small><strong>{projectDisplayName(project, projects)}</strong><p>{[project.model].filter(Boolean).join(' · ')}</p></div><StatusBadge label={project.id === state.project.id ? 'Выбран' : 'Открыть'} tone={project.id === state.project.id ? 'positive' : 'neutral'} /></button>)}</div>
           {session.isOwner && <button type="button" data-tour="new-project" className="project-picker__add" onClick={() => {
             setProjectOpen(false);
             setNewOrderCustomerId(undefined);

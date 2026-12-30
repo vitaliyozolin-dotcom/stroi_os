@@ -37,6 +37,7 @@ COPY --from=build /app/src/application/tasks-runtime.js ./src/application/tasks-
 COPY --from=build /app/src/application/module-repository-runtime.js ./src/application/module-repository-runtime.js
 COPY --from=build /app/src/application/project-records.js ./src/application/project-records.js
 COPY --from=build /app/src/domain/task-mutations.js ./src/domain/task-mutations.js
+COPY --from=build /app/src/domain/task-coverage.js ./src/domain/task-coverage.js
 COPY --from=build /app/src/domain/document-records.js ./src/domain/document-records.js
 COPY --from=build /app/sites/worker.js ./sites/worker.js
 COPY --from=build /app/sites/access-control.js ./sites/access-control.js

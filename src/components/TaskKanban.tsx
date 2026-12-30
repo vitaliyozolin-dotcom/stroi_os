@@ -3,15 +3,16 @@ import type { ProjectTask, Stage } from '../entities/index';
 import { isTaskOverdue } from '../domain/tasks';
 import { formatDate } from '../presentation/formatting';
 import { taskPriorityLabel, taskStatusLabel } from '../presentation/status-labels';
-import { taskColumn, taskColumns, type TaskColumn } from '../presentation/task-board';
+import { TaskBoard } from './TaskBoard';
+import { taskColumn, type TaskColumn } from '../presentation/task-board';
 import './task-kanban.css';
 
 /** The board is another view of canonical tasks. All mutations use the task card's audited commands. */
-export function TaskKanban({ tasks, stages, today, onOpen, onMove, projectCode }: { onMove?: (id: string, status: TaskColumn) => void; projectCode?: string; tasks: ProjectTask[]; stages: Stage[]; today: string; onOpen?: (taskId: string) => void }) {
+export function TaskKanban({ tasks, stages, today, onOpen, onMove, projectCode, directions }: { directions?:{id:number;name:string}[]; onMove?: (id: string, status: TaskColumn) => void; projectCode?: string; tasks: ProjectTask[]; stages: Stage[]; today: string; onOpen?: (taskId: string) => void }) {
   return <div className="task-kanban-view">
     <p className="task-kanban__hint">Откройте карточку, чтобы обновить задачу или передать результат.</p>
-    <div className="task-kanban" aria-label="Канбан задач" tabIndex={0}>
-      {taskColumns.map(status => {
+    <TaskBoard count={status=>tasks.filter(t=>taskColumn(t.status)===status).length}>
+      {status => {
         const members = tasks.filter(task => taskColumn(task.status) === status);
         if (status === 'canceled' && !members.length) return null;
         const stageIds = [...new Set(members.map(task => task.stageId || ''))];
@@ -21,7 +22,7 @@ export function TaskKanban({ tasks, stages, today, onOpen, onMove, projectCode }
           if (tasks.some(t => t.id === id && taskColumn(t.status) !== status)) onMove?.(id, status);
         }} aria-label={taskStatusLabel[status]}>
           <header><h3>{taskStatusLabel[status]}</h3><span>{members.length}</span></header>
-          {stageIds.map(stageId => <div key={stageId} className="task-kanban__group"><h4>{stages.find(stage => stage.id === stageId)?.name || (projectCode ? 'Без этапа' : 'Общие задачи')}</h4>
+          {stageIds.map(stageId => <div key={stageId} className="task-kanban__group"><h4>{stages.find(stage => stage.id === stageId)?.name || directions?.find(d=>String(d.id)===stageId)?.name || (projectCode ? 'Без этапа' : 'Без проекта')}</h4>
             {members.filter(task => (task.stageId || '') === stageId).map(task => {
               const overdue = isTaskOverdue(task, today);
               return <button type="button" className={`task-kanban__card${overdue ? ' is-overdue' : ''}`} key={task.id} draggable={Boolean(onMove)} onDragStart={e => e.dataTransfer.setData('application/x-ikioma-task',task.id)} onClick={() => onOpen?.(task.id)} disabled={!onOpen} data-task-id={task.id}>
@@ -38,7 +39,7 @@ export function TaskKanban({ tasks, stages, today, onOpen, onMove, projectCode }
           </div>)}
           {!members.length && <p className="task-kanban__empty">Нет задач</p>}
         </section>;
-      })}
-    </div>
+      }}
+    </TaskBoard>
   </div>;
 }
