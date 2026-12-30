@@ -107,7 +107,7 @@ function App({offerTraining=false}:{offerTraining?:boolean} = {}) {
   const [guideOpen,setGuideOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const profileRef = useRef<HTMLDivElement>(null);
-  const [questionsOpen, setQuestionsOpen] = useState(false);
+  const [questionsOpen, setQuestionsOpen] = useState<boolean | "support">(false);
   const [projectOpen, setProjectOpen] = useState(false);
   const [createProjectOpen, setCreateProjectOpen] = useState(false);
   const [newOrderCustomerId, setNewOrderCustomerId] = useState<string | undefined>();
@@ -353,11 +353,10 @@ function App({offerTraining=false}:{offerTraining?:boolean} = {}) {
         open={trainingOpen}
         setOpen={setTrainingOpen}
         key={state.project.id}
-        projectId={state.project.id}
         currentPage={page}
         pages={allowedPages(role)}
         onNavigate={navigate}
-        onOpenQuestions={() => setQuestionsOpen(true)}
+        onOpenQuestions={() => setQuestionsOpen("support")}
         onOpenProjects={() => setProjectOpen(true)}
         onCloseProjects={() => setProjectOpen(false)}
       />}
@@ -398,7 +397,7 @@ function App({offerTraining=false}:{offerTraining?:boolean} = {}) {
         setCreateProjectOpen(false); setProjectOpen(false); void changeLocation(workspacePath(next.project.id, 'customers'));
       }} />}
 
-      {role === 'management' && questionsOpen && <QuestionRegistry key={state.project.id} projectId={state.project.id} currentPage={page} onClose={() => setQuestionsOpen(false)} />}
+      {role === 'management' && questionsOpen && <QuestionRegistry key={state.project.id} projectId={questionsOpen==="support"?undefined:state.project.id} currentPage={page} onClose={() => setQuestionsOpen(false)} />}
     </div>
   );
 }

@@ -15,7 +15,7 @@ import { taskColumn } from '../presentation/task-board';
 import { isTaskOverdue } from '../domain/tasks';
 import '../components/task-kanban.css';
 
-type Row = {createdAt?:string; mine?:boolean; directionId?:number; assigneeId?:string} & Pick<ProjectTask, 'id' | 'title' | 'status' | 'dueDate' | 'assigneeName' | 'updatedAt'>;
+type Row = {priority?:ProjectTask["priority"]; createdAt?:string; mine?:boolean; directionId?:number; assigneeId?:string} & Pick<ProjectTask, 'id' | 'title' | 'status' | 'dueDate' | 'assigneeName' | 'updatedAt'>;
 export type Group = { coverage?:Coverage[]; brand?: boolean; id: string; name: string; code: string; canCreate: boolean; tasks: Row[] };
 export function PortfolioTasks({ revision }: { revision?: string }) {
   const [groups, setGroups] = useState<Group[]>([]);
@@ -102,11 +102,11 @@ export function PortfolioTasks({ revision }: { revision?: string }) {
     <div className="hub-views">{[['list','Список'],['board','Канбан'],['gantt','Гант']].map(([key,title])=>
       <button key={key} className="button button--secondary" aria-pressed={view===key} onClick={()=>setQuery(prev=>{prev.set('view',key);return prev},{replace:true})}>{title}</button>)}</div></header>
     <div className="catalog-actions">
-      <select aria-label="Проект или направление" value={project} onChange={e=>{setProject(e.target.value);setScope('all')}}>
+      {view!=='gantt' && <select aria-label="Проект или направление"  value={project} onChange={e=>{setProject(e.target.value);setScope('all')}}>
         <option value="">Все проекты и направления</option>
         {groups.some(g=>g.brand) && <option value="brand">Все общие задачи</option>}
         {groups.map(g=><option key={g.id} value={g.id}>{g.code} · {g.name} ({g.tasks.length})</option>)}
-      </select>
+      </select>}
       {destinations.length>0 && <button className="button button--primary" onClick={()=>selected?.canCreate?create(selected):setChooser(true)}>Новая задача</button>}
       {groups.some(g=>g.brand&&g.canCreate) && <button className="text-button" onClick={()=>{setProblem('');setAdding(true)}}>+ Направление</button>}
     </div>
@@ -120,7 +120,7 @@ export function PortfolioTasks({ revision }: { revision?: string }) {
         <button className="button button--primary" disabled={busy||!name.trim()}>Добавить направление</button>
       </form>
     </Modal>}
-    <div className="task-scopes">{options.map(([key,label])=><button key={key} aria-pressed={scope===key} onClick={()=>setScope(key)}>{label} · {all.filter(r=>match(r.task,key)).length}</button>)}</div>
+    <div className={"task-scopes"+(view==='gantt'?' pg-counts':'')}>{options.map(([key,label])=><button key={key} data-kind={key} aria-pressed={scope===key} onClick={()=>setScope(key)}>{label} · {all.filter(r=>match(r.task,key)).length}</button>)}</div>
     {scope==='today' && <p>Открытые задачи со сроком сегодня и все просроченные</p>}
     {view!=='gantt' && displayed.map(g=>g.coverage && <TaskCoverage key={g.id} label={g.code+' · '+g.name} projectId={g.id} stages={g.coverage}/>)}
     {view!=='gantt' && underway.length>0 && <div className="task-focus"><strong>Сейчас в работе</strong>
@@ -129,7 +129,7 @@ export function PortfolioTasks({ revision }: { revision?: string }) {
       </Link>)}
     </div>}
     {error ? <p role="alert">{error} <button onClick={() => setReload(n => n+1)}>Повторить</button></p> : !ready ? <p>Загружаем задачи…</p> : view==='gantt' ?
-      <PortfolioGantt today={today} groups={displayed.map(g=>({...g,tasks:g.tasks.filter(t=>match(t,scope))})).filter(g=>scope==='all'||g.tasks.length)} />
+      <PortfolioGantt today={today} catalog={groups} project={project} selectProject={id=>{setProject(id);setScope('all')}} groups={displayed.map(g=>({...g,tasks:g.tasks.filter(t=>match(t,scope))})).filter(g=>scope==='all'||g.tasks.length)} />
       : !rows.length ? <p>Нет задач по выбранным условиям</p> : view==='board' && scope!=='archive' ?
       <TaskBoard key={project+scope} count={status=>rows.filter(r=>taskColumn(r.task.status)===status).length}>{status => {
         const items = rows.filter(r => taskColumn(r.task.status) === status);

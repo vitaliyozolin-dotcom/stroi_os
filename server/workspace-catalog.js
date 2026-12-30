@@ -22,7 +22,7 @@ export function projectTaskGroups(records) {
     id: state.project.id, name: displayCode(state.project)==='Н-000'?'Келози':state.project.name, code: displayCode(state.project),
     ...(user.role==='management' ? { coverage: stageCoverage(state.stages,state.tasks) } : {}), canCreate: user.role === 'management',
     tasks: (state.tasks || []).filter(t => user.role === 'management' || t.assigneeId === user.id)
-      .map(({ id, title, status, dueDate, assigneeName, assigneeId, reviewerId, createdAt, updatedAt }) => ({ mine: !!user.id && assigneeId===user.id, id, title, status, dueDate, assigneeName, reviewerId, createdAt, updatedAt })),
+      .map(({ id, title, status, dueDate, assigneeName, assigneeId, reviewerId, priority, createdAt, updatedAt }) => ({ mine: !!user.id && assigneeId===user.id, id, title, status, dueDate, assigneeName, reviewerId, priority, createdAt, updatedAt })),
   }));
 }
 
