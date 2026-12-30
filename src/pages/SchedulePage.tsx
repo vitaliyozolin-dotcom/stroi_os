@@ -267,8 +267,8 @@ function ScheduleWithStages({ state, role, actor, userId, focusId, onChange, emb
           </article>
 
             <details className="stage-disclosure"><summary>Плановые даты и переносы</summary><div className="stage-facts">
-              <div><CalendarDays size={18} /><span><small>План 0 этапа</small><strong>{selected.baseline ? `${selected.baseline.start ? formatDate(selected.baseline.start) : '—'} — ${formatDate(selected.baseline.end)}` : 'Не зафиксирован'}</strong></span></div>
-              <div><Clock3 size={18} /><span><small>Перенос окончания к Плану 0</small><strong>{planShiftLabel(baselineDays(selected.planEnd, selected.baseline?.end))}</strong></span></div>
+              <div><CalendarDays size={18} /><span><small>Исходный план этапа</small><strong>{selected.baseline ? `${selected.baseline.start ? formatDate(selected.baseline.start) : '—'} — ${formatDate(selected.baseline.end)}` : 'Не зафиксирован'}</strong></span></div>
+              <div><Clock3 size={18} /><span><small>Перенос окончания к исходному плану</small><strong>{planShiftLabel(baselineDays(selected.planEnd, selected.baseline?.end))}</strong></span></div>
               <div><CalendarDays size={18} /><span><small>Действующий план</small><strong>{formatDate(selected.planStart)} — {formatDate(selected.planEnd)}</strong></span></div>
               <div><Clock3 size={18} /><span><small>Ручная оценка окончания</small><strong>{selected.forecastEnd ? formatDate(selected.forecastEnd) : 'Не указана'}</strong></span></div>
               <div><Play size={18} /><span><small>Фактическое начало</small><strong>{selected.actualStart ? formatDate(selected.actualStart) : 'Не зафиксировано'}</strong></span></div>
@@ -322,7 +322,7 @@ function ScheduleWithStages({ state, role, actor, userId, focusId, onChange, emb
           <details className="stage-disclosure"><summary>История изменений</summary><div className="stage-disclosure__body"><p>{selected.name}</p>{selected.completionNote && <p>{selected.completionNote}</p>}{selected.planHistory?.slice().reverse().map((entry, index) => <div className="change-row" key={'plan-'+index}><strong>{historyDate(entry.before)} → {historyDate(entry.after)}</strong><small>{entry.actor} · {formatDate(entry.at.slice(0, 10),true)}</small>{(entry.reason?.length??0)>100 ? <details><summary>{entry.reason?.split(/https?:|[.!?] /)[0].slice(0,72)}… · Подробнее</summary><p>{historyText(entry.reason)}</p></details> : <p>{historyText(entry.reason)}</p>}</div>)}{selected.scheduleHistory?.slice().reverse().map((entry, index) => <p key={`site-${index}`}>{historyText(entry.note)}<small>{entry.actor} · {formatDate(entry.at.slice(0, 10))}</small></p>)}</div></details>
       </StageDrawer>}
       {counterpartyId && <CounterpartyModal state={state} counterpartyId={counterpartyId} onClose={() => setCounterpartyId(null)} />}
-      {editingDates && <Modal title={`График: ${selected.shortName}`} subtitle="Действующий план можно перенести с причиной. План 0 остаётся неизменным." onClose={() => setEditingDates(false)}><form className="modal-form" onSubmit={saveDates}>
+      {editingDates && <Modal title={`График: ${selected.shortName}`} subtitle="Действующий план можно перенести с причиной. Исходный план остаётся неизменным." onClose={() => setEditingDates(false)}><form className="modal-form" onSubmit={saveDates}>
         <div className="form-grid">
           <Field label="Начало"><input required type="date" value={dateForm.planStart} onChange={(event) => setDateForm({ ...dateForm, planStart: event.target.value })} /></Field>
           <Field label="Плановое окончание"><input required type="date" min={dateForm.planStart} value={dateForm.planEnd} onChange={(event) => setDateForm({ ...dateForm, planEnd: event.target.value })} /></Field>
@@ -333,7 +333,7 @@ function ScheduleWithStages({ state, role, actor, userId, focusId, onChange, emb
         {selected.schedule && <p className="muted">Связи, бригада и сотрудник, подтверждающий состояние, изменяются в «Сверить ППР и факты».</p>}
         <Field label="Причина изменения плана / оценки"><input required={dateForm.planStart !== selected.planStart || dateForm.planEnd !== selected.planEnd || dateForm.forecastEnd !== selected.forecastEnd} value={dateForm.reason} onChange={(event) => setDateForm({ ...dateForm, reason: event.target.value })} /></Field>
         <SchedulePaymentImpact before={state} preview={planPreview} role={role} today={todayKey} />
-        {dateError && <p role="alert" className="danger-text">{dateError}</p>}{selected.baseline && <p className="muted">План 0: {selected.baseline.start ? formatDate(selected.baseline.start) : '—'} — {formatDate(selected.baseline.end)} · {selected.baseline.note}</p>}
+        {dateError && <p role="alert" className="danger-text">{dateError}</p>}{selected.baseline && <p className="muted">Исходный план: {selected.baseline.start ? formatDate(selected.baseline.start) : '—'} — {formatDate(selected.baseline.end)} · {selected.baseline.note}</p>}
         {selected.planHistory?.slice(-5).reverse().map((h, i) => <p className="baseline-history" key={i}>{h.before || '—'} → {h.after || '—'} · {h.reason}<small>{h.actor} · {formatDate(h.at.slice(0, 10))}</small></p>)}
         <div className="modal__actions"><button type="button" className="button button--ghost" onClick={() => setEditingDates(false)}>Отмена</button><button type="submit" className="button button--primary">Сохранить график</button></div>
       </form></Modal>}

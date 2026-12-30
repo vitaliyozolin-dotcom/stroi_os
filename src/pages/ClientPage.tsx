@@ -156,7 +156,7 @@ export function ClientPage({ state, actor, role, onChange }: { state: AppState; 
         </article>
 
         <article className="panel client-documents">
-          <SectionHeader eyebrow="Цифровой паспорт" title="Документы дома" />
+          <SectionHeader title="Документы дома" />
           <div className="document-list">
             {documents.slice(0, 4).map((document) => (
               <button type="button" key={document.id} onClick={() => setDocumentId(document.id)}><span className="document-list__icon">{document.type === 'Проект' ? <FileText size={18} /> : <FileCheck2 size={18} />}</span><span><strong>{document.name}</strong><small>{document.type} · обновлён {formatDate(document.updatedAt)}</small></span><Download size={17} /></button>

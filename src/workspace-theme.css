@@ -158,3 +158,63 @@ button:disabled,button[aria-busy=true] {opacity:.62;cursor:default}
 .app-shell .page-container :is(.brand-tasks .task-row,.brand-tasks .task-kanban__card,.task-kanban__card.brand-card){background:var(--task-shared)}
 .app-shell .page-container :is(.task-kanban__card.is-complete,.task-row:has(.task-row__state--done),.task-kanban__column--done .task-kanban__card){background:var(--positive-bg)}
 .app-shell .page-container :is(.task-row.task-row--overdue,.task-kanban__card.is-overdue){background:var(--task-late)}
+
+/* Common reading sizes for workspace sections, forms and dialogs. */
+body :is(.app-shell .page-container,dialog,.finance-drawer) {
+  --reading-size:15px;
+  --caption-size:13px;
+  --section-size:18px;
+}
+body :is(.page-container,dialog,.finance-drawer) .section-header h2 {
+  font:520 var(--section-size)/1.32 var(--font-ui);letter-spacing:-.02em;
+}
+body :is(.page-container,dialog,.finance-drawer) :is(.eyebrow,.field__label,.metric-card>small,.form-grid label>span:first-child,th) {
+  font-size:var(--caption-size);font-weight:450;line-height:1.4;letter-spacing:normal;text-transform:none;
+}
+body :is(.page-container,dialog,.finance-drawer) :is(.field,.section-header,.form-grid,.modal__header,.settings-panel,.customer-orders__timeline,.developer-feedback__history) :is(small,p) {
+  font-size:var(--caption-size);line-height:1.5;letter-spacing:normal;overflow-wrap:anywhere;
+}
+body :is(.page-container,dialog,.finance-drawer) :is(.button,.text-button) {
+  font-family:var(--font-ui);font-weight:500;line-height:1.35;letter-spacing:-.01em;
+}
+body dialog .modal__header h2{font-size:20px;line-height:1.3;overflow-wrap:anywhere}
+body dialog .modal :is(input,textarea,select){font:380 16px/1.45 var(--font-ui)}
+body dialog .developer-feedback__history article strong{font-size:15px;font-weight:500}
+body dialog .developer-feedback__history article span{font-size:13px;font-weight:450;text-transform:none}
+body dialog .developer-feedback__history article p{font-size:15px;white-space:pre-wrap}
+body dialog .task-detail {container-type:inline-size;display:grid;grid-template-columns:minmax(0,1fr);gap:14px;min-width:0;overflow-wrap:anywhere;font-size:var(--reading-size);line-height:1.5}
+body dialog .task-detail :is(.button,.text-button,.task-related strong,.task-detail__summary strong,.task-detail__description p,.task-history strong,.task-history summary,.task-plan summary,.task-detail__description summary) {
+  font-size:var(--reading-size);line-height:1.45;letter-spacing:-.01em;font-weight:460;
+}
+body dialog .task-detail :is(.task-detail__summary small,.task-detail__description>small,.task-related small,.task-history p,.field__label,.status-badge){
+  font-size:var(--caption-size);font-weight:400;text-transform:none;letter-spacing:normal;line-height:1.45;
+}
+body dialog .task-detail__summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+body dialog .project-task-detail>.task-detail__summary{grid-template-columns:1fr 1.8fr 1.15fr}
+body dialog .task-detail__summary>div{justify-content:flex-start;gap:4px;padding:12px;min-height:0;min-width:0}
+body dialog .task-detail__summary strong{margin:0}
+body dialog .task-assignment {display:flex;flex-wrap:wrap;gap:4px 18px}
+body dialog .task-assignment button{padding:0;text-align:left;min-height:36px}
+body dialog .task-detail :is(.task-history strong,.task-detail__description p,.task-history details p){font-size:var(--reading-size);line-height:1.5;font-weight:360;white-space:pre-wrap;color:var(--ink)}
+body dialog .task-detail :is(.task-history p,.task-detail__description p){margin:4px 0}
+body dialog .task-detail :is(summary,.task-detail__description a,.task-history a){color:var(--action-primary);cursor:pointer}
+body dialog .task-detail :is(.task-detail__description a,.task-history a){text-decoration:underline;text-underline-offset:2px}
+body dialog .task-plan{padding:10px 12px;border:1px solid var(--border);border-radius:var(--radius-control)}
+body dialog .task-plan .task-detail__summary{margin-top:10px;grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr))}
+body dialog .task-detail .task-history-layout{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start}
+body dialog .task-detail .task-history-layout h2{font-size:17px}
+body dialog .task-history article>div{min-width:0}
+body dialog .task-history article{flex-shrink:0}
+body dialog .task-detail .task-comment-form textarea{min-height:90px}
+@container(max-width:620px){
+  body dialog .task-detail>.task-detail__summary{grid-template-columns:repeat(2,minmax(0,1fr))}
+  body dialog .project-task-detail>.task-detail__summary>div:nth-child(2){grid-column:1/-1;order:1}
+  body dialog .task-detail .task-history-layout,body dialog .task-detail .task-related{grid-template-columns:minmax(0,1fr)}
+  body dialog .task-detail .task-history-layout section:last-child{order:-1}
+  body dialog .task-detail .task-history{max-height:none}
+  body dialog .task-detail .task-detail__actions{display:grid;grid-template-columns:minmax(0,1fr)}
+  body dialog .task-detail .task-detail__actions button{min-height:44px;width:100%}
+}
+body dialog :is(.developer-feedback,.support-attachment)>small{color:var(--text-secondary);font-size:13px;font-weight:380;line-height:1.45}
+body dialog .support-attachment>.button{font-size:15px;line-height:1.4;padding:10px 12px}
+body dialog .task-detail .task-history p{color:var(--text-secondary)}

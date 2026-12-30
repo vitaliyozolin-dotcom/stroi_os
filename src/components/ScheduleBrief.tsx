@@ -13,7 +13,7 @@ import { Field, SectionHeader } from './Ui';
 import { SchedulePaymentImpact } from './SchedulePaymentImpact';
 import { previewScheduleRecovery } from '../application/schedule-payment-preview';
 
-export const scheduleDeltaLabel = (days: number | null) => days === null ? 'Нет полного исходного ППР для сравнения' : days > 0 ? `Позже Плана 0 на ${days} календ. дн.` : days < 0 ? `Раньше Плана 0 на ${Math.abs(days)} календ. дн.` : 'В срок по Плану 0';
+export const scheduleDeltaLabel = (days: number | null) => days === null ? 'Нет полного исходного ППР для сравнения' : days > 0 ? `Позже исходного плана на ${days} календ. дн.` : days < 0 ? `Раньше исходного плана на ${Math.abs(days)} календ. дн.` : 'В срок по исходному плану';
 
 export function ScheduleBrief({ state, role, actor, userId, onChange, onNavigate, children }: { state: AppState; role: UserRole; actor: string; userId?: string; onChange: (s: AppState) => void; onNavigate: (p: PageId) => void; children?: ReactNode }) {
   const view = forecastSchedule(state), records = recordedScheduleStatus(state), manual = stageRadar(state);
@@ -25,7 +25,7 @@ export function ScheduleBrief({ state, role, actor, userId, onChange, onNavigate
   const details = <>
     <section className="panel schedule-brief">
       <SectionHeader eyebrow="Стройка сегодня" title={view.kind === 'actual' ? 'Работы выполнены' : 'Сроки и состояние работ'} action={<button className="text-button" type="button" onClick={() => onNavigate('schedule')}>Весь ППР</button>} />
-      <div className="schedule-brief__dates"><div><small>План 0 · окончание работ</small><strong>{view.baselineEnd ? formatDate(view.baselineEnd, true) : 'Исходный срок не подтверждён'}</strong></div><div><small>{view.kind === 'actual' ? 'Фактическое окончание работ' : 'Расчётное окончание работ'}</small><strong>{view.end ? formatDate(view.end, true) : '—'}</strong><span className={view.baselineShift !== null && view.baselineShift > 0 ? 'danger-text' : ''}>{view.end ? scheduleDeltaLabel(view.baselineShift) : 'Отставание всего проекта пока неизвестно'}</span></div></div>
+      <div className="schedule-brief__dates"><div><small>Исходный план · окончание работ</small><strong>{view.baselineEnd ? formatDate(view.baselineEnd, true) : 'Исходный срок не подтверждён'}</strong></div><div><small>{view.kind === 'actual' ? 'Фактическое окончание работ' : 'Расчётное окончание работ'}</small><strong>{view.end ? formatDate(view.end, true) : '—'}</strong><span className={view.baselineShift !== null && view.baselineShift > 0 ? 'danger-text' : ''}>{view.end ? scheduleDeltaLabel(view.baselineShift) : 'Отставание всего проекта пока неизвестно'}</span></div></div>
       <p className="schedule-brief__subline">Действующий ППР: {view.currentEnd ? formatDate(view.currentEnd) : 'не все даты указаны'}. Сдача клиенту: {state.project.targetDate ? formatDate(state.project.targetDate) : 'дата не указана'} — отдельное обязательство.</p>
       {view.end && cuts.length > 0 && <p className="schedule-brief__subline">Расчёт по сверкам на {formatDate(cutDates[0])}{cutDates.at(-1) !== cutDates[0] ? ` — ${formatDate(cutDates.at(-1)!)}` : ''}. Ближайшая проверка сведений: {formatDate(nextReview)}.</p>}
       {!view.end && manual.forecast && <p className="schedule-brief__subline">Оценка управления: {formatDate(manual.forecast)}{manual.stale ? ' · устарела' : ''}{manual.conflict ? ' · противоречит срокам этапов' : ''}. Это не расчёт по остаткам работ.</p>}

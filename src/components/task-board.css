@@ -20,10 +20,6 @@
 .task-hub .catalog-actions select,.brand-tasks select[aria-label="Направление задач"]{padding:10px;color:inherit;border:1px solid var(--border);background:transparent;border-radius:var(--radius-control);min-width:0;max-width:100%;font:inherit}
 .task-hub .catalog-actions{gap:8px;min-width:0}
 .task-hub .portfolio-list>*{min-width:0;overflow-wrap:anywhere}
-body dialog .modal:has(.task-detail) :is(.task-detail,.task-detail *,p,button){font-size:15px!important;line-height:1.45}
-body dialog .modal:has(.task-detail) :is(.task-detail small,.task-detail small *,.task-detail time,.status-badge,.field__label,.eyebrow){font-size:13px!important}
-body dialog .modal:has(.task-detail) :is(.task-detail h3,.task-detail h2){font-size:17px!important}
-body dialog .modal:has(.task-detail) .modal__header h2{font-size:20px!important}
 @container(max-width:760px){
  .board-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:12px}
  .board-tabs button{font-size:13px;padding:8px 4px;overflow-wrap:anywhere}

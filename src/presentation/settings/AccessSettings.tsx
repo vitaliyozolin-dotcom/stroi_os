@@ -14,7 +14,7 @@ export function AccessSettings({ state, canManageAccess, access, integrations }:
   const { integrationMessage, createTelegramLink } = integrations;
   return <>
             <>
-              <section className="panel settings-panel"><SectionHeader eyebrow="Команда" title="Пользователи и роли" action={<button type="button" className="button button--primary button--compact" disabled={!canManageAccess} title={canManageAccess ? '' : 'Добавлять пользователей может только владелец'} onClick={() => { setRosterExpected(settingsSnapshot(state)); setShowInvite(true); }}><Plus size={16} /> Добавить</button>} />
+              <section className="panel settings-panel"><SectionHeader title="Пользователи и роли" action={<button type="button" className="button button--primary button--compact" disabled={!canManageAccess} title={canManageAccess ? '' : 'Добавлять пользователей может только владелец'} onClick={() => { setRosterExpected(settingsSnapshot(state)); setShowInvite(true); }}><Plus size={16} /> Добавить</button>} />
                 <div className="user-list">
                   <div className="user-list__head"><span>Пользователь</span><span>Роль</span><span>Веб-доступ</span><span>Telegram</span><span>Последний вход</span><span>Действия</span></div>
                   {state.settings.users.map((user) => {
@@ -49,7 +49,7 @@ export function AccessSettings({ state, canManageAccess, access, integrations }:
                 {integrationMessage && <div className="integration-result" role="status" aria-live="polite">{integrationMessage}</div>}
                 {!canManageAccess && <div className="settings-note"><ShieldCheck size={18} /><span>Выдавать, блокировать и сбрасывать веб-доступ может только владелец системы.</span></div>}
               </section>
-              <section className="panel settings-panel"><SectionHeader eyebrow="Матрица" title="Что видит каждая роль" />
+              <section className="panel settings-panel"><SectionHeader title="Что видит каждая роль" />
                 <div className="permission-table"><div className="permission-table__head"><strong>Раздел</strong><strong>Управление</strong><strong>Прораб</strong><strong>Клиент</strong></div>{[
                   ['Финансы и маржа', true, false, false], ['Маркетинг и заявки', true, false, false], ['Все задачи / только свои', true, true, false], ['Этапы и график', true, true, true], ['Снабжение', true, true, false], ['Контроль качества', true, true, true], ['Настройки и доступы', true, false, false],
                 ].map(([label, management, foreman, client]) => <div className="permission-table__row" key={String(label)}><span>{String(label)}</span>{[management, foreman, client].map((allowed, index) => <span key={index}>{allowed ? <Check size={17} /> : '—'}</span>)}</div>)}</div>

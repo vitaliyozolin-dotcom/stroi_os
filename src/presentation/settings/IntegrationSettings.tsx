@@ -10,7 +10,7 @@ export function IntegrationSettings({ integrations }: { integrations: ReturnType
   const { integrationStatus, integrationMessage, integrationChecking, recheckTelegram, testIntegration, selectTelegramChat, telegramCommand, telegramHeadquartersReady, telegramStatusLabel } = integrations;
   return (
             <section className="panel settings-panel">
-              <SectionHeader eyebrow="Подключения" title="Источники данных и уведомлений" />
+              <SectionHeader title="Источники данных и уведомлений" />
               <div className="integration-grid">
                 <article>
                   <span><Globe2 size={21} /></span>

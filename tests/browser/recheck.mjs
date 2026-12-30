@@ -38,7 +38,7 @@ await check('Прораб — комментарий сохраняется в �
   await dialog.waitFor({timeout:5000});
   await dialog.getByPlaceholder('Факт, препятствие, договорённость или следующий шаг').fill('QA: проверка комментария');
   const saved=page.waitForResponse(r=>r.request().method()==='PUT' && new URL(r.url()).pathname==='/api/state',{timeout:10000});
-  await dialog.getByRole('button',{name:'Добавить в историю'}).click();
+  await dialog.getByRole('button',{name:'Добавить комментарий'}).click();
   if(!(await saved).ok())throw Error('Не сохранено');
   await go(page,'tasks','?entity=qa-own');
   await page.getByRole('dialog').getByText('QA: проверка комментария',{exact:true}).waitFor({timeout:5000});

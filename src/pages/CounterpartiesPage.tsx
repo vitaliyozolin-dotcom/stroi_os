@@ -77,7 +77,7 @@ export function CounterpartiesPage({ state, actor, focusId, onChange }: { state:
     </section>
 
     <section className="panel counterparty-directory">
-      <SectionHeader eyebrow="Справочник" title="Все контрагенты" action={<div className="counterparty-search"><Search size={16} /><input aria-label="Поиск контрагента" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Название, ИНН, контакт…" /></div>} />
+      <SectionHeader title="Все контрагенты" action={<div className="counterparty-search"><Search size={16} /><input aria-label="Поиск контрагента" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Название, ИНН, контакт…" /></div>} />
       <div className="segmented-control counterparty-filters">{([['all', 'Все'], ['contractor', 'Подрядчики'], ['supplier', 'Поставщики'], ['service', 'Сервисы']] as const).map(([id, label]) => <button type="button" key={id} className={filter === id ? 'active' : ''} onClick={() => setFilter(id)}>{label}</button>)}</div>
       <div className="counterparty-directory__grid">{visible.map((item) => {
         const finance = state.financeEntries.filter((entry) => entry.counterpartyId === item.id || entry.counterparty === item.name);

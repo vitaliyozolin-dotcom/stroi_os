@@ -219,7 +219,7 @@ export function MarketingPage({ salesOnly, isOwner, state, actor, role, focusId,
 
       <details className="compact-group"><summary>Воронка заявок</summary>
       <section className="panel marketing-funnel-panel">
-        <SectionHeader eyebrow="Сквозной путь" title="Воронка заявок" action={<button type="button" className="text-button" onClick={() => setStageFilter('all')}><Filter size={15} /> Сбросить фильтр</button>} />
+        <SectionHeader title="Воронка заявок" action={<button type="button" className="text-button" onClick={() => setStageFilter('all')}><Filter size={15} /> Сбросить фильтр</button>} />
         <div className="marketing-funnel">
           {salesStages.map(({ key: stage, code, label }) => {
             const leads = projectLeads.filter((lead) => lead.stage === stage);
