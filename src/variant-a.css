@@ -17,7 +17,9 @@
 }
 @font-face{font-family:Geologica;src:url('/brand/Geologica.woff') format('woff');font-weight:100 900;font-display:swap}
 body .app-shell,body dialog{font-family:var(--font-ui);font-weight:350;letter-spacing:-.015em}
-body .app-shell .page-container :is(h1,h2),body .modal h2{font-weight:460;letter-spacing:-.035em}
+body .app-shell .page-container h1{font-size:var(--page-size);font-weight:580;line-height:1.2;letter-spacing:-.035em;overflow-wrap:anywhere}
+body .app-shell .page-container h2,body .modal h2{font-size:var(--section-size);font-weight:560;line-height:1.3;letter-spacing:-.025em}
+body .app-shell .page-container .page-title-row p{font-size:var(--reading-size);line-height:1.5;font-weight:390}
 body .app-shell :is(.sidebar__nav,.mobile-bottom-nav) a{font-weight:410}
 body .app-shell .sidebar__nav a.active{background:var(--action-primary);color:white}
 body .app-shell .mobile-bottom-nav a.active{background:var(--surface-selected);color:var(--action-primary)}
@@ -70,8 +72,8 @@ body .app-shell .page-container .oa{display:flex;flex-direction:column;align-ite
 .app-shell .page-container .a-brief,.app-shell .page-container .a-funding,
 .app-shell .page-container .simple-cash .cash-totals{display:flex;align-items:center;gap:12px;width:100%;padding:18px 20px;background:var(--cash-bg);color:var(--hero-text);border:none;border-radius:var(--radius-surface)}
 .app-shell .page-container :is(.a-brief,.simple-cash .cash-totals)>div{flex:1;min-width:0;background:transparent;color:inherit;border:0;padding:0;box-shadow:none}
-.app-shell .page-container :is(.a-brief,.a-funding,.simple-cash .cash-totals) :is(small,span){font-size:13px;font-weight:340;color:var(--cash-label)}
-.app-shell .page-container :is(.a-brief,.a-funding,.simple-cash .cash-totals) strong{display:block;color:inherit;font-weight:400;font-size:clamp(17px,4.6vw,24px);letter-spacing:-.04em;margin-top:3px;overflow-wrap:anywhere}
+.app-shell .page-container :is(.a-brief,.a-funding,.simple-cash .cash-totals) :is(small,span){font-size:var(--caption-size);font-weight:400;color:var(--cash-label)}
+.app-shell .page-container :is(.a-brief,.a-funding,.simple-cash .cash-totals) strong{display:block;color:inherit;font-weight:540;font-variant-numeric:tabular-nums;font-size:clamp(17px,4.6vw,26px);letter-spacing:-.04em;margin-top:3px;overflow-wrap:anywhere}
 .app-shell .page-container .a-funding{align-items:stretch;flex-direction:column;gap:4px;text-align:left;cursor:pointer}
 .a-funding span,.a-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .app-shell .page-container .a-funding strong{font-size:30px}
@@ -92,12 +94,12 @@ body .app-shell .page-container .oa{display:flex;flex-direction:column;align-ite
 .app-shell .oa button,.app-shell .page-container .section-directory details>summary{border-radius:0}
 .app-shell .page-container .project-passport-page .project-cover{display:block;background:linear-gradient(90deg,var(--hero-shade),transparent),url('/brand/house.webp') center 53%/cover;color:var(--hero-text);padding:26px 22px;border:none;border-radius:var(--radius-surface)}
 .app-shell .page-container .project-cover :is(h1,small,p){color:inherit;max-width:90%;font-weight:350}
-.app-shell .page-container .project-cover h1{font-size:clamp(28px,6vw,42px);letter-spacing:-.05em}
+.app-shell .page-container .project-cover h1{font-size:clamp(28px,6vw,42px);font-weight:500;letter-spacing:-.04em}
 .app-shell .page-container .project-cover p{font-size:13px}
 .app-shell .page-container :is(.panel,.compact-group,.section-directory,.project-assignments,.cash-list,.schedule-reference,.operations-summary>article,.customer-orders__directory,.land-grid>button,.counterparty-directory,.settings-tabs,.client-trust-strip){background:var(--surface-card);border-color:transparent;box-shadow:none;border-radius:var(--radius-surface)}
-.app-shell .page-container :is(.compact-group summary,.section-directory summary,.panel strong,.cash-list strong,.project-assignments strong,.customer-orders__contact strong,.settings-tabs button,.button,.text-button,.task-view-switch button,.task-filter-chips button,.customer-orders__switch button){font-weight:440;letter-spacing:-.02em}
-.app-shell .page-container :is(.button,.text-button,.compact-group summary,.section-directory summary){font-size:14px}
-.app-shell .page-container .page-title-row h1{font-size:24px;font-weight:430;letter-spacing:-.04em}
+.app-shell .page-container :is(.compact-group summary,.section-directory summary,.panel strong,.cash-list strong,.project-assignments strong,.customer-orders__contact strong,.settings-tabs button,.button,.text-button,.task-view-switch button,.task-filter-chips button,.customer-orders__switch button){font-weight:510;letter-spacing:-.01em}
+.app-shell .page-container :is(.button,.text-button,.compact-group summary,.section-directory summary){font-size:var(--control-size)}
+
 .app-shell .page-container .operations-summary{background:var(--surface-selected);border-radius:var(--radius-surface);padding:8px;gap:6px}
 .app-shell .page-container .operations-summary>article{background:transparent;padding:8px}
 .app-shell .page-container .operations-summary>article strong{font-weight:410}
@@ -108,7 +110,7 @@ body .modal .notification-list button{border-radius:0}
 .app-shell .topbar .topbar__right{gap:2px}
 .app-shell .page-container .page-stack{gap:10px}
 .app-shell .page-container .page-title-row{gap:8px;min-height:0;margin:0;padding:0;flex-wrap:wrap}
-.app-shell .page-container .page-title-row h1{font-size:21px}
+
 .app-shell .page-container .page-title-row .button{padding:9px 12px;font-size:14px;min-height:42px}
 .app-shell .page-container .a-plan{padding:3px 12px}
 .app-shell .page-container .task-workspace__head{padding:6px}
@@ -123,9 +125,9 @@ body .modal .notification-list button{border-radius:0}
 .app-shell .page-container .task-row__person{grid-area:person;display:block;min-width:0}
 .app-shell .page-container .task-row__person strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:330;color:var(--text-secondary)}
 .app-shell .page-container .task-row__date{grid-area:date;text-align:right;display:block}
-.app-shell .page-container .task-row__date small{font-size:11px}
-.app-shell .page-container .task-row__date strong{font-size:12px;display:block}
-.app-shell .page-container .task-row>.status-badge{font-size:11px;justify-self:end;padding:4px 7px;grid-area:status}
+.app-shell .page-container .task-row__date small{font-size:var(--compact-size)}
+.app-shell .page-container .task-row__date strong{display:block}
+.app-shell .page-container .task-row>.status-badge{font-size:12px;justify-self:end;padding:4px 7px;grid-area:status}
 .app-shell .page-container .task-row>.status-badge:nth-child(3){display:none}
 .app-shell .page-container .lead-row{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:none;gap:6px;padding:14px 0;border:0;border-top:1px solid var(--border-subtle);border-radius:0}
 .app-shell .page-container .lead-row>*{grid-area:auto;max-width:100%;min-width:0;text-align:left;justify-self:start}
@@ -148,10 +150,10 @@ body :is(.app-shell,dialog,.modal,.finance-drawer) :is(input,textarea,select,but
 body :is(.modal,.finance-drawer,.schedule-drawer,.compact-group) :is(h2,h3,strong,.button,.field__label,summary){font-weight:440;letter-spacing:-.02em}
 body :is(.modal,.finance-drawer,.schedule-drawer) :is(.button,.icon-button){min-height:var(--touch-size);border-radius:var(--radius-control);font-size:14px}
 body :is(.modal,.finance-drawer,.schedule-drawer) :is(h2,h3,.field__label,.entity-link,p,small,strong,summary){overflow-wrap:anywhere}
-body :is(.modal__header,.finance-drawer__header,.schedule-drawer__header) h2{font-size:20px;line-height:1.24;letter-spacing:-.035em;margin:0;font-weight:470}
+body :is(.modal,.finance-drawer,.schedule-drawer) :is(.modal__header,.finance-drawer__header,.schedule-drawer__header) h2{font-size:var(--dialog-size);line-height:1.24;letter-spacing:-.03em;margin:0;font-weight:580}
 body :is(.modal,.finance-drawer,.schedule-drawer) .field__label{font-size:14px;color:var(--text-secondary)}
 body :is(.app-shell,dialog,.finance-drawer) details:not(.compact-group):not(.step-card__fields details)>summary:not(:has(svg)){
- display:flex;align-items:center;gap:8px;cursor:pointer;min-height:var(--touch-size);list-style:none;font-weight:440;font-size:14px}
+ display:flex;align-items:center;gap:8px;cursor:pointer;min-height:var(--touch-size);list-style:none;font-weight:500;font-size:var(--control-size)}
 body :is(.app-shell,dialog,.finance-drawer) details>summary:not(:has(svg))::-webkit-details-marker{display:none}
 body :is(.app-shell,dialog,.finance-drawer) details:not(.compact-group):not(.step-card__fields details)>summary:not(:has(svg))::after{
  content:"";width:7px;height:7px;flex:none;margin:0 6px 0 auto;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg)}
@@ -185,7 +187,7 @@ body .schedule-drawer .supply-lines li{margin-bottom:8px}
 .change-row p{margin:6px 0 0}
 .stage-disclosure a{color:var(--action-primary);text-decoration:underline}
 .app-shell .page-container .project-now{display:flex;align-items:center;gap:12px;background:var(--surface-card);border:0;border-radius:var(--radius-surface);text-align:left;font-size:15px;font-weight:440;overflow-wrap:anywhere}
-.project-now small{display:block;color:var(--text-secondary);font-size:13px;font-weight:350}
+.project-now small{display:block;color:var(--text-secondary);font-size:var(--caption-size);font-weight:390}
 .project-now svg:last-child{margin-left:auto}
 .app-shell .project-passport-page .project-upload{margin:8px 16px;width:calc(100% - 32px)}
 .app-shell .page-container .cash-actions .button{flex:1 1 auto}
@@ -201,24 +203,24 @@ body .schedule-drawer .supply-lines li{margin-bottom:8px}
 
 /* Shared detail views, including portal forms and narrow register columns. */
 body :is(.app-shell .page-container,dialog,.finance-drawer) :is(.field__label,.status-badge,.eyebrow,.segmented-control button,.stage-detail__number,.user-row small,.user-list__head,.user-row__last,.user-row__actions button,.task-row__date small,.checkpoint-row em,.checkpoint-row small,.counterparty-directory small,.counterparty-directory p,.task-kanban__priority,.settings-note,.finance-operations__caption,.treasury-caption){
- font-size:12px;line-height:1.4;letter-spacing:normal;font-weight:410}
+ font-size:var(--compact-size);line-height:1.4;letter-spacing:normal;font-weight:430}
 body :is(.app-shell .page-container,dialog) :is(.status-badge,.field__label,.user-row__identity,.user-row__last,.supply-pipeline__step,.checkpoint-detail__people>span,.entity-detail-card){
  white-space:normal;overflow-wrap:anywhere;min-width:0;max-width:100%}
 body :is(.modal,.finance-drawer,.schedule-drawer) :is(.modal__header p,.modal-form small,.modal-form p,.entity-detail-card small,.entity-detail-card span,.muted,.change-row p,.stage-disclosure p,.settings-note,.unit-costs p){
- font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+ font-size:var(--caption-size);line-height:1.5;overflow-wrap:anywhere}
 body :is(.modal,.finance-drawer,.schedule-drawer) :is(.entity-detail-card strong,.entity-link,.text-button,.field__label){font-size:14px;line-height:1.42}
 body :is(.modal,.finance-drawer,.schedule-drawer,.app-shell .page-container) a:not([class]),body .page-container :is(a[href^="tel:"],a[href^="mailto:"]){color:var(--action-primary);text-underline-offset:3px;overflow-wrap:anywhere}
 body :is(.modal,.app-shell .page-container) :is(.segmented-control,.user-row__actions){flex-wrap:wrap;gap:5px}
 body :is(.modal,.app-shell .page-container) .segmented-control button{min-height:36px;padding:7px 10px;white-space:normal}
 body .app-shell .page-container :is(.task-row__main strong,.task-row__person strong,.checkpoint-row__title strong,.supply-item-name strong,.oa-tasks span small,.lead-row__main strong,.lead-row__next strong){
  white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:1.38}
-body .app-shell .page-container :is(.task-row__person strong,.task-row__main small,.lead-row__main small,.user-row__identity small){font-size:13px;font-weight:350}
+body .app-shell .page-container :is(.task-row__person strong,.task-row__main small,.lead-row__main small,.user-row__identity small){font-size:var(--caption-size);font-weight:390}
 body .app-shell .page-container .task-row__person>span{min-width:0}
 body .app-shell .page-container :is(.checkpoint-register__head,.checkpoint-row__title){flex-direction:column;align-items:flex-start;gap:7px;min-width:0}
 body .app-shell .page-container .checkpoint-register__head .segmented-control{display:flex;width:100%;flex-wrap:wrap}
 body .app-shell .page-container .checkpoint-register__head button{flex:1 1 40%}
 body .app-shell .page-container .checkpoint-row__progress:has(>em:only-child){display:block}
-body .app-shell .page-container .checkpoint-row__title strong{font-size:14px;font-weight:460}
+body .app-shell .page-container .checkpoint-row__title strong{font-size:var(--reading-size);font-weight:520}
 body .app-shell .page-container :is(.checkpoint-register,.checkpoint-detail,.quality-layout,.user-row>*,.lead-row>*,.supply-table__row>*){min-width:0;overflow-wrap:anywhere}
 body .app-shell .page-container .checkpoint-row--selected{background:var(--surface-selected);border-color:transparent;border-radius:var(--radius-control)}
 body .app-shell .page-container .lead-row{gap:12px;text-align:left}
@@ -255,7 +257,7 @@ body .app-shell .page-container .project-document-row :is(.project-document-row_
 body .app-shell .page-container .project-document-row :is(.project-document-row__file strong,small,.project-document-row__links,.project-document-row__open>span){font-size:12px;line-height:1.45;font-weight:350}
 body .app-shell .page-container .project-document-row small{margin-top:4px}
 body .app-shell .page-container .task-filter-chips{flex-wrap:wrap;gap:6px;max-width:100%}
-body .app-shell .page-container .task-filter-chips button{font-size:13px;min-height:38px;white-space:normal;max-width:100%;overflow-wrap:anywhere;padding:7px 10px}
+body .app-shell .page-container .task-filter-chips button{font-size:var(--caption-size);min-height:38px;white-space:normal;max-width:100%;overflow-wrap:anywhere;padding:7px 10px}
 body .app-shell .page-container .task-filter-chips button span{font-size:12px}
 body .app-shell .page-container .supply-pipeline__step{flex-direction:column;justify-content:flex-start;align-items:flex-start;gap:6px;text-align:left}
 body .app-shell .page-container .supply-pipeline__step>div{width:100%}
@@ -357,3 +359,23 @@ dialog.modal-backdrop[data-keyboard] .modal__header>div {max-height:calc(var(--v
 .cash-escrow {flex-wrap:wrap}
 .cash-escrow>div {min-width:0;overflow-wrap:anywhere}
 details.task-form-links>summary {cursor:pointer}
+
+/* Keep actions, row titles and supporting text distinct across workspace views. */
+body :is(.modal,.finance-drawer,.schedule-drawer) :is(.button,.text-button),
+body .app-shell .page-container :is(.task-scopes button,.ar-controls button,.settings-tabs button,.customer-orders__switch button){
+ font-size:var(--control-size);font-weight:510;letter-spacing:-.01em;line-height:1.35}
+body :is(.modal,.finance-drawer,.schedule-drawer,.app-shell .page-container) :is(.field__label,.task-empty p,.customer-orders__filter,.counterparty-directory small,.task-view-switch button,.task-filter-chips button){
+ font-size:var(--caption-size);line-height:1.45;letter-spacing:normal;text-transform:none}
+body .app-shell .page-container :is(.task-kanban__card strong,.task-kanban h3,.task-row__main strong,.task-empty strong,.supply-item-name strong,.user-row__identity strong,.lead-row__main strong,.customer-orders__contact strong,.pg-head strong){
+ font-size:var(--reading-size);font-weight:540;line-height:1.38;letter-spacing:-.015em}
+body .app-shell .page-container :is(.task-kanban__card small,.oa small,.project-cover p){
+ font-size:var(--caption-size);font-weight:390;line-height:1.4}
+body .app-shell .page-container .oa strong{font-weight:520}
+body .app-shell .page-container .pg-head strong{font-size:inherit}
+body .app-shell .page-container .task-row__date strong{
+ font-size:var(--caption-size);font-weight:550;line-height:1.35;white-space:normal;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+body .app-shell .page-container :is(.simple-cash>small,.simple-cash header small,.counterparty-overview small,.permission-table__head strong){
+ font-size:var(--compact-size);line-height:1.4;letter-spacing:normal;text-transform:none;overflow-wrap:anywhere}
+body .app-shell :is(.sidebar__nav,.sidebar__footer) :is(a,button)>span:not(.nav-alert){
+ font-size:var(--caption-size);line-height:1.35;font-weight:420;white-space:normal;overflow-wrap:anywhere}
+body .app-shell .sidebar__nav a.active>span{font-weight:560}
